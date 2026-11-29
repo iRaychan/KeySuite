@@ -1,0 +1,36 @@
+{
+  "version": "5.00.96",
+  "baseline": "5.00.95 FULL",
+  "baseline_sha256": "43e6f1072d8917032104333697ba47bf25896d68a6487ac72151f3a7f4ab2c54",
+  "modules": {
+    "KeyStock": "1.05",
+    "CHC G1": "261129-V1.4"
+  },
+  "migration": null,
+  "installation": "Overlay application-root files on KeySuite V5.00.95 for staging. No new Supabase migration is required.",
+  "files": [
+    "UPGRADE_MANIFEST_V50096.json",
+    "RELEASE.json",
+    "VERSION.txt",
+    "app.js",
+    "chc-g1-product-data-v41411.js",
+    "commercial-identity.js",
+    "costing-audit-v50032.js",
+    "index.html",
+    "keystock-v100.css",
+    "keystock-v100.js",
+    "kv-pricelist-v50017.js",
+    "manifest.json",
+    "pricing.js",
+    "release-version.js",
+    "selector-es/es-core.js",
+    "selector-es/index.html",
+    "selector-g1/index.html",
+    "selector-g1/product.html",
+    "selector-g1/motor-stool-v14.js",
+    "source/004 - CHC G1 261129 - V1.4 - Motor Stool.xlsx",
+    "sw.js",
+    "tests/v50096.cjs",
+    "v50063-focused-fixes.css"
+  ]
+}

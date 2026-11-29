@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.00.95</title>
-  <script src="release-version.js?v=50095"></script>
+  <title>KeySuite V5.00.96</title>
+  <script src="release-version.js?v=50096"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -676,7 +676,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.00.95</small></div>
+    <div class="auth-brand">KeySuite<small>V5.00.96</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -692,7 +692,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.00.95</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.00.96</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -718,7 +718,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.00.95</div>
+    <div class="suite-version">KeySuite V5.00.96</div>
   </aside>
 
   <main>
@@ -900,7 +900,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div><label>Supply</label><label id="bareShaftControl" class="default-choice-control"><input id="bareShaft" type="checkbox" data-default-checked="false"> Bare Shaft Pump</label></div>
       </div>
       <div class="card" style="padding:0;overflow:hidden">
-        <iframe id="selectorFrame" src="selector/index.html?v=50084" data-src="selector/index.html?v=50084" data-g2-src="selector/index.html?v=50084" data-g1-src="selector-g1/index.html?v=50084" title="KeySelector CHC C6 Series" style="width:100%;height:1900px;border:0;display:block"></iframe>
+        <iframe id="selectorFrame" src="selector/index.html?v=50084" data-src="selector/index.html?v=50084" data-g2-src="selector/index.html?v=50084" data-g1-src="selector-g1/index.html?v=50096" title="KeySelector CHC C6 Series" style="width:100%;height:1900px;border:0;display:block"></iframe>
       </div>
     </section>
 
@@ -968,7 +968,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="card"><h2>CHC Series</h2><div id="productSeriesList" class="product-series-list"></div></div>
         <div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="productSeriesTitle" style="margin:0">Models</h2><div id="productModelCount" class="muted"></div></div></div><div id="productModelGrid" class="product-model-grid"></div></div>
       </div>
-      <iframe id="productSelectorFrame" src="about:blank" data-src="selector/product.html?product=1&v=50084" data-g2-src="selector/product.html?product=1&v=50084" data-g1-src="selector-g1/product.html?product=1&v=50084" title="CHC Product Curve" style="display:none"></iframe>
+      <iframe id="productSelectorFrame" src="about:blank" data-src="selector/product.html?product=1&v=50084" data-g2-src="selector/product.html?product=1&v=50084" data-g1-src="selector-g1/product.html?product=1&v=50096" title="CHC Product Curve" style="display:none"></iframe>
     </section>
 
     <section id="productCr" class="page">
@@ -1798,9 +1798,10 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <div class="pricelist-note" style="margin-top:12px">KV keeps independent USD, RMB and MYR prices. Zero values remain unpriced. Hold a locked rate for 3 seconds to edit it.</div>
         </div>
       </details>
-      <div class="card" style="margin-top:16px">
+      <div class="card kv-models-card" style="margin-top:16px">
         <div class="page-title-row" style="margin-bottom:12px"><div><h2 style="margin:0">KV Models</h2><div id="kvPriceListCount" class="muted"></div></div><div class="price-list-search"><label>Search Model</label><input id="kvPriceSearch" placeholder="Example: KV 4-20"></div></div>
-        <div class="table-wrap" style="max-height:650px;overflow-x:auto"><table class="pricelist-table kv-five-variant-table"><thead><tr><th rowspan="2">Model</th><th rowspan="2">Motor</th><th class="group-head" colspan="2">KVC</th><th class="group-head" colspan="2">KV</th><th class="group-head" colspan="2">KVN</th><th class="group-head" colspan="2">KVD</th><th class="group-head" colspan="2">KVSD</th><th rowspan="2">Save</th></tr><tr><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th></tr></thead><tbody id="kvPriceRows"></tbody></table></div>
+        <div id="kvModelTopScroll" tabindex="0" role="region" aria-label="Scroll KV models horizontally" hidden><div></div></div>
+        <div class="table-wrap" id="kvModelTableScroll" tabindex="0" role="region" aria-label="KV Models table"><table class="pricelist-table kv-five-variant-table"><colgroup><col class="kv-model-col"><col class="kv-motor-col"><col class="kv-save-col"><col class="kv-price-col"><col class="kv-rarity-col"><col class="kv-price-col"><col class="kv-rarity-col"><col class="kv-price-col"><col class="kv-rarity-col"><col class="kv-price-col"><col class="kv-rarity-col"><col class="kv-price-col"><col class="kv-rarity-col"></colgroup><thead><tr><th rowspan="2">Model</th><th rowspan="2">Motor</th><th rowspan="2">Save</th><th class="group-head" colspan="2">KVC</th><th class="group-head" colspan="2">KV</th><th class="group-head" colspan="2">KVN</th><th class="group-head" colspan="2">KVD</th><th class="group-head" colspan="2">KVSD</th></tr><tr><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th><th class="sub-head">Price</th><th class="sub-head">Rarity</th></tr></thead><tbody id="kvPriceRows"></tbody></table></div>
       </div>
       <div class="card kv-addon-table" style="margin-top:16px">
         <div class="page-title-row" style="margin-bottom:12px"><div><h2 style="margin:0">KV Material Add-On</h2><div class="muted">Workbook Material options. Ca SiC is the standard material at RM 0.00.</div></div></div>
@@ -2370,20 +2371,20 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="payment-terms.js?v=50082"></script>
 <script src="commercial-identity.js?v=50095"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="app.js?v=50095"></script>
+<script src="app.js?v=50096"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50095"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
 <script src="manual-price-v50011.js?v=50085-corrected-r1"></script>
 <script src="product-family-registry-v50047.js?v=50047"></script>
-<script src="pricing.js?v=50095"></script>
+<script src="pricing.js?v=50096"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
 <script src="categories.js?v=50095"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
 <script src="pricelist.js?v=50079"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
-<script src="kv-pricelist-v50017.js?v=50069"></script>
+<script src="kv-pricelist-v50017.js?v=50096"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
 <script src="product.js?v=50085"></script>
 <script src="cr-product.js?v=50085"></script>
@@ -2507,13 +2508,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50095"></script>
+<script src="v41200-bootstrap.js?v=50096"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
-<link rel="stylesheet" href="v50063-focused-fixes.css?v=50069">
+<link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
 <script src="v50051-version-lock.js?v=50071"></script>
-<link rel="stylesheet" href="keystock-v100.css?v=50095">
-<script src="keystock-v100.js?v=50095"></script>
+<link rel="stylesheet" href="keystock-v100.css?v=50096">
+<script src="keystock-v100.js?v=50096"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{

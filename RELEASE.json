@@ -1,27 +1,30 @@
 {
-  "version": "5.00.95",
-  "baseline": "5.00.94",
-  "upgrade_supported_from": "5.00.94",
+  "version": "5.00.96",
+  "baseline": "5.00.95",
+  "upgrade_supported_from": "5.00.95",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
   "modules": {
-    "KeyStock": "1.05"
+    "KeyStock": "1.05",
+    "CHC G1": "261129-V1.4"
   },
   "changes": [
-    "Use shared columns for stock summaries and batches with a fixed Actions space.",
-    "Add permission-gated Staff profile management and audit history for staging."
+    "Move KV Save after Motor and synchronize horizontal scrollbars.",
+    "Standardize four KeyStock panels and retain legacy tools in their associated modules.",
+    "Add CHC C4 Product Curve motor HP and workbook-backed stool, dimensions, weight and motor replacement costing."
   ],
   "known_issues": [
     "Staff profile management is staging-only. Customer registration defaults, inheritance, independent conversion, and restricted quotation pricing are pending a server-side pricing boundary.",
-    "Serial-tracked receiving quantity corrections require serial reconciliation and are blocked in Edit Stock Batch."
+    "Serial-tracked receiving quantity corrections require serial reconciliation and are blocked in Edit Stock Batch.",
+    "CHC 12-1 and 12-2 have no available stool adjustment for their original 2 HP in the V1.4 workbook."
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50095"
+  "asset_revision": "50096"
 }

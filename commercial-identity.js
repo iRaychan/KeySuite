@@ -100,7 +100,8 @@
   // The selected/pinned brand record outranks catalogue keysuite_brand_name.
   const presentedModel=withoutDuty(payload.keysuite_selling_model||payload.quotation_model||payload.display_model||payload.model);
   const modelContext=a?.commercialModelContext?.(ctx,sourceModel||presentedModel)||ctx;
-  const mappedChc=family==='CHC'&&a?.resolveChcIdentity?.(bid,group,sourceModel||presentedModel,payload.keysuite_material);
+  const commercialChcModel=group==='CHC_G1'&&payload.impeller_reduction>0?presentedModel:(sourceModel||presentedModel);
+  const mappedChc=family==='CHC'&&a?.resolveChcIdentity?.(bid,group,commercialChcModel,payload.keysuite_material);
   const identity=resolve(modelContext,payload.keysuite_selling_model||((mappedChc&&!payload.enhanced&&!payload.enhanced_curve)?mappedChc.sellingModel:presentedModel));
   identity.hydraulic.model=n(payload.base_model||payload.model);
   identity.pricing.model=n(payload.base_model||payload.model);

@@ -464,16 +464,20 @@
   function applyPumpMotorReplacement(calc,options={},defaultEfficiency='IE3'){
     if(!calc||calc.brandMarginError)return calc;
     const bareShaft=options.bareShaft===true||options.keysuite_bare_shaft===true;
-    const selected=String(options.motor_efficiency_class||options.motorEfficiencyClass||options.motor_efficiency||defaultEfficiency).toUpperCase(),included=String(defaultEfficiency||'IE3').toUpperCase();if(!bareShaft&&selected===included){const product=exactPricedMotor({hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,efficiency:included}),candidates=product?currencyCandidates(motorProductPriceBook(product),motorProductRarityBook(product),'MOTOR','MOTOR'):[];return {...calc,motorDetails:{included:true,efficiency:included,hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,model:product?.model||'',id:product?.id||'',candidates,adjustment:0,missing:!product}};}
-    const hp=Number(options.motor_hp??options.motorHp),kw=Number(options.motor_kw??options.motorKw),pole=Number(options.pole||2)||2,customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if((!(hp>0)&&!(kw>0))||!customer||!cat)return null;
+    const selected=String(options.motor_efficiency_class||options.motorEfficiencyClass||options.motor_efficiency||defaultEfficiency).toUpperCase(),included=String(defaultEfficiency||'IE3').toUpperCase();
+    const hp=Number(options.motor_hp??options.motorHp),kw=Number(options.motor_kw??options.motorKw);
+    const originalHp=Number(options.includedMotorHp??hp),originalKw=Number(options.includedMotorKw??kw);
+    const sizeChanged=Number.isFinite(originalHp)&&Number.isFinite(hp)&&Math.abs(originalHp-hp)>.001;
+    if(!bareShaft&&selected===included&&!sizeChanged){const product=exactPricedMotor({hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,efficiency:included}),candidates=product?currencyCandidates(motorProductPriceBook(product),motorProductRarityBook(product),'MOTOR','MOTOR'):[];return {...calc,motorDetails:{included:true,efficiency:included,hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,model:product?.model||'',id:product?.id||'',candidates,adjustment:0,missing:!product}};}
+    const pole=Number(options.pole||2)||2,customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if((!(hp>0)&&!(kw>0))||!customer||!cat)return null;
     // Each applicable pump list price already includes its series-standard
     // motor. A bare shaft removes that motor's raw Price List cost. Any actual
     // IE substitution removes the included raw cost, then adds the selected
     // motor calculated with the MOTOR pricing rule.
-    const motorSpec=efficiency=>`${hp>0?`${Number(hp)} HP`:`${Number(kw)} kW`}, ${pole}-pole ${efficiency}`;
-    const pricedMotor=(efficiency)=>{const product=exactPricedMotor({hp,kw,pole,efficiency});if(!product)return null;const motorCalc=calculatePrice(motorProductPriceBook(product),'MOTOR',cat,'MOTOR',{...options,customer,associated_pump_brand_id:calc.pricingBrandId,stockProductId:product.id,stockVariant:'SKU',rarityBook:motorProductRarityBook(product),rarity:product.rarity||'common'});return motorCalc?{product,calc:motorCalc}:null};
-    const includedMatch=pricedMotor(included);if(!includedMatch)return {...calc,motorPricingError:`Cannot quote: Included motor price is missing for ${motorSpec(included)}. Update the Motor Price List before using bare-shaft or motor-substitution pricing.`};
-    const replacementMatch=bareShaft?includedMatch:pricedMotor(selected);if(!replacementMatch)return {...calc,motorPricingError:`Cannot quote: Replacement motor price is missing for ${motorSpec(selected)}. Update the Motor Price List before quoting this motor substitution.`};
+    const motorSpec=(efficiency,hp,kw)=>`${hp>0?`${hp} HP`:`${kw} kW`}, ${pole}-pole ${efficiency}`;
+    const pricedMotor=(efficiency,hp,kw)=>{const product=exactPricedMotor({hp,kw,pole,efficiency});if(!product)return null;const motorCalc=calculatePrice(motorProductPriceBook(product),'MOTOR',cat,'MOTOR',{...options,customer,associated_pump_brand_id:calc.pricingBrandId,stockProductId:product.id,stockVariant:'SKU',rarityBook:motorProductRarityBook(product),rarity:product.rarity||'common'});return motorCalc?{product,calc:motorCalc}:null};
+    const includedMatch=pricedMotor(included,originalHp,originalKw);if(!includedMatch)return {...calc,motorPricingError:`Cannot quote: Included motor price is missing for ${motorSpec(included,originalHp,originalKw)}. Update the Motor Price List before using bare-shaft or motor-substitution pricing.`};
+    const replacementMatch=bareShaft?includedMatch:pricedMotor(selected,hp,kw);if(!replacementMatch)return {...calc,motorPricingError:`Cannot quote: Replacement motor price is missing for ${motorSpec(selected,hp,kw)}. Update the Motor Price List before quoting this motor substitution.`};
     const includedMotor=includedMatch.product,replacementMotor=replacementMatch.product,includedCalc=includedMatch.calc,replacementCalc=replacementMatch.calc;
     const includedMotorRawPriceMyr=Number(includedCalc.baseMyr||0),includedMotorQuotedPrice=Number(includedCalc.finalPrice||0),replacementMotorRawPriceMyr=bareShaft?0:Number(replacementCalc.baseMyr||0),replacementMotorQuotedPrice=bareShaft?0:Number(replacementCalc.finalPrice||0),preMotorReplacementPrice=Number(calc.finalPrice||0);
     if(bareShaft){
@@ -482,7 +486,7 @@
       if(!adjusted)return {...calc,motorPricingError:'Cannot resolve the pump source for bare-shaft pricing.'};
       return {...adjusted,availableCandidates:calc.availableCandidates||calc.candidates,candidates:calc.candidates,sourceCurrency:calc.sourceCurrency,sourcePrice:calc.sourcePrice,multiplier:calc.multiplier,baseMyr:calc.baseMyr,motorSourceAdjustment:-includedMotorRawPriceMyr,motorReplacement:{bareShaft:true,includedEfficiency:included,requestedHp:hp,requestedKw:kw,pole,includedMotorId:includedMotor.id,includedMotorModel:includedMotor.model,includedMotorPricingSource:motorCalculationSnapshot(includedCalc),includedMotorRawPriceMyr,priceAdjustmentFinal:adjusted.finalPrice-preMotorReplacementPrice}};
     }
-    const higherEfficiency=!bareShaft&&efficiencyRank(selected)>efficiencyRank(included);
+    const higherEfficiency=!bareShaft&&!sizeChanged&&efficiencyRank(selected)>efficiencyRank(included);
     const sameOrLowerSourcePrice=higherEfficiency&&replacementMotorRawPriceMyr<=includedMotorRawPriceMyr+1e-9;
     // Complete-pump motor substitutions use like-for-like quoted motor values:
     // existing pump quote - included motor final + replacement motor final.
@@ -512,11 +516,14 @@
     // Pump price records are complete packages: C4/G1 includes IE2 and C6/G2
     // includes IE3. Only a non-standard IE class uses MOTOR substitution.
     const rawCalc=calculatePrice(product.pricesByCurrency||{},material,cat,pricingFamily,{...options,customer,stockProductId:product.id,rarityBook:product.rarityByCurrency||{}});
-    const replacedCalc=applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:motorHp,motor_kw:motorKw,pole,motor_efficiency_class:selectedMotorEfficiency},defaultMotorEfficiency);
+    const g1Motor=generation==='G1'?options.chc_g1_motor:null;
+    const catalogueMotor=g1Motor?window.KeySuiteCHCG1ProductData?.byModel?.(product.model):null;
+    const replacedCalc=applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:motorHp,motor_kw:motorKw,pole,motor_efficiency_class:selectedMotorEfficiency,includedMotorHp:catalogueMotor?.hp??(g1Motor?.customized?g1Motor.originalHp:undefined),includedMotorKw:catalogueMotor?.kw??(g1Motor?.customized?g1Motor.originalKw:undefined)},defaultMotorEfficiency);
     const calc=applyChcSealAddon(replacedCalc,base,{...options,generation_code:generation});
     const seal=options.seal??options.keysuite_seal??options.sealFaces??'Car/Cer',elastomer=options.elastomer??options.keysuite_elastomer??'Viton';
     const sourceExtra={seal_faces:normalizeChcSealFaces(seal),seal_elastomer:String(elastomer||'Viton'),seal_addon_myr:Number(calc?.sealAddon||0),base_final_price:Number(calc?.baseFinalPrice||calc?.finalPrice||0),seal_description:calc?.sealDescription,default_motor_efficiency_class:defaultMotorEfficiency,selected_motor_efficiency_class:selectedMotorEfficiency,motor_hp:motorHp,motor_kw:motorKw,motor_pole:pole,bare_shaft:!!(options.bareShaft||options.keysuite_bare_shaft),package_price_includes_motor:true,...(calc?.motorReplacement?{motor_replacement:calc.motorReplacement}: {})};
     sourceExtra.generation_code=generation;
+    if(g1Motor)sourceExtra.chc_g1_motor=g1Motor;
     return calc?{product,material,rarity:calc.rarity,calc,category:cat,customer,family:'CHC',sourceExtra}:null;
   }
   function chcPriceProblem(model,options={}){
@@ -753,7 +760,7 @@
     const catalogue=generation==='G1'?(secureData.chcG1Products||[]):(secureData.products||[]);
     const product=catalogue.find(row=>String(row.id)===String(source.product_id));if(!product)return null;
     const material=source.material||source.variant||'CHC',model=material==='CHC'?product.model:product.model.replace(/^CHC\b/,material);
-    return findPrice(model,{...options,customer,category:cat,pricingMode,generation_code:generation,seal:source.seal_faces||source.seal||'Car/Cer',elastomer:source.seal_elastomer||source.elastomer||'Viton',bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
+    return findPrice(model,{...options,customer,category:cat,pricingMode,generation_code:generation,seal:source.seal_faces||source.seal||'Car/Cer',elastomer:source.seal_elastomer||source.elastomer||'Viton',bareShaft:source.bare_shaft===true,chc_g1_motor:source.chc_g1_motor,motor_kw:source.motor_kw||undefined,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
   }
 
   function assemblyItemSource(item){

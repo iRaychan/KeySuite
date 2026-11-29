@@ -46,7 +46,30 @@
     }catch(_){}
     return '';
   }
-  function emptyStockFilter(){return {location:'',supplier:'',serial:'',open:false};}
+  function emptyStockFilter(){return {location:'',supplier:'',serial:''};}
+  function panelPreferenceKey(id, account=statusPreferenceKey()){
+    return account ? account.replace(':stock-status:', ':stock-panel:')+':'+id : '';
+  }
+  function panelOpen(id){
+    try{return localStorage.getItem(panelPreferenceKey(id))==='open'?'open':'';}catch(_){return '';}
+  }
+  function bindPanelPreferences(){
+    const account=statusPreferenceKey();
+    $('stockContent').querySelectorAll('[data-stock-panel]').forEach(panel=>{
+      const key=panelPreferenceKey(panel.id,account);
+      // Ignore the initial toggle queued by parsing an open <details>.
+      let open=panel.open;
+      panel.ontoggle=()=>{
+        if(panel.open===open)return;
+        open=panel.open;
+        if(!key||!panel.isConnected||account!==statusPreferenceKey())return;
+        try{localStorage.setItem(key,open?'open':'closed');}catch(_){}
+      };
+    });
+  }
+  function stockTool(key,label){
+    return `<div class="stock-actions"><button type="button" class="btn secondary" data-stock-tool="${key}">${label}</button></div>`;
+  }
   function emptyHistoryFilter(){return {model:'',serial:'',period:'all',from:'',to:'',open:false};}
   const timeFrameDays={stockMovementTime:[7,30,90],stockHistoryTime:[7,30,90,365]};
   let restoredPreferenceKey='';
@@ -200,7 +223,7 @@
     return state[referenceTab+'s'].filter(r=>textMatch(r.label,referenceFilter)).sort((a,b)=>natural.compare(a.label,b.label)).map(r=>`<li>${esc(r.label)}${r.retired?' (inactive)':''} ${allowed?`<button class="btn secondary" data-ref-type="${referenceTab}" data-rename-ref="${r.id}">Edit</button> ${r.retired?`<button class="btn secondary" data-ref-type="${referenceTab}" data-retire-ref="${r.id}">Restore</button>`:`<button class="btn secondary" data-remove-reference="${r.id}">Delete or deactivate</button>`}`:''}</li>`).join('');
   }
   function referencePage(){
-    return `<h2>Supplier &amp; Location</h2>${['supplier','location'].map(type=>`<button class="btn secondary" data-reference-tab="${type}" aria-pressed="${type===referenceTab}">${type==='supplier'?'Supplier':'Location'}</button>`).join(' ')}
+    return `<h2>Supplier &amp; Location</h2>${mayEdit()||caps('manage_stock_suppliers')?stockTool('items','Stock Item Management'):''}${['supplier','location'].map(type=>`<button class="btn secondary" data-reference-tab="${type}" aria-pressed="${type===referenceTab}">${type==='supplier'?'Supplier':'Location'}</button>`).join(' ')}
     <label>Filter<input type="search" id="masterFilter" value="${esc(referenceFilter)}"></label><button class="btn secondary" id="masterClear">Clear</button>
     ${editMode&&caps('manage_stock_'+referenceTab+'s')?`<form data-ref-form="${referenceTab}"><label>Name<input name="label" required></label><button class="btn">Add</button></form>`:''}
     <ul class="stock-ref-list" id="masterRows">${referenceList()}</ul>`;
@@ -457,8 +480,8 @@
   }
   function stockCheck(){
     return `<label>Search Model<input id="stockQuery" type="search" value="${esc(query)}" placeholder="Search model or brand"></label>
-      <details id="stockCheckFilter" ${stockFilter.open?'open':''}><summary>Filter</summary>
-        <div class="stock-tools">
+      <details id="stockCheckFilter" data-stock-panel ${panelOpen('stockCheckFilter')}><summary>Filter</summary>
+        <div class="stock-panel-fields">
           <label>Location<input id="stockFilterLocation" type="search" value="${esc(stockFilter.location)}" placeholder="Location prefix"></label>
           <label>Supplier<input id="stockFilterSupplier" type="search" list="stockSupplierChoices" value="${esc(stockFilter.supplier)}">
             <datalist id="stockSupplierChoices">${state.suppliers.map(s=>`<option value="${esc(s.label)}"></option>`).join('')}</datalist>
@@ -468,13 +491,13 @@
           <label>Stock Status<select id="stockStatus">${[['','All statuses'],['unconfigured','Not Configured'],['zero','Zero Stock'],['positive','In Stock']].map(([value,label])=>`<option value="${value}" ${value===status?'selected':''}>${label}</option>`).join('')}</select></label>
         </div>
       </details>
+      ${stockTool('location','Stock by Location')}
       <p class="stock-metrics-note">${stockV105()?'On Hand shows complete, unreserved pumps. Total includes reserved and incomplete pumps.':ledger()?'On Hand is physical stock, including reservations. Calculated Not Complete totals await component requirements.'
         :'On Hand is physical stock from active opening balances. Reserve and Not Complete totals are unavailable.'}</p>
       <div id="stockTable">${stockCheckResults()}</div>`;
   }
   function bindStockCheck(){
     const update=()=>{$('stockTable').innerHTML=stockCheckResults();bindStockDetailLinks();};
-    $('stockCheckFilter').ontoggle=e=>{stockFilter.open=e.target.open;};
     $('stockQuery').oninput=e=>{query=e.target.value;update();};
     $('stockFamily').onchange=e=>{family=e.target.value;update();};
     $('stockStatus').onchange=e=>{status=e.target.value;stockStatusPreference(status);update();};
@@ -789,8 +812,10 @@
   }
   function missingParts(){
     return `<h2>Missing Parts</h2><p class="stock-metrics-note">Historical opening shortages and tracked component removals are displayed in separate tables.</p>
-      <div class="stock-tools">${Object.entries(missingFilter).map(([key,value])=>
-        `<label>${{model:'Model',series:'Series',component:'Component'}[key]}<input type="search" data-missing-filter="${key}" value="${esc(value)}"></label>`).join('')}</div>
+      <details id="stockMissingFilter" data-stock-panel ${panelOpen('stockMissingFilter')}><summary>Filter</summary>
+        <div class="stock-panel-fields">${Object.entries(missingFilter).map(([key,value])=>
+          `<label>${{model:'Model',series:'Series',component:'Component'}[key]}<input type="search" data-missing-filter="${key}" value="${esc(value)}"></label>`).join('')}</div>
+      </details>
       <div id="stockMissingResults">${missingResults()}</div>`;
   }
   function timeFrame(id,filter,days){
@@ -877,7 +902,7 @@
         ledger()?'No stock events match these filters.':'No opening-balance events match these filters.')}`;
   }
   function stockHistory(){
-    return `<h2>Stock History</h2><p class="stock-metrics-note">${ledger()?'Lifetime purchases and deliveries count recorded receipts and issues. Opening balances and returns are listed separately.'
+    return `<h2>Stock History</h2>${state.can_manage||ledger()?stockTool('input','Opening Balance Records'):''}<p class="stock-metrics-note">${ledger()?'Lifetime purchases and deliveries count recorded receipts and issues. Opening balances and returns are listed separately.'
       :'Opening balances and corrections are available. Purchases, deliveries and serial history require the transaction ledger.'}</p>
       <div class="stock-tools">
         <label>Search Model<input id="stockHistoryModel" type="search" value="${esc(historyFilter.model)}"></label>
@@ -1149,8 +1174,8 @@
     const configs=configById(), models=new Map(items().map(i=>[i.key,i]));
     const reservations=ledger().reservations.filter(r=>!actionContext?.model||configs.get(r.configuration_id)?.item_key===actionContext.model);
     const position=ledger().positions.find(p=>p.id===actionContext?.position);
-    const form=ledgerCap('reserve_stock')?`<details id="stockReservationFormPanel" ${position?'open':''}><summary>Create reservation</summary>
-      <form class="stock-form" id="stockReservationForm">
+    const form=ledgerCap('reserve_stock')?`<details id="stockReservationFormPanel" data-stock-panel ${position?'open':panelOpen('stockReservationFormPanel')}><summary>Create reservation</summary>
+      <form class="stock-panel-fields" id="stockReservationForm">
         <label>Model and configuration<select name="configuration_id" required ${position?'disabled':''}><option value="">Select stock</option>${configOptions()}</select></label>
         ${qtyField()}${dateField()}
         <label>Search Customer<input id="stockCustomerQuery" type="search" autocomplete="off" placeholder="Search KeySuite customers"></label>
@@ -1405,7 +1430,7 @@
     </tr>`;
   }
   function receiveView(){
-    return `<h2>Add Stock</h2><form id="stockReceiveForm">
+    return `<h2>Add Stock</h2>${mayEdit()||caps('manage_stock_suppliers')?stockTool('items','Stock Item Management'):''}<form id="stockReceiveForm">
       <details open><summary>General</summary><div class="receipt-general">
         <label>Series<select id="stockReceiveSeries" name="family" required><option value="">Select series</option>
           ${Object.entries(seriesLabels).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
@@ -1413,7 +1438,7 @@
         ${dateField()}
         <label>Reference<input name="reference"></label>
       </div></details>
-      <details><summary>Pricelist Link</summary><label>Configuration<select id="receiptVariant" required></select></label><p role="status" id="receiptCompatibility"></p></details>
+      <details id="stockReceiptPricelistLink" data-stock-panel ${panelOpen('stockReceiptPricelistLink')}><summary>Pricelist Link</summary><div class="stock-panel-fields"><label>Configuration<select id="receiptVariant" required></select></label></div><p role="status" id="receiptCompatibility"></p></details>
       <details><summary>Critical Group</summary><div id="receiptCritical"></div></details>
       <details><summary>Normal Group</summary><div id="stockReceiptConfig"></div></details>
       <details open><summary>Stock</summary><datalist id="stockReceiptModels"></datalist>
@@ -1755,14 +1780,6 @@
       if(actionContext&&b.dataset.tab===tab){actionContext=null;render();return;}
       actionContext=null;moveTo(b.dataset.tab);
     });
-    const utilities=$('stockUtilities');
-    utilities.hidden=false;
-    utilities.innerHTML=`<summary>Existing stock tools</summary><div class="stock-actions">
-      <button type="button" class="btn secondary" data-stock-tool="location">Stock by Location</button>
-      ${mayEdit()||caps('manage_stock_suppliers')?`<button type="button" class="btn secondary" data-stock-tool="items">Stock Item Management</button>`:''}
-      ${state.can_manage||ledger()?`<button type="button" class="btn secondary" data-stock-tool="input">Opening Balance Records</button>`:''}
-      </div>`;
-    utilities.querySelectorAll('[data-stock-tool]').forEach(b=>b.onclick=()=>{utilities.open=false;moveTo(b.dataset.stockTool);});
     let body;
     if(tab==='references')body=referencePage();
     else if(tab==='check')body=stockCheck();
@@ -1773,12 +1790,14 @@
     else if(tab==='reservations')body=ledger()?reservationsView():'<h2>Reservations</h2><p>The current database has no reservation ledger. Reservation balances and stock-out actions are unavailable.</p>';
     else if(tab==='movement')body=ledger()?movementView():`<h2>Stock Movement</h2>${timeFrame('stockMovementTime',movementFilter,[7,30,90])}
       <p>The current database has no stock movement ledger.</p>`;
-    else if(tab==='location')body=filters()+`<label>Location<select id="stockLocation"><option value="">Not Assigned</option>${refOptions('location',location,true)}</select></label>
+    else if(tab==='location')body=stockTool('check','Back to Stock Check')+filters()+`<label>Location<select id="stockLocation"><option value="">Not Assigned</option>${refOptions('location',location,true)}</select></label>
         <div id="stockTable">${table()}</div>`;
-    else if(tab==='items')body=filters()+management();
-    else if(tab==='input')body=filters(true)+(ledger()?(item()?history(item()):'<p>Select a model to view original opening balances.</p>'):inputForm());
+    else if(tab==='items')body=stockTool(ledgerCap('receive_stock')?'receive':'references','Back to Management')+filters()+management();
+    else if(tab==='input')body=stockTool('history','Back to Stock History')+filters(true)+(ledger()?(item()?history(item()):'<p>Select a model to view original opening balances.</p>'):inputForm());
     else body=seriesDropdowns()+serialPolicyView();
     $('stockContent').innerHTML=body;
+    bindPanelPreferences();
+    $('stockContent').querySelectorAll('[data-stock-tool]').forEach(b=>b.onclick=()=>moveTo(b.dataset.stockTool));
     if(tab==='references')bindReferencePage();
     else if(tab==='check')bindStockCheck();
     else if(tab==='detail')bindStockDetail();
@@ -1817,8 +1836,6 @@
   }
   function clearStockView(){
     $('stockEdit').hidden=true;
-    $('stockUtilities').hidden=true;
-    $('stockUtilities').replaceChildren();
     $('stockTabs').replaceChildren();
     $('stockContent').replaceChildren();
   }
@@ -1832,7 +1849,6 @@
       <div id="stockEditActions"><button class="btn secondary" id="stockEdit" hidden>Hold 3s to Edit</button>
       <button class="btn secondary" id="stockRefresh">Refresh</button></div></div>
       <div id="stockMessage" class="stock-message" role="status"></div>
-      <details id="stockUtilities" hidden></details>
       <div class="stock-workspace"><div id="stockTabs" class="stock-tabs" role="navigation" aria-label="KeyStock"></div>
       <div id="stockContent" class="card"></div></div>`;
     main.append(section);

@@ -1408,6 +1408,18 @@ function pumpPdfMetadataTitle(pump={},now=new Date()){
  const stamp=String(date.getFullYear()).slice(-2)+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');
  return `${stamp} - ${pumpPdfFilenameFromPayload(pump,0).replace(/\.pdf$/i,'')}`;
 }
+function exportCustomizedChcDataSheet(payload,filename,metadataTitle){
+ const frame=document.createElement('iframe');
+ frame.hidden=true;
+ frame.title='CHC C4 technical datasheet renderer';
+ frame.src='selector-g1/product.html?product=1&v=50096';
+ frame.addEventListener('load',()=>{
+  frame.contentWindow.postMessage({type:'KEYSUITE_EXPORT_DATASHEET',payload,filename,metadataTitle},location.origin);
+ },{once:true});
+ document.body.appendChild(frame);
+ if(!window.KeySuiteTechnicalPdf?.reserve(frame.contentWindow)){frame.remove();return;}
+ setTimeout(()=>frame.remove(),30000);
+}
 function exportPumpDataSheet(row,filename){
  const raw=row.dataset.pumpData;
  if(!raw){alert('Pump data is unavailable for this item. Please select the pump again and add it to the quotation.');return}
@@ -1425,10 +1437,14 @@ function exportPumpDataSheet(row,filename){
   window.KeySuiteGPdf.open(model,{hz,duties,performance,filename});
   return;
  }
+ const internalModel=pumpPdfInternalModelHeading(pumpData),metadataTitle=pumpPdfMetadataTitle(pumpData),exportPayload={...pumpData,keysuite_pdf_model_heading:internalModel,keysuite_display_model:internalModel,display_model:internalModel,quotation_model:internalModel,keysuite_pdf_metadata_title:metadataTitle,pdf_metadata_title:metadataTitle};
+ if(resolved==='CHC'&&pumpData.generation_code==='G1'&&pumpData.chc_g1_motor){
+  exportCustomizedChcDataSheet(exportPayload,safePdfName(filename),metadataTitle);
+  return;
+ }
  const frameId={ES:'selectorEsFrame',ISO:'selectorIsoFrame',KV:'selectorKvFrame',CR:'selectorCrFrame',BGF:'selectorBgfFrame',BSW:'selectorBswFrame',BFI:'selectorBfiFrame'}[resolved]||'selectorFrame',frame=$(frameId);
  if(!frame||!frame.contentWindow||frame.getAttribute('src')==='about:blank'){alert(`${resolved} pump selector is not ready.`);return}
  if(!window.KeySuiteTechnicalPdf?.reserve(frame.contentWindow))return;
- const internalModel=pumpPdfInternalModelHeading(pumpData),metadataTitle=pumpPdfMetadataTitle(pumpData),exportPayload={...pumpData,keysuite_pdf_model_heading:internalModel,keysuite_display_model:internalModel,display_model:internalModel,quotation_model:internalModel,keysuite_pdf_metadata_title:metadataTitle,pdf_metadata_title:metadataTitle};
  frame.contentWindow.postMessage({type:'KEYSUITE_EXPORT_DATASHEET',payload:exportPayload,filename:safePdfName(filename),metadataTitle},'*');
 }
 
@@ -2006,7 +2022,7 @@ window.addEventListener('message',function(event){
    : pinnedContext
    ? brandedQuotationDescription(masterDescription.replace(`Pump Model: ${displayQuotationModel}`,()=>`Pump Model: ${sellingModel}`),pinnedContext.name)
    : masterDescription;
- const pricedSelection=window.KeySuitePricing?.findPrice?.(quotationModel,{commercialIdentity:p.commercialIdentity,sellingBrand:pinnedContext,material:p.keysuite_material,seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class,bareShaft:bare});
+ const pricedSelection=window.KeySuitePricing?.findPrice?.(quotationModel,{commercialIdentity:p.commercialIdentity,sellingBrand:pinnedContext,material:p.keysuite_material,seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class,chc_g1_motor:p.chc_g1_motor,bareShaft:bare});
  if(!pricedSelection||window.KeySuitePricing.quoteBlockReason(pricedSelection.calc)){
    const pumpData=pinnedContext?{...p,keysuite_brand_id:sellingId,keysuite_brand_name:pinnedContext.name,quotation_model:sellingModel}:p;
    void window.KeySuiteManualPrice.offer({model:itemModel,description,pumpData,productFamily:'CHC',...(pinnedContext?{brandId:sellingId,brand:pinnedContext.name}:null)},window.KeySuitePricing.quoteBlockReason(pricedSelection?.calc));return;

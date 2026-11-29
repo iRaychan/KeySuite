@@ -41,8 +41,13 @@
 #keyStock .stock-tabs [data-tab="receive"] {--stock-tab-color:#e5e8ff}
 #keyStock .stock-tabs [data-tab="dropdowns"] {--stock-tab-color:#eee2f5}
 #keyStock .stock-management-label {border-top:1px solid #e2e8f0;margin-top:6px;padding:9px 0 2px;font-size:.75rem;text-transform:uppercase}
-#keyStock #stockUtilities {margin-bottom:12px}
-#keyStock #stockUtilities:not([open]) summary {margin-bottom:0}
+#keyStock details[data-stock-panel]:not([open]) summary {margin-bottom:0}
+#keyStock .stock-panel-fields {display:grid;gap:.65rem;max-width:42rem}
+#keyStock .stock-panel-fields > label {
+  display:grid;grid-template-columns:min(38%,12rem) minmax(0,1fr);
+  align-items:center;gap:.6rem;min-width:0;overflow-wrap:anywhere;
+}
+#keyStock .stock-panel-fields > label :is(input,select) {margin-top:0;min-width:0}
 #keyStock .stock-phase2-table th,#keyStock .stock-phase2-table td {text-align:center;vertical-align:middle}
 #keyStock .stock-phase2-table td {background:#fff}
 #keyStock .stock-phase2-table th input {margin-top:6px;min-width:110px}
