@@ -136,15 +136,36 @@ async function main() {
     await toggle('stockReceiptPricelistLink');
     assert(await sameRows('stockReceiptPricelistLink'));
     await tab('history');
+    await toggle('stockHistoryFilter');
+    assert(await sameRows('stockHistoryFilter'));
+    await page.locator('#stockHistoryModel').fill('ES 32-13');
+    await page.locator('#stockHistorySerial').fill('unmatched-serial');
+    await toggle('stockHistoryFilter');
+    assert(await page.getByText('No stock events match these filters.',{exact:true}).isVisible());
+    await toggle('stockHistoryFilter');
+    assert.equal(await page.locator('#stockHistorySerial').inputValue(),'unmatched-serial');
+    await page.locator('#stockHistorySerial').fill('');
+    await page.locator('#stockHistorySelection').selectOption(sample.key);
+    assert(await page.getByText('Total Purchased',{exact:true}).isVisible());
+    const history=page.locator('#stockHistoryResults table');
+    assert.deepEqual(await history.locator('th').allTextContents(),['Date','Model','Serial Number','Movement Type','Qty','Reference','Supplier / Customer','Location','Status']);
+    assert.equal(await history.locator('tbody tr').count(),1);
+    await toggle('stockHistoryFilter');
+    assert.equal(await history.locator('tbody tr').count(),1);
+    assert(await page.locator('#stockHistoryTime').isVisible());
+    await toggle('stockHistoryFilter');
+    assert.equal(await page.locator('#stockHistoryModel').inputValue(),'ES 32-13');
+    assert.equal(await page.locator('#stockHistorySelection').inputValue(),sample.key);
     await page.getByRole('button',{name:'Opening Balance Records'}).click();
     await page.getByRole('button',{name:'Back to Stock History'}).click();
+    assert(await open('stockHistoryFilter'));
     await tab('references');
     await page.getByRole('button',{name:'Stock Item Management'}).click();
     assert(await page.getByText('Manual stock models').isVisible());
     await page.reload();
     await mountStock();
     assert(await open('stockCheckFilter'));
-    for (const [name,id] of [['missing','stockMissingFilter'],['reservations','stockReservationFormPanel'],['receive','stockReceiptPricelistLink']]) {
+    for (const [name,id] of [['missing','stockMissingFilter'],['reservations','stockReservationFormPanel'],['receive','stockReceiptPricelistLink'],['history','stockHistoryFilter']]) {
       await tab(name);
       assert(await open(id));
     }
@@ -157,7 +178,16 @@ async function main() {
     assert.equal(await open('stockCheckFilter'),false);
     await tab('missing');
     assert.equal(await open('stockMissingFilter'),false);
-    console.log('PASS four KeyStock panels, retained values, reload and separate user preferences, legacy tool entry points.');
+    await tab('history');
+    assert.equal(await open('stockHistoryFilter'),false);
+    await page.evaluate(async()=>{
+      localStorage.setItem('test-user','owner');
+      window.dispatchEvent(new Event('KEYSUITE_AUTH_CONTEXT_READY'));
+      await KeyStock.refresh();
+    });
+    await tab('history');
+    assert(await open('stockHistoryFilter'));
+    console.log('PASS five KeyStock panels, retained values, history controls/columns/results, reload, account isolation and legacy tools.');
 
     await page.evaluate(()=>{
       document.querySelector('#keyStock').classList.remove('active');
@@ -252,7 +282,7 @@ async function main() {
     await curve.evaluate(()=>{window.KeySuiteTechnicalPdf={openReport:(_,html)=>window.testReport=html};});
     await curve.evaluate(()=>exportPDF('CHC Test.pdf'));
     const page3=await curve.evaluate(()=>new DOMParser().parseFromString(window.testReport,'text/html').querySelector('.dimension-page').textContent);
-    assert.match(page3,/B1\s*1[,]?195 mm\s*B2\s*505 mm\s*H\s*1[,]?700 mm/);
+    assert.match(page3,/B1\s*1[,]?195 mm\s*B2\s*505 mm\s*B1\+B2\s*1[,]?700 mm/);
     assert.match(page3,/210 kG/);
     if(process.env.KEYSUITE_TEST_REPORT_PDF){
       const printPage=await context.newPage();
@@ -264,7 +294,7 @@ async function main() {
       await printPage.close();
     }
     await selectModel('CHC 12-1');
-    assert.equal(await hp.count(),0);
+    assert.equal(await hp.inputValue(),'2');
     assert.equal((await payload()).motor_hp,2);
     await curve.evaluate(saved=>window.postMessage({type:'KEYSUITE_EXPORT_DATASHEET',payload:saved,filename:'Reopened.pdf'},location.origin),reduced);
     await curve.waitForFunction(()=>window.testReport.includes('Reopened.pdf'));

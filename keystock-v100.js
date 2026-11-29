@@ -904,12 +904,14 @@
   function stockHistory(){
     return `<h2>Stock History</h2>${state.can_manage||ledger()?stockTool('input','Opening Balance Records'):''}<p class="stock-metrics-note">${ledger()?'Lifetime purchases and deliveries count recorded receipts and issues. Opening balances and returns are listed separately.'
       :'Opening balances and corrections are available. Purchases, deliveries and serial history require the transaction ledger.'}</p>
-      <div class="stock-tools">
-        <label>Search Model<input id="stockHistoryModel" type="search" value="${esc(historyFilter.model)}"></label>
-        <label>Search Serial Number<input id="stockHistorySerial" type="search" value="${esc(historyFilter.serial)}" ${ledger()?'':'disabled placeholder="Serial tracking unavailable"'}></label>
-        <label>Lifetime summary model<select id="stockHistorySelection"><option value="">Select a model</option>
-          ${items().map(i=>`<option value="${esc(i.key)}" ${i.key===historyFilter.selected?'selected':''}>${esc(i.model)} · ${esc(i.family)}</option>`).join('')}</select></label>
-      </div>
+      <details id="stockHistoryFilter" data-stock-panel ${panelOpen('stockHistoryFilter')}><summary>Filter</summary>
+        <div class="stock-panel-fields">
+          <label>Search Model<input id="stockHistoryModel" type="search" value="${esc(historyFilter.model)}"></label>
+          <label>Search Serial Number<input id="stockHistorySerial" type="search" value="${esc(historyFilter.serial)}" ${ledger()?'':'disabled placeholder="Serial tracking unavailable"'}></label>
+          <label>Lifetime summary model<select id="stockHistorySelection"><option value="">Select a model</option>
+            ${items().map(i=>`<option value="${esc(i.key)}" ${i.key===historyFilter.selected?'selected':''}>${esc(i.model)} · ${esc(i.family)}</option>`).join('')}</select></label>
+        </div>
+      </details>
       ${timeFrame('stockHistoryTime',historyFilter,timeFrameDays.stockHistoryTime)}
       <div id="stockHistoryResults">${stockHistoryResults()}</div>`;
   }

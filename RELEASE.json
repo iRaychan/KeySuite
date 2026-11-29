@@ -1,7 +1,7 @@
 {
-  "version": "5.00.96",
-  "baseline": "5.00.95",
-  "upgrade_supported_from": "5.00.95",
+  "version": "5.00.97",
+  "baseline": "5.00.96",
+  "upgrade_supported_from": "5.00.96",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
   "new_database_migration_required": false,
@@ -12,19 +12,21 @@
   "frozen_quotation_pdf_version": "1.09",
   "modules": {
     "KeyStock": "1.05",
-    "CHC G1": "261129-V1.4"
+    "CHC G1": "261129-V1.5",
+    "CR": "261129-V1.1"
   },
   "changes": [
-    "Move KV Save after Motor and synchronize horizontal scrollbars.",
-    "Standardize four KeyStock panels and retain legacy tools in their associated modules.",
-    "Add CHC C4 Product Curve motor HP and workbook-backed stool, dimensions, weight and motor replacement costing."
+    "Use the shared collapsible Filter panel for the three Stock History fields.",
+    "Restore the original CHC C4 Page 3 dimensional table.",
+    "Import CHC G1 V1.5 motor availability and CR V1.1 motor stool data.",
+    "Add adjustable CR motor HP with workbook-backed dimensions, weight and the existing motor replacement costing."
   ],
   "known_issues": [
     "Staff profile management is staging-only. Customer registration defaults, inheritance, independent conversion, and restricted quotation pricing are pending a server-side pricing boundary.",
     "Serial-tracked receiving quantity corrections require serial reconciliation and are blocked in Edit Stock Batch.",
-    "CHC 12-1 and 12-2 have no available stool adjustment for their original 2 HP in the V1.4 workbook."
+    "Fourteen CR catalogue motors have no compatible original HP/kW/stool entry in the CR V1.1 workbook. Their catalogue equipment remains available and motor changes are disabled."
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50096"
+  "asset_revision": "50097"
 }

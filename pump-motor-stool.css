@@ -1,0 +1,3 @@
+.selection-drive .drive-model{display:flex;justify-content:flex-end;align-items:center;gap:.45em}
+.drive-model .pump-motor-hp{width:auto;margin:0;padding:0 3px;border:1px solid #aebfcb;border-radius:6px;color:inherit;font:inherit;background:#fff}
+.drive-model .pump-motor-hp.motor-hp-alert{background:#fff0f3!important;border-color:#d66b7a!important;color:#8f1d2c!important}

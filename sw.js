@@ -1,8 +1,8 @@
-/* KeySuite V5.00.96 Service Worker. */
-const CACHE='keysuite-v50096';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50096"></script>';
+/* KeySuite V5.00.97 Service Worker. */
+const CACHE='keysuite-v50097';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50097"></script>';
 const SHELL=[
- './selector-g1/motor-stool-v14.js?v=50096','./selector-es/es-core.js?v=50096',
+ './pump-motor-stool.js?v=50097','./pump-motor-stool.css?v=50097','./selector-g1/motor-stool-v15.js?v=50097','./selector-cr/motor-stool-v11.js?v=50097','./selector-es/es-core.js?v=50096',
  './staff-v50095.js',
  './stock-source-v50088.js','./quotation-history-v50087.js','./payment-terms.js',
  './keystock-v100.js','./keystock-v100.css','./v50051-version-lock.js',

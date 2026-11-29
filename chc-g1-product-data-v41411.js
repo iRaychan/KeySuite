@@ -6,5 +6,5 @@ const index=new Map(MODELS.map(row=>[String(row.model).toLowerCase(),row]));
 function variantForMaterial(material){const raw=String(material||'').trim().toUpperCase();if(raw==='SS316')return 'CHCN';if(raw==='SS304')return 'CHCS';return 'CHC'}
 function byModel(model){return index.get(String(model||'').trim().toLowerCase())||null}
 function dimensionFor(model,material){const row=byModel(model);if(!row)return null;const variant=variantForMaterial(material),envelope=PROFILES[String(row.family)]?.[variant]||PROFILES[String(row.family)]?.CHC||{};return {...row.dimension,pumpL:envelope.pumpL??null,pumpW:envelope.pumpW??null,series:`CHC ${row.family}`,generation:'G1',variant}}
-window.KeySuiteCHCG1ProductData=Object.freeze({version:'4.28.58',databaseVersion:'261129-V1.4',source:'004 - CHC G1 261129 - V1.4 - Motor Stool.xlsx',models:Object.freeze(MODELS),profiles:Object.freeze(PROFILES),byModel,dimensionFor,variantForMaterial});
+window.KeySuiteCHCG1ProductData=Object.freeze({version:'4.28.58',databaseVersion:'261129-V1.5',source:'004 - CHC G1 261129 - V1.5 - Motor Stool.xlsx',models:Object.freeze(MODELS),profiles:Object.freeze(PROFILES),byModel,dimensionFor,variantForMaterial});
 })();

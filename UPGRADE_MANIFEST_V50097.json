@@ -1,0 +1,141 @@
+{
+  "version": "5.00.97",
+  "baseline": "5.00.96",
+  "database_migration_required": false,
+  "delete": [],
+  "overlay": [
+    {
+      "file": "README_UPGRADE_V50097.md",
+      "sha256": "d64fdbfeb535c07bb9039eb53edd4f9c4d6194e7134b89ff85cb4cd0dc1c12e5",
+      "change": "add"
+    },
+    {
+      "file": "RELEASE.json",
+      "sha256": "729424e5ffda2869af2da4d1942d67dc0ba62cb6e7b16890b1ba5ee36f4e23de",
+      "change": "replace"
+    },
+    {
+      "file": "VERSION.txt",
+      "sha256": "54856fc555adc7c5ec904e5a2918bd01c22c8b2a1a4fdec0096b91e7fa03e18e",
+      "change": "replace"
+    },
+    {
+      "file": "app.js",
+      "sha256": "bdedaedc14582bbff89eb420890856476836e43de40d8e3b6c899471768a61c0",
+      "change": "replace"
+    },
+    {
+      "file": "chc-g1-product-data-v41411.js",
+      "sha256": "3be73afaf202109dd64c93018eceaa4faa70296668e3d773ce5dfa8ac244cdaf",
+      "change": "replace"
+    },
+    {
+      "file": "costing-audit-v50032.js",
+      "sha256": "fa757c34f5cb4e2f18ae3f5e89f63000b4c1b639248af231cda17a9c3aa9f515",
+      "change": "replace"
+    },
+    {
+      "file": "cr-product.js",
+      "sha256": "f203188762dd146f80183bf912acecdaac06c586c932a8edd167b97b8ab0bb6a",
+      "change": "replace"
+    },
+    {
+      "file": "index.html",
+      "sha256": "cbcd87f4d5e9b6181b032034347bcb8960dce760f0f2edcca9d19f2ebf628f23",
+      "change": "replace"
+    },
+    {
+      "file": "keystock-v100.js",
+      "sha256": "3187cc32ecfbb3e9b1f2ab4c275f7f0b594035c200cad4fadd20e96415bf5acd",
+      "change": "replace"
+    },
+    {
+      "file": "manifest.json",
+      "sha256": "5442d68eb78ecb55244e5bf6fc281360f8bb5f94eae5c80609e397e356ffc4bc",
+      "change": "replace"
+    },
+    {
+      "file": "pricing.js",
+      "sha256": "91f04fba9ae817e0215287263bd90eeb0938a234cb8cb1e20a0133a503a1dce8",
+      "change": "replace"
+    },
+    {
+      "file": "pump-motor-stool.css",
+      "sha256": "178e5ec4d3580b0577ed08682f1ecc8945d9a19927e97f6c52d2d02297888ccd",
+      "change": "add"
+    },
+    {
+      "file": "pump-motor-stool.js",
+      "sha256": "306dac1da784942921bc2442b19e368d16f3c46761f3fe1060336a6c8ab82b90",
+      "change": "add"
+    },
+    {
+      "file": "release-version.js",
+      "sha256": "226370db36e0744bfe637b84934fa1bc655dab47ac6070dd21361629029e6221",
+      "change": "replace"
+    },
+    {
+      "file": "selector-cr/index.html",
+      "sha256": "eebc7d7868f20a1f15d1012891d83247e7f3303c0e6a48b883921ac255c19c7f",
+      "change": "replace"
+    },
+    {
+      "file": "selector-cr/motor-stool-v11.js",
+      "sha256": "1ef5cfde39459baa52ccf1f519a7544dc4ebe8c9adc40cfd9f37bfbdffd42c07",
+      "change": "add"
+    },
+    {
+      "file": "selector-cr/product.html",
+      "sha256": "a42b34741bea6c2a013657ab0fed9b7c5215e6b515df44c80e1755e6a5e48e74",
+      "change": "replace"
+    },
+    {
+      "file": "selector-g1/index.html",
+      "sha256": "e2568691b0298ed445b395c22da93668a6c2dbc7e9895cf66340f995d9debfbd",
+      "change": "replace"
+    },
+    {
+      "file": "selector-g1/motor-stool-v15.js",
+      "sha256": "c3d8c90112a1f88bf5ccf81575db80074f3a2f628b92cf0191b5e570b531e3fe",
+      "change": "add"
+    },
+    {
+      "file": "selector-g1/product.html",
+      "sha256": "ad4d1a158ff617946704b6e71e3df518f74c294932233a70dceaee2124745933",
+      "change": "replace"
+    },
+    {
+      "file": "source/004 - CHC G1 261129 - V1.5 - Motor Stool.xlsx",
+      "sha256": "377f39c9c4f714e324122e656d2a1d947d8022b95a57cea3285dfb7c413989fa",
+      "change": "add"
+    },
+    {
+      "file": "source/004 - CR 261129 - V1.1 - Motor Stool.xlsx",
+      "sha256": "58ddf536d60920e47c9af48af154e52c68dee354ebabb53b40d028737a3089b6",
+      "change": "add"
+    },
+    {
+      "file": "sw.js",
+      "sha256": "dd61ecae930b59a554492ee9594483e10021c8c0bd36769464cc92c6cc3ef084",
+      "change": "replace"
+    },
+    {
+      "file": "tests/v50094.cjs",
+      "sha256": "53963e501091f2d00c07dfddd9b910b5c1ce64a2f1a1e87e80eca0398839a0c4",
+      "change": "replace"
+    },
+    {
+      "file": "tests/v50096.cjs",
+      "sha256": "193cfa6b92024179a20ad9d9c337d8b0deb982de96f03ad4895043e4db63533e",
+      "change": "replace"
+    },
+    {
+      "file": "tests/v50097.cjs",
+      "sha256": "dce6be33cfe0280583155174242908bfd7c51093b3b15fe542645b246854e97b",
+      "change": "add"
+    }
+  ],
+  "metadata_files": [
+    "UPGRADE_MANIFEST_V50097.json"
+  ]
+}

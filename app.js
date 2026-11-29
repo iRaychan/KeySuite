@@ -1408,12 +1408,20 @@ function pumpPdfMetadataTitle(pump={},now=new Date()){
  const stamp=String(date.getFullYear()).slice(-2)+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');
  return `${stamp} - ${pumpPdfFilenameFromPayload(pump,0).replace(/\.pdf$/i,'')}`;
 }
-function exportCustomizedChcDataSheet(payload,filename,metadataTitle){
+function exportCustomizedProductDataSheet(family,payload,filename,metadataTitle){
  const frame=document.createElement('iframe');
  frame.hidden=true;
- frame.title='CHC C4 technical datasheet renderer';
- frame.src='selector-g1/product.html?product=1&v=50096';
+ frame.title=family==='CR'?'CR technical datasheet renderer':'CHC C4 technical datasheet renderer';
+ const renderer=family==='CR'?(payload.export_state?.enhanced?'selector-cr/index.html':'selector-cr/product.html'):'selector-g1/product.html';
+ frame.src=renderer+'?product=1&v=50097';
  frame.addEventListener('load',()=>{
+  if(family==='CR'&&payload.commercialIdentity){
+   const brand=payload.commercialIdentity;
+   const context=brand.brandId&&window.KeySuiteV40001?.brandContext?.(brand.brandId,'CR',payload.keysuite_material);
+   frame.contentWindow.__KEYSUITE_PDF_PRESENTATION_SNAPSHOT={
+    ...(context||{}),name:brand.brand,sellingSeries:brand.series,displayModel:payload.keysuite_pdf_model_heading,pdfMetadataTitle:metadataTitle
+   };
+  }
   frame.contentWindow.postMessage({type:'KEYSUITE_EXPORT_DATASHEET',payload,filename,metadataTitle},location.origin);
  },{once:true});
  document.body.appendChild(frame);
@@ -1438,8 +1446,8 @@ function exportPumpDataSheet(row,filename){
   return;
  }
  const internalModel=pumpPdfInternalModelHeading(pumpData),metadataTitle=pumpPdfMetadataTitle(pumpData),exportPayload={...pumpData,keysuite_pdf_model_heading:internalModel,keysuite_display_model:internalModel,display_model:internalModel,quotation_model:internalModel,keysuite_pdf_metadata_title:metadataTitle,pdf_metadata_title:metadataTitle};
- if(resolved==='CHC'&&pumpData.generation_code==='G1'&&pumpData.chc_g1_motor){
-  exportCustomizedChcDataSheet(exportPayload,safePdfName(filename),metadataTitle);
+ if((resolved==='CHC'&&pumpData.generation_code==='G1'&&pumpData.chc_g1_motor)||(resolved==='CR'&&pumpData.cr_motor)){
+  exportCustomizedProductDataSheet(resolved,exportPayload,safePdfName(filename),metadataTitle);
   return;
  }
  const frameId={ES:'selectorEsFrame',ISO:'selectorIsoFrame',KV:'selectorKvFrame',CR:'selectorCrFrame',BGF:'selectorBgfFrame',BSW:'selectorBswFrame',BFI:'selectorBfiFrame'}[resolved]||'selectorFrame',frame=$(frameId);
