@@ -181,7 +181,15 @@
   function replaceReportText(doc,ctx){
     if(!doc?.body)return;
     const walker=doc.createTreeWalker(doc.body,4),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-    nodes.forEach(node=>{const parent=node.parentElement;if(!parent||['SCRIPT','STYLE'].includes(parent.tagName))return;const raw=node.nodeValue||'',next=isMaster(ctx)?modelAlias(raw,ctx):brandAlias(raw,ctx);if(next!==raw)node.nodeValue=next;});
+    nodes.forEach(node=>{
+      const parent=node.parentElement;
+      // Performance reports share CHC's inline duty separator. Branding must
+      // preserve its ordinary and nonbreaking spaces across text nodes.
+      if(!parent||['SCRIPT','STYLE'].includes(parent.tagName)||parent.closest('.duty'))return;
+      const raw=node.nodeValue||'';
+      const next=isMaster(ctx)?modelAlias(raw,ctx):brandAlias(raw,ctx);
+      if(next!==raw)node.nodeValue=next;
+    });
     if(String(ctx.family||'').toUpperCase()==='CHC'){
       doc.querySelectorAll('td').forEach(td=>{if(td.textContent.trim()==='Type'){const value=td.nextElementSibling;if(value)value.textContent='VMS Pump';}});
     }

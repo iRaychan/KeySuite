@@ -1,0 +1,15 @@
+{
+  "version": "5.00.98",
+  "revision": "Duty Spacing Fix",
+  "baseline": "KeySuite_V5.00.98_FULL.zip",
+  "baseline_sha256": "ab6f7ac861f4e44c67800008b8bc88d1df08845851b8acbb27904d6017f24510",
+  "files": [
+    {
+      "path": "v40001-selector-brand.js",
+      "change": "modified",
+      "sha256": "63688736ff0907583cc1b7dd8a12a4e5a44bd970bc9788cda9875d77572bbbe2"
+    }
+  ],
+  "migration": null,
+  "instructions": "Extract the upgrade over the root of an existing V5.00.98 installation, replacing the listed file."
+}
