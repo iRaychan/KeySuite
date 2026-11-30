@@ -1,0 +1,179 @@
+{
+  "version": "5.00.98",
+  "baseline": "5.00.97 FULL",
+  "baseline_sha256": "d917e0c5824d632796b717079d679ae2079e850b0c09812a4c6f24975889dfd9",
+  "migration": "supabase/migrations/20261130132125_v50098_b_bcp_catalogue.sql",
+  "removed_files": [],
+  "files": [
+    {
+      "path": "README_UPGRADE_V50098.md",
+      "change": "new",
+      "sha256": "0713d18fcc2f084ae1da6feec95316f3ab198c1a9db6ee002e6fbd26358c4861"
+    },
+    {
+      "path": "RELEASE.json",
+      "change": "modified",
+      "sha256": "05ab1d09fee07e5a17e342c20ca9429303dc5085a6bc7ebc70edcf5260d2cb51"
+    },
+    {
+      "path": "VERSION.txt",
+      "change": "modified",
+      "sha256": "dd933b04e3eec5492be4103eb97b03faead85cd7e856d648777cc7563f89c96b"
+    },
+    {
+      "path": "app.js",
+      "change": "modified",
+      "sha256": "299daeab351a4ed580d8a65e8f9756728c50b878bbcb5e969553b0240e3dcb2d"
+    },
+    {
+      "path": "auth.js",
+      "change": "modified",
+      "sha256": "393504927ee6528e8cc8f16d184215fa55c1a9f8d665357495fd21eafd02e7be"
+    },
+    {
+      "path": "bc-pump-data-v50098.js",
+      "change": "new",
+      "sha256": "f712bf473ea75854825c3b42bcea95b9f899704e6dda8ca51c823f05de1e37a8"
+    },
+    {
+      "path": "bc-pumps-v50098.js",
+      "change": "new",
+      "sha256": "3772d699ad80a158e587262fa5d996eef60dd425e02207ab7dd4130481242d41"
+    },
+    {
+      "path": "categories.js",
+      "change": "modified",
+      "sha256": "2dcc582b0b546e4973f4170fbb4a28b431e4f779c1c9e18a55ea102dd9ffb12c"
+    },
+    {
+      "path": "costing-audit-v50032.js",
+      "change": "modified",
+      "sha256": "eaaf7c024e470aaf4edbffcd4fef15c915700d5e13125fd44ff32c5b91517c2b"
+    },
+    {
+      "path": "g-series-v50068.js",
+      "change": "modified",
+      "sha256": "6b68cf7e170031a10c0eb24349520d56be97a35e5d58d3ccc6ac5dee6e455d1b"
+    },
+    {
+      "path": "index.html",
+      "change": "modified",
+      "sha256": "9e43f4d48853f22ed8c26ed9779941c6d3e824456f9f50f5d1ee64b59284c0ad"
+    },
+    {
+      "path": "manifest.json",
+      "change": "modified",
+      "sha256": "ce08f30065489909aeb6e253551c2c790e45c0ef34b1e74a4bc0d3c98ade6556"
+    },
+    {
+      "path": "pricelist.js",
+      "change": "modified",
+      "sha256": "780c52e6b86082456205a8944b8474801a0bbdd57f60be12206a4394cd04fdff"
+    },
+    {
+      "path": "pricing.js",
+      "change": "modified",
+      "sha256": "6b796078f066a96f3e2e6b1136b8c26f3bee6df0102b8e25d2966e760796f6f8"
+    },
+    {
+      "path": "product-family-registry-v50047.js",
+      "change": "modified",
+      "sha256": "ca6d160040fc551918789519e2731b261cadcda043384226f70104eb1da63a17"
+    },
+    {
+      "path": "quotation-description-guides-v50098.js",
+      "change": "new",
+      "sha256": "52a0215e75061968a6e44b508c3204494cc1361e48dabd51a6d56f9b314c6896"
+    },
+    {
+      "path": "release-v50098.css",
+      "change": "new",
+      "sha256": "db15559b128c28edde9f976cb5746c9dac07760de7494439fbf37abe5865a4bc"
+    },
+    {
+      "path": "release-version.js",
+      "change": "modified",
+      "sha256": "030bf26afae0a8be4fbe4cf73305d762e84e9dd1188cce74eaf9fa3ea88617c6"
+    },
+    {
+      "path": "selector/motor-stool-v13.js",
+      "change": "new",
+      "sha256": "71eafaf9b00ba95781308f20ec68658dc38a416b52e976ad873adb92915230bc"
+    },
+    {
+      "path": "selector/product.html",
+      "change": "modified",
+      "sha256": "db30c1ac35440db0aa0ceb8476587f71523d18f804d08a4012d2fbc9964f25c0"
+    },
+    {
+      "path": "source/004 - B 261130 - V1.0.xlsx",
+      "change": "new",
+      "sha256": "cf6044dbd685fb02309c830108e8c2cc790cb4173585166e49220a5abe2eed84"
+    },
+    {
+      "path": "source/004 - BCP 261130 - V1.0.xlsx",
+      "change": "new",
+      "sha256": "968e7a37f6e6e78127ae6adebeda3c7579a436944e055abc366281f221db4649"
+    },
+    {
+      "path": "source/004 - CHC G2 261129 - V1.3 - Motor Stool.xlsx",
+      "change": "new",
+      "sha256": "1eb4acdfed92ed0a9b3c29533d154de65ed02306be0dc58fb3dbfc7bc9863f30"
+    },
+    {
+      "path": "stock-source-v50088.js",
+      "change": "modified",
+      "sha256": "f6d3c7ecbf576794ebcd4f2606a57bff15b26ea50a2d1507bb5ce4cd388c3764"
+    },
+    {
+      "path": "supabase/migrations/20261130132125_v50098_b_bcp_catalogue.sql",
+      "change": "new",
+      "sha256": "3d232d0cd566e1a54c835ef3663208e8545bc71e5ee7d469b2d5881d8a468f7b"
+    },
+    {
+      "path": "sw.js",
+      "change": "modified",
+      "sha256": "3a687b83fc0a58d1e0f7e2cd15a062aecbe3d2a53dae28454f1ad72e6782a128"
+    },
+    {
+      "path": "tests/v50096.cjs",
+      "change": "modified",
+      "sha256": "38a339a44c682d1df4ae6e817480079eae6d0989ff1d6674f7a3048aef246372"
+    },
+    {
+      "path": "tests/v50097.cjs",
+      "change": "modified",
+      "sha256": "772a83fe3b6888e6ba7314a4ce8d365928cc3c14cbb38bf7cf175e9a1d334101"
+    },
+    {
+      "path": "tests/v50098-db.cjs",
+      "change": "new",
+      "sha256": "3cd38349cd355669696e75e50113001cd6a1300971a66d7c43c0b1fac1a9aed3"
+    },
+    {
+      "path": "tests/v50098.cjs",
+      "change": "new",
+      "sha256": "2b71c71f8e3ce096cc2ee1872ac0a9ff4a002020449e4c8f80b1156d71d6d02b"
+    },
+    {
+      "path": "tools/import_v50098.py",
+      "change": "new",
+      "sha256": "5d5de62c0a54fc0f21af5efc6df7eccefc6eeb61b6c7391fa97ea1d26fc0bbbc"
+    },
+    {
+      "path": "tools/package_v50098.py",
+      "change": "new",
+      "sha256": "ad29e0f261e2975a2e28c7fb2d8a8ade6a7bd60d9c1d9d3fab3542138b44206a"
+    },
+    {
+      "path": "v40001-multibrand.js",
+      "change": "modified",
+      "sha256": "d71112d7391d853282e5a0b70c19e9d60b3ca2d418211dc74e3f90de0198d3ce"
+    },
+    {
+      "path": "v40407-role-authority.js",
+      "change": "modified",
+      "sha256": "a2227a772b55a4136468910c3cc81f4dd828b0bf30d650875dd8147c04865e95"
+    }
+  ]
+}

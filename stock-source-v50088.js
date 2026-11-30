@@ -25,7 +25,8 @@
    const matches=snapshot.rows.filter(r=>r.variant===(options.stockVariant||variant)&&
      (options.stockProductId?r.item_key===code+':'+options.stockProductId:
        r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:!!options.stockConfigurationId))&&
-     (!options.stockConfigurationId||options.stockConfigurationId===r.id));
+     (!options.stockConfigurationId||options.stockConfigurationId===r.id)&&
+     (!['B','BCP'].includes(code)||Number(r.available)>0&&(options.stockConfigurationId||r.variant_only)));
    if(!matches.length||new Set(matches.map(row=>row.item_key)).size!==1)return null;
    const priced=matches.filter(row=>row.cost!=null);
    if(!priced.length)return null;
@@ -48,6 +49,9 @@
    const checks=[];
    function collect(source,qty){
      if(source?.stock_check)checks.push([source.stock_check,qty]);
+     const motor=source?.motor_replacement;
+     if(motor?.includedMotorPricingSource?.stock_check)checks.push([motor.includedMotorPricingSource.stock_check,0]);
+     if(motor?.replacementMotorPricingSource?.stock_check)checks.push([motor.replacementMotorPricingSource.stock_check,qty]);
      for(const child of source?.assembly_items||[])collect(child.pricingSource,qty*Number(child.qty||1));
    }
    for(const item of items)collect(item.pricingSource,item.qty);

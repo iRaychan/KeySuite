@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.00.97</title>
-  <script src="release-version.js?v=50097"></script>
+  <title>KeySuite V5.00.98</title>
+  <script src="release-version.js?v=50098"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -676,7 +676,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.00.97</small></div>
+    <div class="auth-brand">KeySuite<small>V5.00.98</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -692,7 +692,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.00.97</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.00.98</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -718,7 +718,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.00.97</div>
+    <div class="suite-version">KeySuite V5.00.98</div>
   </aside>
 
   <main>
@@ -968,7 +968,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="card"><h2>CHC Series</h2><div id="productSeriesList" class="product-series-list"></div></div>
         <div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="productSeriesTitle" style="margin:0">Models</h2><div id="productModelCount" class="muted"></div></div></div><div id="productModelGrid" class="product-model-grid"></div></div>
       </div>
-      <iframe id="productSelectorFrame" src="about:blank" data-src="selector/product.html?product=1&v=50084" data-g2-src="selector/product.html?product=1&v=50084" data-g1-src="selector-g1/product.html?product=1&v=50097" title="CHC Product Curve" style="display:none"></iframe>
+      <iframe id="productSelectorFrame" src="about:blank" data-src="selector/product.html?product=1&v=50098" data-g2-src="selector/product.html?product=1&v=50098" data-g1-src="selector-g1/product.html?product=1&v=50097" title="CHC Product Curve" style="display:none"></iframe>
     </section>
 
     <section id="productCr" class="page">
@@ -1599,6 +1599,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" data-go="bgfPriceList">
           <span class="module-icon">BGF</span><h2>BGF</h2><p>Maintain BGF 350M, BGF 350E, BGF 400 and BGF 500 source prices from the supplied BGF reference.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
+        <button type="button" class="key-module-card" data-go="bPriceList"><strong>B Series</strong></button>
+        <button type="button" class="key-module-card" data-go="bcpPriceList"><strong>BCP Series</strong></button>
         <button type="button" class="key-module-card" data-go="gPriceList">
           <span class="module-icon">G</span><h2>G Series</h2><p>Manage separate M and T prices for the G close-coupled pumps.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -1865,6 +1867,10 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <div class="page-title-row"><div><h1>Selector · G Series</h1><div class="muted">Select a G close-coupled pump. A curve is shown only for G32-10-2.</div></div></div>
       <div class="card"><div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>Power</th><th>Phase</th><th>Suction × Discharge</th><th>Cost</th><th>Curve</th><th>Quote</th></tr></thead><tbody id="gSelectorRows"></tbody></table></div></div>
     </section>
+    <section id="productB" class="page"></section>
+    <section id="productBCP" class="page"></section>
+    <section id="bPriceList" class="page"></section>
+    <section id="bcpPriceList" class="page"></section>
     <section id="productG" class="page">
       <div class="page-title-row"><div><h1>B.G.Reich · G Series</h1><div class="muted">Close-coupled pumps · M and T phase variants</div></div></div>
       <div class="card product-toolbar g-product-toolbar">
@@ -2358,7 +2364,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50095"></script>
-<script src="v40407-role-authority.js?v=50071"></script>
+<script src="v40407-role-authority.js?v=50098"></script>
 <script src="applications.js?v=409"></script>
 <script src="assembly.js?v=50095"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
@@ -2371,18 +2377,18 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="payment-terms.js?v=50082"></script>
 <script src="commercial-identity.js?v=50095"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="app.js?v=50097"></script>
+<script src="app.js?v=50098"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50095"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
 <script src="manual-price-v50011.js?v=50085-corrected-r1"></script>
-<script src="product-family-registry-v50047.js?v=50047"></script>
-<script src="pricing.js?v=50097"></script>
+<script src="product-family-registry-v50047.js?v=50098"></script>
+<script src="pricing.js?v=50098"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50095"></script>
+<script src="categories.js?v=50098"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
-<script src="pricelist.js?v=50079"></script>
+<script src="pricelist.js?v=50098"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
 <script src="kv-pricelist-v50017.js?v=50096"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
@@ -2398,7 +2404,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="bfi-report-template.js?v=50074"></script>
 <script src="g-performance-v50072.js?v=50084"></script>
 <script src="g-pdf-v50068.js?v=50074-gpdf"></script>
-<script src="g-series-v50068.js?v=50085"></script>
+<script src="g-series-v50068.js?v=50098"></script>
+<script src="bc-pump-data-v50098.js?v=50098"></script>
+<script src="bc-pumps-v50098.js?v=50098"></script>
+<script src="quotation-description-guides-v50098.js?v=50098"></script>
+<link rel="stylesheet" href="release-v50098.css?v=50098">
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=42821"></script>
 <script src="roles.js?v=50095"></script>
@@ -2464,8 +2474,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="company-settings.js?v=41707"></script>
 <script src="keyai.js?v=50060"></script>
 <script src="keylab.js?v=41406"></script>
-<script src="stock-source-v50088.js?v=50095"></script>
-<script src="auth.js?v=50095"></script>
+<script src="stock-source-v50088.js?v=50098"></script>
+<script src="auth.js?v=50098"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50001"></script>
 <script src="keyhq-launcher.js?v=50001"></script>
@@ -2508,7 +2518,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50097"></script>
+<script src="v41200-bootstrap.js?v=50098"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
@@ -2603,6 +2613,6 @@ document.addEventListener('click',event=>{
 })();
 </script>
 
-<script src="costing-audit-v50032.js?v=50097"></script>
+<script src="costing-audit-v50032.js?v=50098"></script>
 <script src="bsv-catalogue.js?v=50095"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50095"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50037"></script></body>
 </html>

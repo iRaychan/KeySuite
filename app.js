@@ -177,7 +177,7 @@ document.querySelectorAll('[data-nav-toggle]').forEach(button=>button.addEventLi
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 const keyButton=document.getElementById('keyButton');
 if(keyButton){keyButton.addEventListener('click',()=>showPage('keyDashboard'));}
-const KEY_PAGE_PERMISSIONS={selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
+const KEY_PAGE_PERMISSIONS={productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
 function permissionLevel(key){return window.KeySuitePermissions?.level?.(key,currentRole())||(currentRole()==='owner'?'full':'none')}
 function hasPermission(key){return permissionLevel(key)!=='none'}
 function syncOwnerKeyVisibility(){
@@ -322,7 +322,7 @@ function quoteProductFamily(data={}){const source=quotePricingSource(data),raw=d
 function isCouplingQuoteData(data={}){return !!(data.isCoupling||data.couplingData||quoteProductFamily(data)==='COUPLING'||/(?:Pin & Bush|Tyre|Flexible)?\s*Coupling Model:/i.test(String(data.model||'')))}
 function isMotorQuoteData(data={}){return !!(data.isMotor||data.motorData||quoteProductFamily(data)==='MOTOR'||/^(?:B\.G\.Reich\s+)?Motor Model:/i.test(String(data.model||'').trim()))}
 function hasCompleteQuoteCapacity(data={}){const state=capacityStateFromData(data,data.description||'');return !!(state.displayCapacity&&String(state.capacityValue).trim()&&String(state.headValue).trim())}
-function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
+function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
 function couplingQuoteType(data={}){const raw=String(data?.couplingData?.resolvedType||data?.couplingData?.type||data?.couplingData?.selectionMode||'').toLowerCase(),model=String(data?.model||'');return raw==='tyre'||/^\s*Tyre\s+Coupling Model:/i.test(model)?'Tyre':'Pin & Bush'}
 function normalizeCouplingQuoteModel(value,data={}){const raw=stripQuotationBrand(value),code=(raw.match(/Coupling Model:\s*(.+)$/i)?.[1]||raw).trim();return code?`${couplingQuoteType(data)} Coupling Model: ${code}`:raw}
 function stripStandaloneCouplingType(value){return String(value||'').replace(/\r\n?/g,'\n').split('\n').filter(row=>!/^(?:Pin\s*&\s*Bush|Tyre|Flexible)\s+Coupling$/i.test(row.trim())).join('\n').replace(/^\n+|\n+$/g,'')}
@@ -1173,7 +1173,9 @@ function quotationItemPrintRow(item,index,text,continued=false){
  const amounts=continued?'':`<div class="print-item-amounts">
    <span>${esc(printQty(item.qty,item.unit))}</span><span>${printAmount(item.unitPrice)}</span><span>${printAmount(item.qty*item.unitPrice)}</span>
  </div>`;
- const detail=[heading?`<strong>${esc(heading)}</strong>`:'',esc(text)].filter(Boolean).join('\n');
+ const fixedPump=['B','BCP'].includes(quoteProductFamily(item));
+ const detail=[heading?`<strong>${esc(heading)}</strong>`:'',
+   fixedPump?esc(text).replace(/^([^\n]*Close-Coupled Pump Model:[^\n]*)/m,'<strong>$1</strong>'):esc(text)].filter(Boolean).join('\n');
  return `<tr class="print-quote-line" data-print-index="${index}"><td>${continued?'':index+1}</td><td class="print-quote-body" colspan="4">${amounts}<div class="print-item-desc">${detail}</div></td></tr>`;
 }
 function quoteClipboardKey(){return `keysuite:v50015:quote-item-clipboard:${currentCompanyId()}:${currentEmail().toLowerCase()}`}
@@ -1412,8 +1414,9 @@ function exportCustomizedProductDataSheet(family,payload,filename,metadataTitle)
  const frame=document.createElement('iframe');
  frame.hidden=true;
  frame.title=family==='CR'?'CR technical datasheet renderer':'CHC C4 technical datasheet renderer';
- const renderer=family==='CR'?(payload.export_state?.enhanced?'selector-cr/index.html':'selector-cr/product.html'):'selector-g1/product.html';
- frame.src=renderer+'?product=1&v=50097';
+ const renderer=family==='CR'?(payload.export_state?.enhanced?'selector-cr/index.html':'selector-cr/product.html'):
+   payload.generation_code==='G2'?'selector/product.html':'selector-g1/product.html';
+ frame.src=renderer+'?product=1&v=50098';
  frame.addEventListener('load',()=>{
   if(family==='CR'&&payload.commercialIdentity){
    const brand=payload.commercialIdentity;
@@ -1446,7 +1449,7 @@ function exportPumpDataSheet(row,filename){
   return;
  }
  const internalModel=pumpPdfInternalModelHeading(pumpData),metadataTitle=pumpPdfMetadataTitle(pumpData),exportPayload={...pumpData,keysuite_pdf_model_heading:internalModel,keysuite_display_model:internalModel,display_model:internalModel,quotation_model:internalModel,keysuite_pdf_metadata_title:metadataTitle,pdf_metadata_title:metadataTitle};
- if((resolved==='CHC'&&pumpData.generation_code==='G1'&&pumpData.chc_g1_motor)||(resolved==='CR'&&pumpData.cr_motor)){
+ if((resolved==='CHC'&&(pumpData.chc_g1_motor||pumpData.chc_g2_motor))||(resolved==='CR'&&pumpData.cr_motor)){
   exportCustomizedProductDataSheet(resolved,exportPayload,safePdfName(filename),metadataTitle);
   return;
  }
@@ -2030,7 +2033,7 @@ window.addEventListener('message',function(event){
    : pinnedContext
    ? brandedQuotationDescription(masterDescription.replace(`Pump Model: ${displayQuotationModel}`,()=>`Pump Model: ${sellingModel}`),pinnedContext.name)
    : masterDescription;
- const pricedSelection=window.KeySuitePricing?.findPrice?.(quotationModel,{commercialIdentity:p.commercialIdentity,sellingBrand:pinnedContext,material:p.keysuite_material,seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class,chc_g1_motor:p.chc_g1_motor,bareShaft:bare});
+ const pricedSelection=window.KeySuitePricing?.findPrice?.(quotationModel,{commercialIdentity:p.commercialIdentity,sellingBrand:pinnedContext,material:p.keysuite_material,seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class,chc_g1_motor:p.chc_g1_motor,chc_g2_motor:p.chc_g2_motor,bareShaft:bare});
  if(!pricedSelection||window.KeySuitePricing.quoteBlockReason(pricedSelection.calc)){
    const pumpData=pinnedContext?{...p,keysuite_brand_id:sellingId,keysuite_brand_name:pinnedContext.name,quotation_model:sellingModel}:p;
    void window.KeySuiteManualPrice.offer({model:itemModel,description,pumpData,productFamily:'CHC',...(pinnedContext?{brandId:sellingId,brand:pinnedContext.name}:null)},window.KeySuitePricing.quoteBlockReason(pricedSelection?.calc));return;
@@ -2046,9 +2049,8 @@ window.addEventListener('message',function(event){
    row.dataset.v391MasterDescription=masterDescription;
  }
  row.querySelector('.item-model').value=itemModel;row.querySelector('.item-qty').value=1;row.querySelector('.item-description').value=description;hydrateQuoteItemCapacity(row);row.dataset.pumpData=JSON.stringify({...p,generation_code:p.generation_code,keysuite_generation_code:p.keysuite_generation_code,keysuite_product_group_code:p.keysuite_product_group_code,keysuite_price_group_code:p.keysuite_price_group_code,quotation_model:pinnedContext?sellingModel:quotationModel,display_model:displayQuotationModel,quotation_duty:dutyText,keysuite_material:material,keysuite_seal:seal,keysuite_elastomer:elastomer,keysuite_connection_type:connectionType,keysuite_bare_shaft:bare,keysuite_supply_mode:bare?'BARE':'COMPLETE'});
- if(bare){
-   row.querySelector('.item-price').value=Number(pricedSelection.calc.finalPrice||0).toFixed(2);row.dataset.pricingSource=JSON.stringify(window.KeySuitePricing?.sourceSnapshot?.(pricedSelection)||{});
- }else if(window.KeySuitePricing?.applyPriceToQuoteRow)window.KeySuitePricing.applyPriceToQuoteRow(row,quotationModel,{seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class});
+ row.querySelector('.item-price').value=pricedSelection.calc.finalPrice.toFixed(2);
+ row.dataset.pricingSource=JSON.stringify(window.KeySuitePricing.sourceSnapshot(pricedSelection));
  // V4.15.10: pricing above intentionally uses the technical/source CHC identity.
  // A Product C4 request carries the selling brand captured at the click.
  // The technical CHC identity above remains the authority for source pricing.

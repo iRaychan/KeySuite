@@ -131,7 +131,7 @@
   function sourceCostOnly(family,id,preferredVariant='',options={}){
     if(String(family).toUpperCase()==='BSW'){const api=window.KeySuiteBSWPricing,identity=api?.identity(id,options),r=api?.record(identity?.base?.model,identity?.variant);if(!r)return null;const variant=identity.variant,book=Object.fromEntries(['USD','RMB','MYR'].map(c=>[c,{[variant]:r['price_'+c.toLowerCase()]}])),candidates=currencyCandidates(book,{},variant,'BSW'),chosen=candidates.reduce((best,c)=>!best||c.baseMyr>best.baseMyr?c:best,null);return chosen?{...chosen,baseMyr:chosen.baseMyr,adjustedBase:chosen.baseMyr,sourceCurrency:chosen.currency,multiplier:chosen.multiplier,sourcePrice:chosen.sourcePrice,availableCandidates:candidates,candidates,pricingContextMissing:true,finalPrice:null}:null}
     const requested=normalizedFamily(family),code=requested==='CHC'&&String(options.generation_code||options.generation||'G2').toUpperCase()==='G1'?'CHC_G1':requested,wanted=String(id||'').trim().toLowerCase().replace(/^(?:kvc|kvn|kvd|kvsd)\b/,'kv');
-    const pools={CHC_G1:secureData.chcG1Products,CHC_G2:secureData.products,CHC:secureData.products,CR:secureData.crProducts,KV:secureData.kvProducts,BFI:secureData.bfiProducts,BGF:secureData.bgfProducts,G:secureData.gProducts,BSW:secureData.bswProducts,ES:secureData.esProducts,ISO:secureData.isoProducts,GWS:secureData.gwsProducts,KEYPLC:secureData.keyplcProducts,MANIFOLD:secureData.manifoldProducts,MOTOR:secureData.motorProducts,COUPLING:secureData.couplingProducts};
+    const pools={CHC_G1:secureData.chcG1Products,CHC_G2:secureData.products,CHC:secureData.products,CR:secureData.crProducts,KV:secureData.kvProducts,BFI:secureData.bfiProducts,BGF:secureData.bgfProducts,G:secureData.gProducts,B:window.KeySuiteBC?.models('B'),BCP:window.KeySuiteBC?.models('BCP'),BSW:secureData.bswProducts,ES:secureData.esProducts,ISO:secureData.isoProducts,GWS:secureData.gwsProducts,KEYPLC:secureData.keyplcProducts,MANIFOLD:secureData.manifoldProducts,MOTOR:secureData.motorProducts,COUPLING:secureData.couplingProducts};
     const catalogue=code==='ISO'?[window.KeySuiteISO?.findProduct?.(id)].filter(Boolean):(pools[code]||[]),product=catalogue.find(row=>[row?.id,row?.model,row?.base_model].some(value=>String(value||'').replace(/^ISO\s+/i,'').trim().toLowerCase()===wanted.replace(/^iso\s+/,'')));
     if(!product)return null;
     let book=product.pricesByCurrency||{},rarityBook=product.rarityByCurrency||{},variant=String(preferredVariant||options.material||options.keysuite_material||'').trim();
@@ -201,9 +201,10 @@
     const chosen=enabled.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
     if(!chosen)return null;
     if(requested==='fixed'||chosen.rarity==='fixed'){
-      const finalPrice=brandMarginStage(chosen.baseMyr,configuredRate);
+      const adjustedBase=Math.max(0,chosen.baseMyr+(options.sourceCostAdjustmentMyr||0));
+      const finalPrice=brandMarginStage(adjustedBase,configuredRate);
       if(finalPrice==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
-      return {stockCheck,stockAvailable,stockWarning,family,variant,rarity:'fixed',pricingMode,fixedPrice:true,pricingBrandId,sellingBrandId,brandMargin:configuredRate,adjustedBase:chosen.baseMyr,afterBrand:finalPrice,candidates:enabled,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,margin:0,normal:0,rare:0,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,marginPrice:finalPrice,afterNormal:finalPrice,afterRare:finalPrice,withTransport:finalPrice,afterCommission:finalPrice,afterSetDiscount:finalPrice,beforeFuel:finalPrice,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier:priceContext.returnJourney?2:1,fuelCharge:0,unroundedPrice:finalPrice,finalPrice};
+      return {stockCheck,stockAvailable,stockWarning,family,variant,rarity:'fixed',pricingMode,fixedPrice:true,pricingBrandId,sellingBrandId,brandMargin:configuredRate,adjustedBase,afterBrand:finalPrice,candidates:enabled,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,margin:0,normal:0,rare:0,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,marginPrice:finalPrice,afterNormal:finalPrice,afterRare:finalPrice,withTransport:finalPrice,afterCommission:finalPrice,afterSetDiscount:finalPrice,beforeFuel:finalPrice,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier:priceContext.returnJourney?2:1,fuelCharge:0,unroundedPrice:finalPrice,finalPrice};
     }
     if(!cat)return null;
     const rule=categoryRule(cat,family),allowed=new Set(rule.currencies||[]);if(!allowed.size)return null;
@@ -328,6 +329,11 @@
     (secureData.bfiProducts||[]).forEach(product=>add('BFI',product,positiveBook(product.pricesByCurrency)||positiveBook(product.bfinPricesByCurrency)));
     (secureData.esProducts||[]).forEach(product=>add('ES',product,variantHasPrice(product)));
     (secureData.gwsProducts||[]).forEach(product=>add('GWS',product,bookHasPrice(product.pricesByCurrency)));
+    for(const family of ['B','BCP']){
+      for(const product of window.KeySuiteBC?.models(family)||[]){
+        add(family,product,['usd','rmb','myr'].some(currency=>Number(product['price_'+currency])>0));
+      }
+    }
     (secureData.keyplcProducts||[]).forEach(product=>add('KEYPLC',product,variantHasPrice(product)));
     (secureData.manifoldProducts||[]).forEach(product=>add('MANIFOLD',product,variantHasPrice(product)));
     (secureData.motorProducts||[]).forEach(product=>add('MOTOR',product,positiveBook(motorProductPriceBook(product))));
@@ -446,7 +452,7 @@
   const normalizedEfficiency=value=>{const m=String(value||'').trim().toUpperCase().replace(/\s+/g,'').match(/^IE([1-5])$/);return m?`IE${m[1]}`:''};
   const efficiencyRank=value=>Number((normalizedEfficiency(value).match(/\d+/)||[])[0]||0);
   function motorCalculationSnapshot(calc={}){
-    return {source_currency:calc.sourceCurrency,source_price:calc.sourcePrice,currency_multiplier:calc.multiplier,available_candidates:calc.availableCandidates||calc.candidates,fixed_price:!!calc.fixedPrice,rarity:calc.rarity,base_myr:Number(calc.baseMyr||0),margin:Number(calc.margin||0),normal:Number(calc.normal||0),rare:Number(calc.rare||0),transport:Number(calc.transport||0),commission:Number(calc.commission||0),set_discount:Number(calc.setDiscount||0),final_discount:Number(calc.finalDiscount||0),include_commission:calc.includeCommission!==false,include_set_discount:calc.includeSetDiscount!==false,include_final_discount:calc.includeFinalDiscount!==false,include_fuel_charge:calc.includeFuelCharge!==false,fuel_charge:Number(calc.fuelCharge||0),unrounded_price:Number(calc.unroundedPrice||0),calculated_price:Number(calc.finalPrice||0)};
+    return {stock_check:calc.stockCheck,source_currency:calc.sourceCurrency,source_price:calc.sourcePrice,currency_multiplier:calc.multiplier,available_candidates:calc.availableCandidates||calc.candidates,fixed_price:!!calc.fixedPrice,rarity:calc.rarity,base_myr:Number(calc.baseMyr||0),margin:Number(calc.margin||0),normal:Number(calc.normal||0),rare:Number(calc.rare||0),transport:Number(calc.transport||0),commission:Number(calc.commission||0),set_discount:Number(calc.setDiscount||0),final_discount:Number(calc.finalDiscount||0),include_commission:calc.includeCommission!==false,include_set_discount:calc.includeSetDiscount!==false,include_final_discount:calc.includeFinalDiscount!==false,include_fuel_charge:calc.includeFuelCharge!==false,fuel_charge:Number(calc.fuelCharge||0),unrounded_price:Number(calc.unroundedPrice||0),calculated_price:Number(calc.finalPrice||0)};
   }
   function motorMatchesSpec(product,{hp,kw,pole,efficiency}){
     const hpMatch=Number(hp)>0&&Math.abs(Number(product?.hp||0)-Number(hp))<.001;
@@ -467,7 +473,8 @@
     const selected=String(options.motor_efficiency_class||options.motorEfficiencyClass||options.motor_efficiency||defaultEfficiency).toUpperCase(),included=String(defaultEfficiency||'IE3').toUpperCase();
     const hp=Number(options.motor_hp??options.motorHp),kw=Number(options.motor_kw??options.motorKw);
     const originalHp=Number(options.includedMotorHp??hp),originalKw=Number(options.includedMotorKw??kw);
-    const sizeChanged=Number.isFinite(originalHp)&&Number.isFinite(hp)&&Math.abs(originalHp-hp)>.001;
+    const sizeChanged=originalHp>0&&hp>0?Math.abs(originalHp-hp)>.001:
+      originalKw>0&&kw>0&&Math.abs(originalKw-kw)>.001;
     if(!bareShaft&&selected===included&&!sizeChanged){const product=exactPricedMotor({hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,efficiency:included}),candidates=product?currencyCandidates(motorProductPriceBook(product),motorProductRarityBook(product),'MOTOR','MOTOR'):[];return {...calc,motorDetails:{included:true,efficiency:included,hp:options.motor_hp??options.motorHp,kw:options.motor_kw??options.motorKw,pole:options.pole||2,model:product?.model||'',id:product?.id||'',candidates,adjustment:0,missing:!product}};}
     const pole=Number(options.pole||2)||2,customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if((!(hp>0)&&!(kw>0))||!customer||!cat)return null;
     // Each applicable pump list price already includes its series-standard
@@ -475,11 +482,46 @@
     // IE substitution removes the included raw cost, then adds the selected
     // motor calculated with the MOTOR pricing rule.
     const motorSpec=(efficiency,hp,kw)=>`${hp>0?`${hp} HP`:`${kw} kW`}, ${pole}-pole ${efficiency}`;
-    const pricedMotor=(efficiency,hp,kw)=>{const product=exactPricedMotor({hp,kw,pole,efficiency});if(!product)return null;const motorCalc=calculatePrice(motorProductPriceBook(product),'MOTOR',cat,'MOTOR',{...options,customer,associated_pump_brand_id:calc.pricingBrandId,stockProductId:product.id,stockVariant:'SKU',rarityBook:motorProductRarityBook(product),rarity:product.rarity||'common'});return motorCalc?{product,calc:motorCalc}:null};
+    function pricedMotor(efficiency,hp,kw){
+      const matches=(secureData.motorProducts||[]).filter(product=>motorMatchesSpec(product,{hp,kw,pole,efficiency}));
+      // Prefer the exact HP record. kW equivalence supports older catalogue records.
+      const exact=matches.filter(product=>Math.abs(Number(product.hp)-hp)<.001);
+      for(const product of exact.length?exact:matches){
+        const motorCalc=calculatePrice(motorProductPriceBook(product),'MOTOR',cat,'MOTOR',{
+          ...options,customer,associated_pump_brand_id:calc.pricingBrandId,
+          stockProductId:product.id,stockVariant:'SKU',rarityBook:motorProductRarityBook(product),rarity:product.rarity||'common'
+        });
+        if(motorCalc&&motorCalc.baseMyr>0&&!motorCalc.brandMarginError)return {product,calc:motorCalc};
+      }
+      return null;
+    }
     const includedMatch=pricedMotor(included,originalHp,originalKw);if(!includedMatch)return {...calc,motorPricingError:`Cannot quote: Included motor price is missing for ${motorSpec(included,originalHp,originalKw)}. Update the Motor Price List before using bare-shaft or motor-substitution pricing.`};
     const replacementMatch=bareShaft?includedMatch:pricedMotor(selected,hp,kw);if(!replacementMatch)return {...calc,motorPricingError:`Cannot quote: Replacement motor price is missing for ${motorSpec(selected,hp,kw)}. Update the Motor Price List before quoting this motor substitution.`};
     const includedMotor=includedMatch.product,replacementMotor=replacementMatch.product,includedCalc=includedMatch.calc,replacementCalc=replacementMatch.calc;
     const includedMotorRawPriceMyr=Number(includedCalc.baseMyr||0),includedMotorQuotedPrice=Number(includedCalc.finalPrice||0),replacementMotorRawPriceMyr=bareShaft?0:Number(replacementCalc.baseMyr||0),replacementMotorQuotedPrice=bareShaft?0:Number(replacementCalc.finalPrice||0),preMotorReplacementPrice=Number(calc.finalPrice||0);
+    if(options.repriceMotorPackage&&!bareShaft){
+      const delta=replacementMotorRawPriceMyr-includedMotorRawPriceMyr;
+      const adjusted=calculatePrice({MYR:{[calc.variant]:calc.baseMyr}},calc.variant,cat,calc.family,{
+        ...options,customer,convertedSource:true,rarity:calc.rarity,
+        sourceCostAdjustmentMyr:delta
+      });
+      if(!adjusted)return {...calc,motorPricingError:'Cannot resolve the adjusted pump package price.'};
+      return {...adjusted,sourceCurrency:calc.sourceCurrency,sourcePrice:calc.sourcePrice,multiplier:calc.multiplier,
+        candidates:calc.candidates,availableCandidates:calc.availableCandidates,stockCheck:calc.stockCheck,
+        stockAvailable:calc.stockAvailable,stockWarning:calc.stockWarning,motorSourceAdjustment:delta,
+        preMotorReplacementPrice,motorReplacement:{
+          includedEfficiency:included,selectedEfficiency:selected,requestedHp:hp,requestedKw:kw,pole,
+          includedMotorHp:originalHp,includedMotorKw:originalKw,includedMotorId:includedMotor.id,
+          includedMotorModel:includedMotor.model,includedMotorRawPriceMyr,includedMotorDeduction:includedMotorRawPriceMyr,
+          includedMotorPricingSource:motorCalculationSnapshot(includedCalc),
+          replacementMotorId:replacementMotor.id,replacementMotorModel:replacementMotor.model,
+          replacementMotorHp:hp,replacementMotorRawPriceMyr,
+          replacementMotorPricingSource:motorCalculationSnapshot(replacementCalc),
+          includedMotorQuotedPrice,replacementMotorQuotedPrice,barePackageCostMyr:calc.baseMyr-includedMotorRawPriceMyr,
+          priceAdjustmentBeforeRounding:adjusted.unroundedPrice-calc.unroundedPrice,
+          priceAdjustmentFinal:adjusted.finalPrice-preMotorReplacementPrice
+        }};
+    }
     if(bareShaft){
       const adjusted=calculatePrice({MYR:{[calc.variant||'CHC']:Number(calc.baseMyr)}},calc.variant||'CHC',cat,calc.family,{...options,customer,pricingMode:calc.pricingMode,rarity:calc.rarity,convertedSource:true,sourceCostAdjustmentMyr:-includedMotorRawPriceMyr});
       // Re-run the pump rule from its adjusted converted source; never subtract a motor retail price.
@@ -516,14 +558,20 @@
     // Pump price records are complete packages: C4/G1 includes IE2 and C6/G2
     // includes IE3. Only a non-standard IE class uses MOTOR substitution.
     const rawCalc=calculatePrice(product.pricesByCurrency||{},material,cat,pricingFamily,{...options,customer,stockProductId:product.id,rarityBook:product.rarityByCurrency||{}});
-    const g1Motor=generation==='G1'?options.chc_g1_motor:null;
-    const catalogueMotor=g1Motor?window.KeySuiteCHCG1ProductData?.byModel?.(product.model):null;
-    const replacedCalc=applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:motorHp,motor_kw:motorKw,pole,motor_efficiency_class:selectedMotorEfficiency,includedMotorHp:catalogueMotor?.hp??(g1Motor?.customized?g1Motor.originalHp:undefined),includedMotorKw:catalogueMotor?.kw??(g1Motor?.customized?g1Motor.originalKw:undefined)},defaultMotorEfficiency);
+    const catalogueMotor=generation==='G1'?window.KeySuiteCHCG1ProductData?.byModel?.(product.model):null;
+    const equipment=generation==='G1'?options.chc_g1_motor:options.chc_g2_motor;
+    const includedHp=catalogueMotor?.hp??equipment?.originalHp??product.motor_hp??product.hp;
+    const includedKw=catalogueMotor?.kw??equipment?.originalKw??product.motor_kw??product.kw;
+    const replacedCalc=applyPumpMotorReplacement(rawCalc,{
+      ...options,customer,category:cat,motor_hp:motorHp,motor_kw:motorKw,pole,
+      motor_efficiency_class:selectedMotorEfficiency,includedMotorHp:includedHp,includedMotorKw:includedKw,
+      repriceMotorPackage:true
+    },defaultMotorEfficiency);
     const calc=applyChcSealAddon(replacedCalc,base,{...options,generation_code:generation});
     const seal=options.seal??options.keysuite_seal??options.sealFaces??'Car/Cer',elastomer=options.elastomer??options.keysuite_elastomer??'Viton';
     const sourceExtra={seal_faces:normalizeChcSealFaces(seal),seal_elastomer:String(elastomer||'Viton'),seal_addon_myr:Number(calc?.sealAddon||0),base_final_price:Number(calc?.baseFinalPrice||calc?.finalPrice||0),seal_description:calc?.sealDescription,default_motor_efficiency_class:defaultMotorEfficiency,selected_motor_efficiency_class:selectedMotorEfficiency,motor_hp:motorHp,motor_kw:motorKw,motor_pole:pole,bare_shaft:!!(options.bareShaft||options.keysuite_bare_shaft),package_price_includes_motor:true,...(calc?.motorReplacement?{motor_replacement:calc.motorReplacement}: {})};
     sourceExtra.generation_code=generation;
-    if(g1Motor)sourceExtra.chc_g1_motor=g1Motor;
+    if(equipment)sourceExtra[generation==='G1'?'chc_g1_motor':'chc_g2_motor']=equipment;
     return calc?{product,material,rarity:calc.rarity,calc,category:cat,customer,family:'CHC',sourceExtra}:null;
   }
   function chcPriceProblem(model,options={}){
@@ -568,7 +616,8 @@
     const hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),kw=Number(options.motor_kw??options.motorKw??product.motor_kw??product.kw),pole=Number(options.pole??product.pole??2)||2,defaultMotorEfficiency='IE3',selectedMotorEfficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||defaultMotorEfficiency)||defaultMotorEfficiency;
     const crMotor=options.cr_motor;
     const motorCalc=applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:hp,motor_kw:kw,pole,
-      motor_efficiency_class:selectedMotorEfficiency,includedMotorHp:crMotor?.includedHp,includedMotorKw:crMotor?.includedKw},defaultMotorEfficiency);if(!motorCalc)return null;
+      motor_efficiency_class:selectedMotorEfficiency,includedMotorHp:crMotor?.includedHp??product.motor_hp??product.hp,
+      includedMotorKw:crMotor?.includedKw??product.motor_kw??product.kw,repriceMotorPackage:true},defaultMotorEfficiency);if(!motorCalc)return null;
     const seal=options.seal??options.keysuite_seal??'Car / Sic',elastomer=options.elastomer??options.keysuite_elastomer??'Viton',addon=motorCalc.fixedPrice?0:crSealAddon(identity.base,seal),calc=window.KeySuiteComponents.apply({...motorCalc,baseFinalPrice:Number(motorCalc.finalPrice||0),sealAddon:addon,sealDescription:chcSealDescription(seal,elastomer),finalPrice:Number(motorCalc.finalPrice||0)+addon},'CR',identity.base,{...options,seal,elastomer});
     return {product,material:identity.material,variant:identity.material,rarity:calc.rarity,calc,category:cat,customer,family:'CR',sourceExtra:{technical_model:identity.base,price_model:product.model,material_description:crMaterialDescription(identity.material,seal,elastomer),seal_faces:String(seal),seal_elastomer:String(elastomer),seal_addon_myr:addon,seal_description:calc.sealDescription,default_motor_efficiency_class:defaultMotorEfficiency,selected_motor_efficiency_class:selectedMotorEfficiency,motor_hp:hp,motor_kw:kw,motor_pole:pole,bare_shaft:!!(options.bareShaft||options.keysuite_bare_shaft),package_price_includes_motor:true,...(crMotor?{cr_motor:{includedHp:crMotor.includedHp,includedKw:crMotor.includedKw}}:{}),...(calc.motorReplacement?{motor_replacement:calc.motorReplacement}:{})}};
   }
@@ -675,13 +724,21 @@
     return calc?{product,material:'BGF',variant:'BGF',calc,category:cat,customer,family:'BGF'}:null;
   }
   function findGPrice(model,options={}){
+    return findCloseCoupledPrice('G',model,options);
+  }
+  function findCloseCoupledPrice(family,model,options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);
-    const product=(window.KeySuiteG?.models?.()||secureData.gProducts||[]).find(p=>[p.id,p.model].some(v=>String(v).toLowerCase()===String(model).toLowerCase()));
+    const catalogue=family==='G'?(window.KeySuiteG?.models?.()||secureData.gProducts||[]):window.KeySuiteBC?.models(family)||[];
+    const product=catalogue.find(p=>[p.id,p.model].some(v=>String(v).toLowerCase()===String(model).toLowerCase()));
     if(!product||!customer||!cat)return null;
     const variant=product.phase==='1Ph'?'M':'T',book={},rarity={};
     for(const cur of ['USD','RMB','MYR']){book[cur]={[variant]:Number(product['price_'+cur.toLowerCase()]||0)};rarity[cur]={[variant]:product['rarity_'+cur.toLowerCase()]||'many'}}
-    const calc=calculatePrice(book,variant,cat,'G',{...options,customer,stockProductId:product.id,rarityBook:rarity});
-    return calc?{product,material:variant,variant,calc,category:cat,customer,family:'G'}:null;
+    const calc=calculatePrice(book,variant,cat,family,{...options,customer,stockProductId:product.id,rarityBook:rarity});
+    const sourceExtra=family==='G'?undefined:{
+      motor_efficiency_assumption:'IE1',motor_phase:product.phase,motor_hp:product.hp,motor_kw:product.kw,
+      motor_pole:product.pole,material_description:product.material
+    };
+    return calc?{product,material:variant,variant,calc,category:cat,customer,family,sourceExtra}:null;
   }
   function gPriceProblem(model,found){
     const customer=quotationCustomer(),cat=categoryForCustomer(customer);
@@ -747,6 +804,7 @@
     if(family==='ISO')return window.KeySuiteISO?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
     if(family==='BGF')return findBgfPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
+    if(family==='B'||family==='BCP')return findCloseCoupledPrice(family,source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='BFI')return findBfiPrice(source.product_id||source.model,source.motor_phase||source.variant||'3Ph',{...options,customer,category:cat,pricingMode,material:source.pump_material||source.material_variant||source.material,bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
     if(family==='GWS')return findGwsPrice(source.product_id||source.model,null,{...options,customer,category:cat,pricingMode});
     if(family==='ES')return findEsPrice(source.product_id,source.variant||source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
@@ -762,7 +820,7 @@
     const catalogue=generation==='G1'?(secureData.chcG1Products||[]):(secureData.products||[]);
     const product=catalogue.find(row=>String(row.id)===String(source.product_id));if(!product)return null;
     const material=source.material||source.variant||'CHC',model=material==='CHC'?product.model:product.model.replace(/^CHC\b/,material);
-    return findPrice(model,{...options,customer,category:cat,pricingMode,generation_code:generation,seal:source.seal_faces||source.seal||'Car/Cer',elastomer:source.seal_elastomer||source.elastomer||'Viton',bareShaft:source.bare_shaft===true,chc_g1_motor:source.chc_g1_motor,motor_kw:source.motor_kw||undefined,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
+    return findPrice(model,{...options,customer,category:cat,pricingMode,generation_code:generation,seal:source.seal_faces||source.seal||'Car/Cer',elastomer:source.seal_elastomer||source.elastomer||'Viton',bareShaft:source.bare_shaft===true,chc_g1_motor:source.chc_g1_motor,chc_g2_motor:source.chc_g2_motor,motor_kw:source.motor_kw||undefined,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
   }
 
   function assemblyItemSource(item){
@@ -1108,7 +1166,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
   function buildChcAssemblyItem(model,options={}){
     const found=findPrice(model,{...options,pricingMode:'assembly'});if(!found)return null;
     const shownModel=found.material==='CHC'?found.product.model:found.product.model.replace(/^CHC\b/,found.material);
-    const brand=options.sellingBrand,context=assemblySellingBrand(brand,'CHC_G1');
+    const brand=options.sellingBrand,context=assemblySellingBrand(brand,options.generation_code==='G1'?'CHC_G1':'CHC_G2');
     const priced=applyAssemblyBrandMargin(found,context,found.customer);
     return {model:shownModel,description:`B.G.Reich Vertical Multistage Pump Model: ${shownModel}`,qty:1,unitPrice:priced.calc.finalPrice,
       pricingSource:{...sourceSnapshot(priced),...context},brandId:brand?.id,brand:brand?.name,productFamily:'CHC'};
@@ -1169,5 +1227,5 @@ ${indent}Wiring for pumps & pressure transmitter within pump skid @ 1 Lot`;
     const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(row)showPage('quotation');
   }
 
-  window.KeySuitePricing={bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
+  window.KeySuitePricing={findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
 })();

@@ -4,6 +4,7 @@
   if (window.KeySuiteProductFamilies) return;
   const families = Object.freeze([
     { code: 'BASEPLATE', label: 'Baseplate' }, { code: 'BFI', label: 'BFI' },
+    { code: 'B', label: 'B Series' }, { code: 'BCP', label: 'BCP Series' },
     { code: 'BGF', label: 'BGF' }, { code: 'G', label: 'G Series' }, { code: 'BSV', label: 'BSV' },
     { code: 'BSW', label: 'BSW' },
     { code: 'CHC_G1', label: 'CHC G1', baseFamily: 'CHC', generation: 'G1' },

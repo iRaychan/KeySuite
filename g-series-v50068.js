@@ -6,9 +6,9 @@ let rows=source.map(x=>({...x})),access={};
 function model(name){return rows.find(x=>x.model===name)}
 function currency(){return $('gPriceCurrency')?.value||'MYR'}
 function description(p){return `B.G.Reich Close-Coupled Pump Model: ${p.model}
-c/w ${p.hp}HP 2Pole Motor (${p.phase==='1Ph'?'240V / 1Ph':'415V / 3Ph'} / 50Hz)
+c/w ${p.hp}HP ${p.pole||2}Pole Motor (${p.phase==='1Ph'?'240V / 1Ph':'415V / 3Ph'} / 50Hz)
 Suction & Discharge: ${p.inlet} x ${p.outlet}
-Material: CI / SS / SS / Mechanical Seal`}
+Material: ${p.material||'CI / SS / SS / Mechanical Seal'}`}
 function message(s,error=false){for(const el of [$('gQuoteMessage'),$('gCurveMessage')].filter(Boolean)){el.textContent=s||'';el.className=s?'auth-message show '+(error?'error':'info'):'auth-message'}}
 function payload(p,conditions={}){const value={family:'G',model:p.model,base_model:p.base,motor_phase:p.phase,motor_kw:p.kw,motor_hp:p.hp,pole:p.pole,motor_voltage:p.phase==='1Ph'?240:415,suction:p.inlet,discharge:p.outlet,weight_kg:p.weight,dimensions:p.dimensions,reference_speed_rpm:p.speed,motor_rated_speed_rpm:p.motor?.speed,...conditions};return window.KeySuiteCommercialIdentity?.captureSelection(value)||value}
 function quote(p,conditions){

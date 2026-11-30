@@ -41,7 +41,8 @@ function priceTests() {
         assert.equal(trace.includedMotorId, '30-IE2');
         assert.equal(trace.replacementMotorId, expected);
         assert.equal(result.calc.sourcePrice, original.calc.sourcePrice);
-        assert.equal(result.calc.finalPrice, Math.ceil((original.calc.finalPrice-trace.includedMotorQuotedPrice+trace.replacementMotorQuotedPrice)/10)*10);
+        assert.equal(result.calc.adjustedBase,original.calc.baseMyr-trace.includedMotorRawPriceMyr+trace.replacementMotorRawPriceMyr);
+        assert.equal(result.calc.finalPrice,Math.ceil((result.calc.beforeFuel+result.calc.fuelCharge-1e-9)/10)*10);
         assert.equal(api.repriceSource(api.sourceSnapshot(result), mode, {customer,category}).calc.finalPrice,result.calc.finalPrice);
       }
       price(30,'IE3','G1',mode);

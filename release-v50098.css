@@ -1,0 +1,27 @@
+.product-toolbar.bc-toolbar:has([data-speed]) {
+  grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));
+}
+.product-model-actions.g-product-actions.bc-actions {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.bc-prices .bfi-price-pair {
+  display:grid;
+  grid-template-columns:minmax(10.75rem,1fr) 7rem;
+  gap:6px;
+}
+.bc-prices input[data-price] {
+  min-width:8rem;
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+}
+.item-description[data-pdf-guides] {
+  background-image:
+    repeating-linear-gradient(to bottom,rgba(184,137,0,.18) 0 5px,transparent 5px 9px),
+    repeating-linear-gradient(to bottom,rgba(0,129,54,.13) 0 5px,transparent 5px 9px),
+    repeating-linear-gradient(to bottom,rgba(0,129,54,.18) 0 5px,transparent 5px 9px),
+    repeating-linear-gradient(to bottom,rgba(0,129,54,.23) 0 5px,transparent 5px 9px),
+    repeating-linear-gradient(to bottom,rgba(211,23,31,.18) 0 5px,transparent 5px 9px);
+  background-position:var(--pdf-first) 0,var(--pdf-qty) 0,var(--pdf-unit) 0,var(--pdf-total) 0,var(--pdf-full) 0;
+  background-size:1px 100%;
+  background-repeat:no-repeat;
+}
