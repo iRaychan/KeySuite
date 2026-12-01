@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
    window.KEYSUITE_PROFILE={...KEYSUITE_ACCESS,display_name:'Test Signatory',signatory_name:'Test Signatory'};
    window.KEYSUITE_SECURE_DATA={categories:[],users:[]};
   },'data:image/png;base64,'+fs.readFileSync(path.join(root,'keylargo-logo.png')).toString('base64'));
-  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','app.js','quotation-templates.js','costing-audit-v50032.js'])await page.addScriptTag({url:'/'+file});
+  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','app.js','quotation-templates.js','costing-audit-v50032.js','assembly.js'])await page.addScriptTag({url:'/'+file});
   await page.evaluate(async()=>{
    const canvas=document.createElement('canvas');canvas.width=250;canvas.height=100;
    const label=canvas.getContext('2d');label.font='42px serif';label.fillText('TESK TEST',12,65);
@@ -37,7 +37,8 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
      const description='Wide first line '.repeat(9)+'ending\n'+'Available text width on subsequent lines '.repeat(3).trim();
      const types=['SYSTEM','PUMPSET','PUMPSET_DIRECT_ES','ASSEMBLY','MANUAL'];
      setQuoteItems(Array.from({length:count},(_,i)=>({
-      model:'Test Item '+(i+1),qty:1,unit:'set',unitPrice:100+i,description,
+      model:i===0?'BGJ 2L':'Test Item '+(i+1),qty:1,unit:'set',unitPrice:100+i,
+      description:i===0?'B.G.Reich Self Priming Pump Model: BGJ 2L\nc/w\t15HP 4Pole IE3 Motor (415V / 3Ph / 50Hz)\nc/w\tBaseplate with Pulley & Belt\nSuction & Discharge: DN50 x DN50\nPump Material: CI / DI / SS / Mechanical Seal':description,
       manualItem:i%5===4,displayHeader:(i%4&2)>0,itemHeader:'Header '+(i+1),
       displayCapacity:(i%4&1)>0,capacityValue:'30',headValue:'30',
       pricingSource:{product_family:types[i%5]==='MANUAL'?'MANUAL':'ASSEMBLY',source_kind:types[i%5]}
@@ -46,11 +47,14 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
      const pages=[...document.querySelectorAll('#printQuotationDocument .print-page')];
      return {count:pages.length,coverText:pages[0].textContent,coverTable:!!pages[0].querySelector('table'),
       schedule:pages.slice(1).map(p=>({text:p.textContent,items:p.querySelectorAll('.print-quote-line').length,first:p.querySelector('tbody tr td')?.textContent,totals:!!p.querySelector('.grand')})),
-      descriptions:[...pages[1].querySelectorAll('.print-item-desc')].map(n=>n.textContent)};
+      descriptions:[...pages[1].querySelectorAll('.print-item-desc')].map(n=>n.textContent),
+      bold:pages[1].querySelector('.print-item-desc strong')?.textContent};
     },{template,count});
     assert.equal(result.coverTable,false);
     for(const expected of ['We like to thank you','Delivery','Term','Validity','Price Basis','Your sincerely','Page 1 of'])assert(result.coverText.includes(expected),expected);
     assert.equal(result.schedule[0].first,'1');
+    assert.equal(result.bold,'B.G.Reich Self Priming Pump Model: BGJ 2L');
+    assert(result.descriptions[0].includes('c/w\t15HP 4Pole IE3 Motor (415V / 3Ph / 50Hz)\nc/w\tBaseplate with Pulley & Belt'));
     assert(result.schedule.every((p,i)=>p.items>0&&p.totals===(i===result.schedule.length-1)&&!p.text.includes('Your sincerely')));
     if(pages)assert.equal(result.count,pages);else assert(result.count>2);
     if(name==='mixed')for(let i=0;i<4;i++){
@@ -73,6 +77,25 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
     }
    }
   }
+  const pumpset=await page.evaluate(()=>{
+   const description=KeySuiteAssembly.formatPumpsetDescription({assembly_type:'pumpset',items:[
+    {section:'pump',productFamily:'ES',model:'ES 80-26',brand:'Megaflow',description:'B.G.Reich End Suction Pump Model: ES 80-26'},
+    {section:'motor',description:'c/w B.G.Reich 50HP 2Pole IE3 Motor (415V / 3Ph / 50Hz) Model: 3BM50-2'},
+    {section:'coupling',model:'F90',couplingData:{selectionMode:'tyre'}},{section:'baseplate',model:'Keylargo Baseplate'}
+   ]});
+   const manual='Customer-supplied wording\nRetain this second line';
+   setQuoteItems([{model:'ES 80-26',description,qty:1,unitPrice:123,pricingSource:{product_family:'ASSEMBLY'}},
+    {model:'ES 80-26',description:manual,descriptionManuallyEdited:true,qty:1,unitPrice:100,pricingSource:{product_family:'ASSEMBLY'}}]);
+   const saved=JSON.parse(JSON.stringify(getQuoteItems()));
+   setQuoteItems(saved);
+   buildPrintQuotation();
+   return {reopened:getQuoteItems().map(item=>item.description),description,manual,
+    print:[...document.querySelectorAll('#printQuotationDocument .print-item-desc')].map(node=>node.textContent)};
+  });
+  assert.deepEqual(pumpset.reopened,[pumpset.description,pumpset.manual]);
+  assert.deepEqual(pumpset.print,pumpset.reopened);
+  assert.match(pumpset.print[0],/Megaflow End Suction Pump Model: ES 80-26/);
+  assert.match(pumpset.print[0],/Baseplate with Tyre Coupling/);
   const button=await page.evaluate(async()=>{
    KeySuitePermissions.can=()=>true;
    const list=document.getElementById('quoteItems');
@@ -90,6 +113,6 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
   assert.deepEqual(button.labels,['Cost','Clone','Copy','Remarks','Delete']);
   assert.deepEqual(button.cost,button.del);
   assert(button.cost[0]>0&&button.cost[1]>0);
-  console.log('PASS six PDF layouts, both template paths, all Header/Capacity combinations, identical Cost and Delete sizing');
+  console.log('PASS six PDF layouts, both template paths, all Header/Capacity combinations, serialized and reopened pumpset descriptions (generated and manual) in PDF print content, identical Cost and Delete sizing');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

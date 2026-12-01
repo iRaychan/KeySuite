@@ -54,7 +54,7 @@
   const isMaster=b=>!!b&&(low(b.brand_type)==='master'||low(b.brand_key)==='b.g.reich'||low(b.brand_name)==='b.g.reich');
   const mappings=()=>((api()?.state?.mappings)||[]).filter(m=>m&&m.active!==false);
   const HYDRAULIC_FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','ISO'];
-  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BSV','BSW','ES','ISO','MOTOR','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
+  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSV','BSW','ES','ISO','MOTOR','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
   const priceGroups=()=>{const found=new Set(PRICE_GROUPS);document.querySelectorAll('[data-category-product]').forEach(button=>found.add(normalizeGroup(button.dataset.categoryProduct)));(window.KEYSUITE_SECURE_DATA?.categories||[]).forEach(category=>Object.keys(category?.productRules||{}).forEach(group=>found.add(normalizeGroup(group))));found.delete('GENERAL');found.delete('KEYLAB');return [...found].filter(Boolean)};
   const FAMILIES=HYDRAULIC_FAMILIES;
   const normalizeGroup=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,'_');
@@ -132,6 +132,7 @@
         out.push({brand:b,priceGroup:'BSV',family:'BSV',selectionKey:'',key:priceKeyOf(b.id,'BSV')});
         out.push({brand:b,priceGroup:'BSW',family:'BSW',selectionKey:keyOf(b.id,'BSW'),key:priceKeyOf(b.id,'BSW')});
         out.push({brand:b,priceGroup:'BGF',family:'BGF',selectionKey:keyOf(b.id,'BGF'),key:priceKeyOf(b.id,'BGF')});
+        out.push({brand:b,priceGroup:'BGJ',family:'BGJ',selectionKey:'',key:priceKeyOf(b.id,'BGJ')});
         out.push({brand:b,priceGroup:'ES',family:'ES',selectionKey:keyOf(b.id,'ES'),key:priceKeyOf(b.id,'ES')});
         out.push({brand:b,priceGroup:'ISO',family:'ISO',selectionKey:keyOf(b.id,'ISO'),key:priceKeyOf(b.id,'ISO')});
         out.push({brand:b,priceGroup:'MOTOR',family:'MOTOR',selectionKey:'',key:priceKeyOf(b.id,'MOTOR'),label:'Motor'});
@@ -305,6 +306,12 @@
 
     // V4.17.10 generic Supabase store accepts virtual / non-hydraulic keys.
     const c=client();if(!c)throw new Error('Secure database connection is not ready.');
+    const customer=window.KeySuiteApp?.getCustomerById?.(cid);
+    const changedPrice=JSON.stringify([...payload.price_keys].sort())!==JSON.stringify([...(prior.price_keys||[]),...hiddenPriceKeys].sort());
+    if(customer?.staffProfileId&&changedPrice){
+      await window.KeySuiteStaffCustomerPricing.edit(customer,{preferences:payload});
+      return payload;
+    }
     const {data,error}=await c.rpc('keysuite_save_customer_price_preference_v41710',{p_customer_id:cid,p_selection:payload});
     if(error){
       if(missingPreferenceRpc(error))throw new Error('V4.17.10 Customer Price Preference database is not installed. Run supabase/migrations/V41710_GENERIC_CUSTOMER_PRICE_PREFERENCE.sql.');
@@ -694,6 +701,7 @@
       else if(family==='ES')group='ES';
       else if(family==='ISO')group='ISO';
       else if(family==='BGF')group='BGF';
+      else if(family==='BGJ')group='BGJ';
       else if(family==='CR')group='CR';
       else if(family==='CHC')group=String(source.generation_code||pump.keysuite_generation_code||'G2').toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
       else if(family==='MOTOR')group='MOTOR';

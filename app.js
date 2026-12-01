@@ -177,7 +177,7 @@ document.querySelectorAll('[data-nav-toggle]').forEach(button=>button.addEventLi
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 const keyButton=document.getElementById('keyButton');
 if(keyButton){keyButton.addEventListener('click',()=>showPage('keyDashboard'));}
-const KEY_PAGE_PERMISSIONS={productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
+const KEY_PAGE_PERMISSIONS={productBGJ:'use_product',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
 function permissionLevel(key){return window.KeySuitePermissions?.level?.(key,currentRole())||(currentRole()==='owner'?'full':'none')}
 function hasPermission(key){return permissionLevel(key)!=='none'}
 function syncOwnerKeyVisibility(){
@@ -322,7 +322,7 @@ function quoteProductFamily(data={}){const source=quotePricingSource(data),raw=d
 function isCouplingQuoteData(data={}){return !!(data.isCoupling||data.couplingData||quoteProductFamily(data)==='COUPLING'||/(?:Pin & Bush|Tyre|Flexible)?\s*Coupling Model:/i.test(String(data.model||'')))}
 function isMotorQuoteData(data={}){return !!(data.isMotor||data.motorData||quoteProductFamily(data)==='MOTOR'||/^(?:B\.G\.Reich\s+)?Motor Model:/i.test(String(data.model||'').trim()))}
 function hasCompleteQuoteCapacity(data={}){const state=capacityStateFromData(data,data.description||'');return !!(state.displayCapacity&&String(state.capacityValue).trim()&&String(state.headValue).trim())}
-function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
+function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP','BGJ'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
 function couplingQuoteType(data={}){const raw=String(data?.couplingData?.resolvedType||data?.couplingData?.type||data?.couplingData?.selectionMode||'').toLowerCase(),model=String(data?.model||'');return raw==='tyre'||/^\s*Tyre\s+Coupling Model:/i.test(model)?'Tyre':'Pin & Bush'}
 function normalizeCouplingQuoteModel(value,data={}){const raw=stripQuotationBrand(value),code=(raw.match(/Coupling Model:\s*(.+)$/i)?.[1]||raw).trim();return code?`${couplingQuoteType(data)} Coupling Model: ${code}`:raw}
 function stripStandaloneCouplingType(value){return String(value||'').replace(/\r\n?/g,'\n').split('\n').filter(row=>!/^(?:Pin\s*&\s*Bush|Tyre|Flexible)\s+Coupling$/i.test(row.trim())).join('\n').replace(/^\n+|\n+$/g,'')}
@@ -595,7 +595,8 @@ function populateQuotationHistoryFilters(rows=quotes()){
 function normalizeCustomerRecord(row){
  let contacts=row.contacts||[];if(typeof contacts==='string'){try{contacts=JSON.parse(contacts)}catch(_){contacts=[]}}
  const terms=window.KeySuitePaymentTerms.parse(row.payment_terms);const pdc=!!row.pdc||terms.pdc;
- return {id:row.id,companyId:row.company_id,company:row.company_name||'',quotationAssignedSaveName:row.quotation_assigned_save_name||'',classification:row.classification||'',pricingCategoryId:row.pricing_category_id||'',defaultQuotationTemplateId:row.default_quotation_template_id||'',assignedUserEmail:row.assigned_user_email||'',createdByEmail:row.created_by_email||'',distanceKm:Number(row.distance_km||0),companyPhone:row.company_phone||'',address:row.address||'',terms:terms.terms,pdc,termOption:terms.termOption,customTerms:terms.customTerms,tinNumber:row.tin_number||'',brnNumber:row.business_registration_no||'',sstNumber:row.sst_number||'',msicCode:row.msic_code||'',businessActivity:row.business_activity||'',notes:row.notes||'',contacts:Array.isArray(contacts)?contacts:[],status:row.status||'active',createdAt:row.created_at||'',updatedAt:row.updated_at||''}
+ const staffPricing={staffPricingMode:row.staff_pricing_mode||'independent',staffProfileId:row.staff_pricing_profile_id||'',staffFuelChargeRm:row.staff_fuel_charge_rm==null?null:Number(row.staff_fuel_charge_rm)};
+ return {...staffPricing,id:row.id,companyId:row.company_id,company:row.company_name||'',quotationAssignedSaveName:row.quotation_assigned_save_name||'',classification:row.classification||'',pricingCategoryId:row.pricing_category_id||'',defaultQuotationTemplateId:row.default_quotation_template_id||'',assignedUserEmail:row.assigned_user_email||'',createdByEmail:row.created_by_email||'',distanceKm:Number(row.distance_km||0),companyPhone:row.company_phone||'',address:row.address||'',terms:terms.terms,pdc,termOption:terms.termOption,customTerms:terms.customTerms,tinNumber:row.tin_number||'',brnNumber:row.business_registration_no||'',sstNumber:row.sst_number||'',msicCode:row.msic_code||'',businessActivity:row.business_activity||'',notes:row.notes||'',contacts:Array.isArray(contacts)?contacts:[],status:row.status||'active',createdAt:row.created_at||'',updatedAt:row.updated_at||''}
 }
 function customerClient(){return window.KeySuiteAuth?.getClient?.()||null}
 function companyMasterCustomer(company){
@@ -635,7 +636,10 @@ async function loadSecureCustomers(){
 }
 async function saveCustomerRemote(c){
  const client=customerClient();if(customerSyncMode!=='supabase'||!client){let arr=store.get('ks_customers',[]),i=arr.findIndex(x=>x.id===c.id);if(i>=0)arr[i]=c;else arr.push(c);store.set('ks_customers',arr);return c}
- const {data,error}=await client.from('ks_customers').upsert(remoteCustomerPayload(c),{onConflict:'id'}).select('*').single();if(error)throw error;
+ const existing=secureCustomers.find(x=>x.id===c.id),payload=remoteCustomerPayload(c);
+ if(existing?.staffProfileId)delete payload.pricing_category_id;
+ const request=existing?client.from('ks_customers').update(payload).eq('id',c.id):client.from('ks_customers').insert(payload);
+ const {data,error}=await request.select('*').single();if(error)throw error;
  const saved=normalizeCustomerRecord(data),i=secureCustomers.findIndex(x=>x.id===saved.id);if(i>=0)secureCustomers[i]=saved;else secureCustomers.push(saved);secureCustomers.sort((a,b)=>a.company.localeCompare(b.company));return saved;
 }
 async function updateCustomerPricingCategory(id,pricingCategoryId){
@@ -643,6 +647,10 @@ async function updateCustomerPricingCategory(id,pricingCategoryId){
  if(permissionLevel('company_pricing')!=='full')throw new Error('Your role is not allowed to assign a pricing category.');
  const client=customerClient();
  if(customerSyncMode==='supabase'&&client){
+   if(customer.staffProfileId){
+     const data=await window.KeySuiteStaffCustomerPricing.edit(customer,{category:pricingCategoryId||''});
+     return {...customer,pricingCategoryId:data.category||'',staffPricingMode:data.mode};
+   }
    const {data,error}=await client.rpc('keysuite_assign_customer_pricing_category_v124',{p_customer_id:id,p_category_id:pricingCategoryId||''});if(error)throw error;
    const saved={...customer,pricingCategoryId:pricingCategoryId||''},i=secureCustomers.findIndex(x=>x.id===id);if(i>=0)secureCustomers[i]=saved;return saved;
  }
@@ -1016,7 +1024,7 @@ async function saveCustomer(){
    const id=customerUuid($('customerId').value),old=customers().find(x=>x.id===id)||{};
    const c={...old,id,companyId:old.companyId||currentAccess().company_id,company,quotationAssignedSaveName:$('quotationAssignedSaveName').value.trim()||null,classification:$('customerClassification').value||'',pricingCategoryId:old.pricingCategoryId||'',defaultQuotationTemplateId:$('customerDefaultQuotationTemplate')?.value||'',assignedUserEmail:isCustomerAdmin()?($('customerOwner').value||currentEmail()):currentEmail(),createdByEmail:old.createdByEmail||currentEmail(),distanceKm:isCustomerAdmin()?Math.max(0,Number($('customerDistance').value||0)):Number(old.distanceKm||0),companyPhone:formatMYPhone($('companyPhone').value),address:$('address').value.trim(),terms:normalizeCustomerTermsDays($('customerTerms').value),pdc:!!$('customerPdc')?.checked,termOption:document.querySelector('[data-customer-term]:checked')?.dataset.customerTerm||'',customTerms:$('customerCustomTerms')?.value.trim()||'',tinNumber:$('tinNumber').value.trim(),brnNumber:$('brnNumber').value.trim(),sstNumber:$('sstNumber').value.trim(),msicCode:$('msicCode').value.trim(),businessActivity:$('businessActivity').value.trim(),notes:$('customerNotes').value.trim(),contacts:getContacts(),status:'active'};
    if(c.termOption==='custom'&&!c.customTerms)throw new Error('Enter Custom Terms or deselect Custom Terms.');
-   const saved=await saveCustomerRemote(c);viewedCustomerId=saved.id;refreshAll();showCustomerDetail(saved.id);alert('Customer saved.');
+   const saved=await saveCustomerRemote(c);viewedCustomerId=saved.id;if(saved.staffProfileId)await window.KeySuiteStaffCustomerPricing.refresh(saved.id);refreshAll();showCustomerDetail(saved.id);alert('Customer saved.');
  }catch(error){console.error(error);alert(`Customer could not be saved: ${error.message||error}`)}finally{button.disabled=false;button.textContent='Save Customer'}
 }
 async function deleteCustomer(id){
@@ -1174,8 +1182,10 @@ function quotationItemPrintRow(item,index,text,continued=false){
    <span>${esc(printQty(item.qty,item.unit))}</span><span>${printAmount(item.unitPrice)}</span><span>${printAmount(item.qty*item.unitPrice)}</span>
  </div>`;
  const fixedPump=['B','BCP'].includes(quoteProductFamily(item));
+ const escaped=esc(text);
  const detail=[heading?`<strong>${esc(heading)}</strong>`:'',
-   fixedPump?esc(text).replace(/^([^\n]*Close-Coupled Pump Model:[^\n]*)/m,'<strong>$1</strong>'):esc(text)].filter(Boolean).join('\n');
+   fixedPump?escaped.replace(/^([^\n]*Close-Coupled Pump Model:[^\n]*)/m,'<strong>$1</strong>'):
+   escaped.replace(/^(B\.G\.Reich Self Priming Pump Model: BGJ [^\n]+)$/m,'<strong>$1</strong>')].filter(Boolean).join('\n');
  return `<tr class="print-quote-line" data-print-index="${index}"><td>${continued?'':index+1}</td><td class="print-quote-body" colspan="4">${amounts}<div class="print-item-desc">${detail}</div></td></tr>`;
 }
 function quoteClipboardKey(){return `keysuite:v50015:quote-item-clipboard:${currentCompanyId()}:${currentEmail().toLowerCase()}`}

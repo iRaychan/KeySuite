@@ -443,6 +443,11 @@ function applyCouplingConfiguration(d,item,values,context){
 }
 function syncCouplingItems(d=current){
  if(!d||d.assembly_type!=='pumpset'||!window.KeySuiteCoupling?.configureAssemblyItem||couplingMutationDepth>0)return;
+ if(d.items.some(item=>item.section==='pump'&&sourceObject(item).product_family==='BGJ')){
+   d.items=d.items.filter(item=>!isAutoCouplingItem(item));
+   d.coupling_error='';
+   return;
+ }
  const context=pumpsetCouplingContext(d.items||[]);
  // Automatic coupling quantity follows Motor; Baseplate never participates.
  context.couplingQty=Math.max(1,Number(context.motorCount)||1);
@@ -713,6 +718,13 @@ async function addItem(item,explicitRoute){item=window.KeySuiteCommercialIdentit
    incomingCouplingData={...(incomingCouplingData||{}),autoSelected:false,managedByPumpset:false,source:'manual',productSelection:true,_assemblySyncKey:'',_assemblyErrorKey:''};
  }
  const incomingQty=(type==='system'&&route.section==='pumpset')?2:Number(item.qty||1),incomingItem=normalizeItem({id:uid(),commercialIdentity:item.commercialIdentity,section:route.section,model:item.model||'Product',bomDescription:item.bomDescription||item.model||'Product',description,qty:incomingQty,autoQty:(type==='system'&&route.section==='pumpset')?2:undefined,bomManual:false,unitPrice:Number(item.unitPrice||0),pricingSource:item.pricingSource||null,brandId:item.brandId||'',brand:item.brand||'',pumpData:item.pumpData||null,tankData:item.tankData||null,keyplcData:item.keyplcData||null,manifoldData:item.manifoldData||null,motorData:item.motorData||null,couplingData:incomingCouplingData,baseplateData:item.baseplateData||null,pumpsetData:item.pumpsetData||null},type);if(incomingItem.keyplcData)incomingItem.description=keyplcDescription(incomingItem);target.items.push(incomingItem);
+ if(type==='pumpset'&&route.replacePumpset&&route.section==='pump'&&sourceObject(item).product_family==='BGJ'){
+   for(const part of route.components||[]){
+     const selected=window.KeySuiteCommercialIdentity?.stamp(part)||part;
+     target.items.push(normalizeItem({...selected,id:uid(),couplingData:selected.couplingData?
+       {...selected.couplingData,autoSelected:false,managedByPumpset:false,source:'manual'}:null},type));
+   }
+ }
  const directCapacity={displayCapacity:item.displayCapacity??item.display_capacity,capacityValue:item.capacityValue??item.capacity_value,capacityUnit:item.capacityUnit??item.capacity_unit,headValue:item.headValue??item.head_value,headUnit:item.headUnit??item.head_unit};const directFlow=String(directCapacity.capacityValue??'').trim(),directHead=String(directCapacity.headValue??'').trim();const incomingCapacity=item.pumpsetData?.capacity||((directFlow||directHead)?directCapacity:null)||parseCapacityDescription(description);if(incomingCapacity){const incomingFlow=String(incomingCapacity.capacity_value??incomingCapacity.capacityValue??'').trim(),incomingHead=String(incomingCapacity.head_value??incomingCapacity.headValue??'').trim();if(incomingFlow||incomingHead){copyCapacity(target,incomingCapacity);target.display_capacity=true}}
  if(type==='pumpset'&&route.section==='pump'){
  const p=item.pumpData||{},e=p.export_state||{},flow=p.raw_flow_text??e.rawFlowText??p.raw_flow??e.rawFlow,head=p.raw_head_text??e.rawHeadText??p.raw_head??e.rawHead;

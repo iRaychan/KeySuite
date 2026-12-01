@@ -1,0 +1,51 @@
+.price-list-scroll {
+  max-height: 650px;
+  overflow: auto;
+}
+
+.price-list-scroll > table > thead {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: #f4f7fa;
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
+/* The whole header stays together, including grouped columns. */
+.price-list-scroll > table > thead > tr > th {
+  top: auto;
+}
+
+#productBGJ .product-model-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pricelist-table.bgj-prices {
+  width: max-content;
+  min-width: 0;
+}
+
+.bgj-prices .bfi-price-pair {
+  grid-template-columns: max-content 7rem;
+}
+
+.bgj-prices .currency-price-input {
+  min-width: 0;
+  width: max-content;
+  max-width: none;
+}
+
+.pricelist-table.bgj-prices input {
+  min-width: 0;
+  width: var(--bgj-price-input-width, 12ch);
+  flex: 0 0 var(--bgj-price-input-width, 12ch);
+  font-variant-numeric: tabular-nums;
+}
+
+#bgjAssemblyDialog {
+  width: min(42rem, 95vw);
+}
+
+#bgjAssemblyDialog pre {
+  white-space: pre-wrap;
+}

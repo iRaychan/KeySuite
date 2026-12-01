@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.00.99</title>
-  <script src="release-version.js?v=50099"></script>
+  <title>KeySuite V5.01.00</title>
+  <script src="release-version.js?v=50100"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -676,7 +676,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.00.99</small></div>
+    <div class="auth-brand">KeySuite<small>V5.01.00</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -692,7 +692,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.00.99</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.00</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -718,7 +718,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.00.99</div>
+    <div class="suite-version">KeySuite V5.01.00</div>
   </aside>
 
   <main>
@@ -1377,7 +1377,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <h1>Staff Management</h1>
         <button id="staffAdd" class="btn" type="button" hidden>+ Add Staff</button>
       </div>
-      <p class="notice">Staging preview. Profiles are available for configuration. Customer registration and quotation pricing still use the existing Customer workflow.</p>
+      <p class="notice">Staging preview. Apply the Staff Customer Pricing migration to your test database to verify Live and Fixed customer pricing.</p>
       <p id="staffStatus" role="status" aria-live="polite"></p>
       <div id="staffProfileList" class="card"></div>
       <div id="staffProfileEditor" class="card" hidden></div>
@@ -1599,8 +1599,15 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" data-go="bgfPriceList">
           <span class="module-icon">BGF</span><h2>BGF</h2><p>Maintain BGF 350M, BGF 350E, BGF 400 and BGF 500 source prices from the supplied BGF reference.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
-        <button type="button" class="key-module-card" data-go="bPriceList"><strong>B Series</strong></button>
-        <button type="button" class="key-module-card" data-go="bcpPriceList"><strong>BCP Series</strong></button>
+        <button type="button" class="key-module-card" data-go="bPriceList">
+          <span class="module-icon">B</span><h2>B Series</h2><p>Maintain B Series source prices and rarity by currency.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
+        <button type="button" class="key-module-card" data-go="bcpPriceList">
+          <span class="module-icon">BCP</span><h2>BCP Series</h2><p>Maintain separate 1 Phase and 3 Phase source prices and rarity by speed and model.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
+        <button type="button" class="key-module-card" data-go="bgjPriceList">
+          <span class="module-icon">BGJ</span><h2>BGJ Series</h2><p>Maintain independent BGJ source prices and rarity by material and currency.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
         <button type="button" class="key-module-card" data-go="gPriceList">
           <span class="module-icon">G</span><h2>G Series</h2><p>Manage separate M and T prices for the G close-coupled pumps.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -1871,6 +1878,27 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     <section id="productBCP" class="page"></section>
     <section id="bPriceList" class="page"></section>
     <section id="bcpPriceList" class="page"></section>
+    <section id="productBGJ" class="page">
+      <div class="page-title-row"><div><h1>Product · BGJ</h1><p class="muted">B.G.Reich self-priming pumps.</p></div></div>
+      <div class="card product-toolbar"><label for="bgjMaterial">Material<select id="bgjMaterial"></select></label></div>
+      <div class="page-title-row" style="margin-top:16px"><h2>BGJ Models</h2>
+        <div class="price-list-search"><label for="bgjSearch">Search Model</label><input id="bgjSearch" placeholder="Example: BGJ 12V"></div>
+      </div>
+      <div class="card"><div id="bgjModels" class="product-model-grid"></div><p id="bgjProductStatus" role="status"></p></div>
+      <dialog class="action-dialog" id="bgjAssemblyDialog"></dialog>
+    </section>
+    <section id="bgjPriceList" class="page">
+      <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
+      <div class="page-title-row"><h1>BGJ Series Price List</h1></div>
+      <div data-bgj-rates></div>
+      <div id="bgjPriceListMessage" class="auth-message" role="status"></div>
+      <div class="card"><h2>BGJ Models</h2>
+        <div class="table-wrap"><table class="pricelist-table bc-prices bgj-prices">
+          <thead><tr><th>Model</th><th>CI / DI / SS / MS · Price / Rarity</th><th>CI / SS / SS / MS · Price / Rarity</th><th>Save</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </section>
     <section id="productG" class="page">
       <div class="page-title-row"><div><h1>B.G.Reich · G Series</h1><div class="muted">Close-coupled pumps · M and T phase variants</div></div></div>
       <div class="card product-toolbar g-product-toolbar">
@@ -2095,6 +2123,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="card" id="companyPricingEditor">
           <div class="page-title-row" style="margin-bottom:6px"><div><h2 style="margin:0">Customer Pricing Settings</h2><div class="muted">Protected from accidental changes. Hold for 3 seconds before editing.</div></div><div class="customer-pricing-lock-tools"><button class="btn secondary customer-pricing-hold" id="unlockCompanyPricing" type="button">Hold 3s to Edit</button></div></div>
           <div id="companySettingsMessage" class="auth-message"></div>
+          <div id="staffCustomerPricingStatus" class="notice" hidden>
+            <b id="staffCustomerPricingMode"></b>
+            <div class="company-factor-row"><label for="staffCustomerFuel">Fuel Charge (RM)</label><input id="staffCustomerFuel" type="number" min="0" step="0.01" placeholder="Automatic"></div>
+            <button class="btn secondary" id="restoreStaffCustomerPricing" type="button" hidden>Restore Live Inheritance</button>
+          </div>
           <div class="company-factor-grid">
             <div class="company-factor-row"><label for="companyCommissionInput"><b>Commission</b></label><div class="category-inline-input"><input id="companyCommissionInput" type="number" min="0" max="99.99" step="0.01"><span>%</span></div></div>
             <div class="company-factor-row"><label for="companySetDiscountInput"><b>Set Discount</b></label><div class="category-inline-input"><input id="companySetDiscountInput" type="number" min="0" max="99.99" step="0.01"><span>%</span></div></div>
@@ -2364,9 +2397,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50095"></script>
-<script src="v40407-role-authority.js?v=50098"></script>
+<script src="v40407-role-authority.js?v=50100"></script>
 <script src="applications.js?v=409"></script>
-<script src="assembly.js?v=50095"></script>
+<script src="assembly.js?v=50100"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2377,18 +2410,18 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="payment-terms.js?v=50082"></script>
 <script src="commercial-identity.js?v=50095"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="app.js?v=50098"></script>
+<script src="app.js?v=50100"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50095"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
 <script src="manual-price-v50011.js?v=50085-corrected-r1"></script>
-<script src="product-family-registry-v50047.js?v=50098"></script>
-<script src="pricing.js?v=50098"></script>
+<script src="product-family-registry-v50047.js?v=50100"></script>
+<script src="pricing.js?v=50100"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50098"></script>
+<script src="categories.js?v=50100"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
-<script src="pricelist.js?v=50098"></script>
+<script src="pricelist.js?v=50100"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
 <script src="kv-pricelist-v50017.js?v=50096"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
@@ -2407,12 +2440,16 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="g-series-v50068.js?v=50098"></script>
 <script src="bc-pump-data-v50098.js?v=50098"></script>
 <script src="bc-pumps-v50098.js?v=50098"></script>
+<script src="bgj-v50100.js"></script>
 <script src="quotation-description-guides-v50098.js?v=50098"></script>
 <link rel="stylesheet" href="release-v50098.css?v=50098">
+<link rel="stylesheet" href="price-list-tables-v50100.css">
+<script defer src="price-list-tables-v50100.js"></script>
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=42821"></script>
 <script src="roles.js?v=50095"></script>
-<script src="staff-v50095.js?v=50099"></script>
+<script src="staff-v50095.js?v=50100"></script>
+<script src="staff-customer-pricing-v50100.js"></script>
 <script src="motor.js?v=50095"></script>
 <script src="coupling.js?v=50095"></script>
 <script src="baseplate.js?v=50069"></script>
@@ -2471,11 +2508,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
   </div>
 </dialog>
 <script src="v394411-product-curve.js?v=50081" data-keysuite-loaded="1"></script>
-<script src="company-settings.js?v=41707"></script>
+<script src="company-settings.js?v=50100"></script>
 <script src="keyai.js?v=50060"></script>
 <script src="keylab.js?v=41406"></script>
 <script src="stock-source-v50088.js?v=50098"></script>
-<script src="auth.js?v=50098"></script>
+<script src="auth.js?v=50100"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -2518,7 +2555,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50099"></script>
+<script src="v41200-bootstrap.js?v=50100"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">

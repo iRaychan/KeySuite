@@ -161,6 +161,7 @@
     status('Saving…');
     try {
       await request(action, profile, payload);
+      if(window.KeySuiteStaffCustomerPricing)await window.KeySuiteStaffCustomerPricing.refresh();
       if (token === generation && active()) await load();
     } catch (error) {
       if (token === generation && active()) {

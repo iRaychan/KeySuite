@@ -12,7 +12,7 @@
   const el=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const permissionLevel=()=>window.KeySuitePermissions?.level?.('manage_price_list',String(access?.role||window.KEYSUITE_ACCESS?.role||'viewer').toLowerCase())||'none';
-  const managedRates=prefix=>['b','bcp','bgf','g'].includes(prefix);
+  const managedRates=prefix=>['b','bcp','bgf','bgj','g'].includes(prefix);
   const canEditMultiplier=prefix=>isOwner()&&(!managedRates(prefix)||String(access?.role).toLowerCase()==='owner');
   const canView=()=>permissionLevel()!=='none';
   const isOwner=()=>permissionLevel()==='full';
@@ -26,7 +26,7 @@
   const validRarity=value=>['common','many','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
   const currencyStorageKey=prefix=>prefix==='chc'?`ks_chc_${selectedChcGeneration.toLowerCase()}_price_currency`:`ks_${prefix}_price_currency`;
   const currentCurrency=prefix=>validCurrency(el(`${prefix}PriceCurrency`)?.value||localStorage.getItem(currencyStorageKey(prefix))||(prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'')||'USD');
-  const familyCode=prefix=>{const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BFI','BGF','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
+  const familyCode=prefix=>{const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BFI','BGF','BGJ','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
   const multiplierFamilyCode=prefix=>prefix==='chc'?(selectedChcGeneration==='G1'?'CHC_G1':'CHC_G2'):familyCode(prefix);
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
@@ -496,13 +496,14 @@
     window.addEventListener('resize',syncEsScrollWidth);
     bindCurrency('chc',renderChcRows);bindCurrency('es',renderEsRows);bindCurrency('bsv',()=>window.KeySuiteBSV?.renderPrices());bindCurrency('bsw',()=>window.KeySuiteBSWPricing?.render());bindCurrency('iso',()=>window.KeySuiteISO?.renderPrices?.());bindCurrency('gws',renderGwsRows);bindCurrency('keyplc',renderKeyplcRows);
     bindCurrency('bgf',()=>window.KeySuiteBGF?.render());
+    bindCurrency('bgj',()=>window.KeySuiteBGJ?.renderPrices());
     bindCurrency('g',()=>window.KeySuiteG?.renderPrices());
     document.querySelectorAll('.pricelist-multiplier-lock').forEach(bindMultiplierGroup);
     window.addEventListener('keysuite-price-list-rendered',applyAuthorityMode);
   }
 
   function applyAuthorityMode(){
-    for(const prefix of ['b','bcp','bgf','g']){
+    for(const prefix of ['b','bcp','bgf','bgj','g']){
       document.querySelectorAll(`#${prefix}PriceList .multiplier-hold-input`).forEach(input=>input.disabled=!canEditMultiplier(prefix));
     }
     const editable=isOwner();
@@ -537,7 +538,7 @@
 
   function render(){
     if(!canView())return;
-    renderSettings('chc');renderSettings('bfi');renderSettings('b');renderSettings('bcp');renderSettings('bgf');renderSettings('g');renderSettings('es');renderSettings('iso');renderSettings('bsv');renderSettings('bsw');renderSettings('gws');renderSettings('keyplc');renderChcRows();renderChcSealAddons();renderEsRows();window.KeySuiteISO?.renderPrices?.();renderGwsRows();renderKeyplcRows();applyAuthorityMode();applyChcGenerationMode();
+    renderSettings('chc');renderSettings('bfi');renderSettings('b');renderSettings('bcp');renderSettings('bgf');renderSettings('bgj');renderSettings('g');renderSettings('es');renderSettings('iso');renderSettings('bsv');renderSettings('bsw');renderSettings('gws');renderSettings('keyplc');renderChcRows();renderChcSealAddons();renderEsRows();window.KeySuiteISO?.renderPrices?.();renderGwsRows();renderKeyplcRows();applyAuthorityMode();applyChcGenerationMode();
     const notice=el('priceListAccessNotice');if(notice)notice.innerHTML=`Signed in as <b>${esc(access?.display_name||access?.email||'user')}</b>. Each product family keeps its own USD/RMB rates. CHC/GWS rarity is stored per currency; ES and KeyPLC rarity is stored once per model.${isOwner()?'':' View-only access.'}`;
   }
 

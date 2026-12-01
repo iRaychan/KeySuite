@@ -151,7 +151,7 @@
   }
   function buildEffectiveMultipliers(book=state.baseMultipliers){
     const out={}; Object.entries(book||{}).forEach(([family,rates])=>{
-      if(['B','BCP','BGF','G'].includes(family)){out[family]={...rates};return}
+      if(['B','BCP','BGF','BGJ','G'].includes(family)){out[family]={...rates};return}
       out[family]={...rates,USD:effectiveRate(rates?.USD,'USD'),RMB:effectiveRate(rates?.RMB,'RMB'),MYR:num(rates?.MYR,1)||1};
     }); return out;
   }
@@ -164,7 +164,7 @@
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
   function sourceFamily(source,row=null){return String(source?.product_family||source?.family||source?.productFamily||row?.dataset?.productFamily||'').toUpperCase()}
   function inferFamilyFromPage(page=''){
-    const map={productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
+    const map={productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
     return map[page]||'';
   }
   function inferSeries(model,source={}){
@@ -858,7 +858,10 @@
   function observeCustomerEditor(){
     const editor=$('companyPricingEditor');if(!editor||editor.dataset.v39443CustomerEvents)return;editor.dataset.v39443CustomerEvents='1';
     $('companySettingsCompanySelect')?.addEventListener('change',()=>{state.lastCompanyCustomer=String($('companySettingsCompanySelect')?.value||'');renderCustomerMargins();});
-    $('saveCompanyPricing')?.addEventListener('click',()=>{const rows=customerMarginSnapshot();saveCustomerMargins(rows);},true);
+    $('saveCompanyPricing')?.addEventListener('click',()=>{
+      const customer=window.KeySuiteApp?.getCustomerById?.($('companySettingsCompanySelect')?.value);
+      if(!customer?.staffProfileId)saveCustomerMargins(customerMarginSnapshot());
+    },true);
     if(window.MutationObserver){const ob=new MutationObserver(()=>renderCustomerMargins());ob.observe(editor,{attributes:true,attributeFilter:['class']});editor.__keysuiteCustomerBrandMarginObserver=ob;}
   }
   async function saveCustomerMargins(snapshot=null){
@@ -908,6 +911,7 @@
       {label:'KV',family:'KV',productGroup:'KV',page:'productKv'},
       {label:'BFI',family:'BFI',productGroup:'BFI',page:'productBfi'},
       {label:'BGF',family:'BGF',productGroup:'BGF',page:'productBgf'},
+      {label:'BGJ',family:'BGJ',productGroup:'BGJ',page:'productBGJ'},
       {label:'BSV',family:'BSV',productGroup:'BSV',page:'productBsv'},
       {label:'BSW',family:'BSW',productGroup:'BSW',page:'productBsw'},
       {label:'ES',family:'ES',page:'productEs'},
@@ -924,7 +928,7 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
     if(built)return built.map(f=>{

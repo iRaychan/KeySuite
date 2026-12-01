@@ -53,11 +53,20 @@
     if($('companyCommissionInput'))$('companyCommissionInput').value=pct(data.commission);
     if($('companySetDiscountInput'))$('companySetDiscountInput').value=pct(data.setDiscount);
     if($('companyFinalDiscountInput'))$('companyFinalDiscountInput').value=pct(data.finalDiscount);
-    const unavailable=!canView()||!selectedCustomerId,editable=canEdit()&&!unavailable;
+    const unavailable=!canView()||!selectedCustomerId,editable=canEdit()&&!unavailable&&(!selectedCustomer()?.staffProfileId||isOwner());
     ['companyCommissionInput','companySetDiscountInput','companyFinalDiscountInput'].forEach(id=>{const input=$(id);if(input){input.disabled=unavailable;input.readOnly=!pricingEditing||!editable;input.setAttribute('aria-readonly',String(input.readOnly));}});
     if($('saveCompanyPricing'))$('saveCompanyPricing').disabled=!editable||!pricingEditing;
     const editor=$('companyPricingEditor');editor?.classList.toggle('company-pricing-locked',!pricingEditing||!editable);
     const unlock=$('unlockCompanyPricing');if(unlock){unlock.disabled=!editable;unlock.textContent=!editable?'View Only':(pricingEditing?'Editing Enabled':'Hold 3s to Edit');unlock.classList.toggle('green',pricingEditing&&editable)}
+    const status=$('staffCustomerPricingStatus'),customer=selectedCustomer();
+    if(status){
+      status.hidden=!customer?.staffProfileId;
+      $('staffCustomerPricingMode').textContent=customer?.staffPricingMode==='live'?'Live Staff Pricing':'Fixed Customer Pricing';
+      const fuel=$('staffCustomerFuel');
+      fuel.value=customer?.staffFuelChargeRm??'';
+      fuel.readOnly=!isOwner()||!pricingEditing;
+      $('restoreStaffCustomerPricing').hidden=!isOwner()||customer?.staffPricingMode!=='fixed';
+    }
   }
   function stopPricingHold(reset=true){
     if(pricingHoldTimer)clearTimeout(pricingHoldTimer);if(pricingHoldTick)clearInterval(pricingHoldTick);pricingHoldTimer=pricingHoldTick=null;
@@ -65,7 +74,7 @@
   }
   function lockPricingEditor(){stopPricingHold();pricingEditing=false;renderFields()}
   function startPricingHold(event){
-    if(!canEdit()||pricingEditing||!selectedCustomerId)return;if(event.pointerType==='mouse'&&event.button!==0)return;
+    if(!canEdit()||pricingEditing||!selectedCustomerId||(selectedCustomer()?.staffProfileId&&!isOwner()))return;if(event.pointerType==='mouse'&&event.button!==0)return;
     event.preventDefault();stopPricingHold(false);pricingHoldStarted=Date.now();const button=$('unlockCompanyPricing');button?.classList.add('counting');
     const update=()=>{const left=Math.max(0,3000-(Date.now()-pricingHoldStarted));if(button)button.textContent=`Edit in ${(left/1000).toFixed(1)}s`};update();pricingHoldTick=setInterval(update,100);
     pricingHoldTimer=setTimeout(()=>{stopPricingHold(false);pricingEditing=true;message('Editing enabled. Save the customer rates when finished.','info');renderFields()},3000);
@@ -94,6 +103,30 @@
     const button=$('saveCompanyPricing'),original=button?.textContent;if(button){button.disabled=true;button.textContent='Saving…'}message('');
     try{
       const client=window.KeySuiteAuth?.getClient?.();if(!client)throw new Error('Supabase is not connected.');
+      const customer=selectedCustomer();
+      if(customer?.staffProfileId){
+        const prior=selectedSettings(),edit={},rates={};
+        if(pct(commission)!==pct(prior?.commission))rates.commission=commission;
+        if(pct(setDiscount)!==pct(prior?.setDiscount))rates.set_discount=setDiscount;
+        if(pct(finalDiscount)!==pct(prior?.finalDiscount))rates.final_discount=finalDiscount;
+        if(Object.keys(rates).length)edit.rates=rates;
+        const brandApi=window.KeySuiteV391;
+        const margins=[...document.querySelectorAll('#companyPricingEditor .v391-customer-margin')].flatMap(input=>{
+          const id=input.dataset.brandId,rate=Number(input.value)/100;
+          const previous=(Number(brandApi?.customerBrandMargin(customer.id,id)||0)*100).toFixed(1);
+          return Number(input.value).toFixed(1)===previous?[]:[[id,rate]];
+        });
+        if(margins.length)edit.margins=Object.fromEntries(margins);
+        const fuel=$('staffCustomerFuel').value.trim();
+        const fuelCharge=fuel===''?null:Number(fuel);
+        if(fuelCharge!=null&&(!Number.isFinite(fuelCharge)||fuelCharge<0))throw new Error('Enter a non-negative fuel charge or leave it blank for Automatic.');
+        if(fuelCharge!==customer.staffFuelChargeRm)edit.fuel_charge_rm=fuelCharge;
+        if(!Object.keys(edit).length){message('There are no pricing changes to save.');return;}
+        await window.KeySuiteStaffCustomerPricing.edit(customer,edit);
+        lockPricingEditor();
+        message(`Customer rates saved for ${targetName}. Editing is locked again.`,'info');
+        return;
+      }
       const {data,error}=await client.rpc('keysuite_save_customer_pricing_v222',{p_customer_id:selectedCustomerId,p_commission:commission,p_set_discount:setDiscount,p_final_discount:finalDiscount});if(error)throw error;
       const row=Array.isArray(data)?data[0]:data;const normalized=upsertLocal(row||{customer_id:selectedCustomerId,customer_name:selectedCustomer()?.company,commission,set_discount:setDiscount,final_discount:finalDiscount});
       window.dispatchEvent(new CustomEvent('keysuite-customer-pricing-changed',{detail:{customerId:normalized.customerId,settings:normalized}}));
@@ -106,6 +139,10 @@
     $('companySettingsCompanySelect')?.addEventListener('change',event=>{selectedCustomerId=String(event.target.value||'');pricingEditing=false;renderCustomer();renderFields();message('')});
     $('companySetupFilter')?.addEventListener('change',event=>{filterMode=event.target.value==='not-set'?'not-set':'all';renderAll();message('')});
     $('saveCompanyPricing')?.addEventListener('click',save);$('unlockCompanyPricing')?.addEventListener('pointerdown',startPricingHold);['pointerup','pointerleave','pointercancel'].forEach(name=>$('unlockCompanyPricing')?.addEventListener(name,()=>stopPricingHold()));$('unlockCompanyPricing')?.addEventListener('contextmenu',event=>event.preventDefault());
+    $('restoreStaffCustomerPricing')?.addEventListener('click',async()=>{
+      try{await window.KeySuiteStaffCustomerPricing.restore(selectedCustomer());lockPricingEditor();}
+      catch(error){message(error.message,'error');}
+    });
     window.addEventListener('keysuite-customers-changed',()=>{if(!selectedCustomerId)selectedCustomerId=activeCustomerId()||String(customers()[0]?.id||'');renderAll()});
   }
   function render(){

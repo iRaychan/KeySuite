@@ -1,12 +1,12 @@
 {
-  "version": "5.00.99",
-  "baseline": "5.00.98 Duty Spacing Fix",
-  "upgrade_supported_from": "5.00.98 Duty Spacing Fix",
+  "version": "5.01.00",
+  "baseline": "5.00.99",
+  "upgrade_supported_from": "5.00.99",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "staff_pricing_inheritance_available": false,
-  "supabase_data_seed_required": false,
+  "supabase_data_seed_required": true,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
@@ -16,12 +16,13 @@
     "CR": "261129-V1.1",
     "CHC G2": "261129-V1.3",
     "B": "261130-V1.0",
-    "BCP": "261130-V1.0"
+    "BCP": "261130-V1.0",
+    "BGJ": "261201-V1.0 (source confirmation pending)"
   },
   "changes": [
-    "Load the employee directory for the current authenticated messenger session.",
-    "Align Staff profile fields and brand margins as one label and input per row.",
-    "Add staging persistence and controls for Staff Brand / Series preferences."
+    "Connect Staff profiles to the customer pricing and preference workflows.",
+    "Add the BGJ catalogue and price list for two independent materials.",
+    "Standardize B, BCP and BGJ Price List cards and keep table headers visible while scrolling."
   ],
   "known_issues": [
     "Staff profile management is staging-only. Customer registration defaults, inheritance, independent conversion, and restricted quotation pricing are pending a server-side pricing boundary.",

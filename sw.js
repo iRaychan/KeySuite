@@ -1,6 +1,6 @@
-/* KeySuite V5.00.99 Service Worker. */
-const CACHE='keysuite-v50099';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50099"></script>';
+/* KeySuite V5.01.00 Service Worker. */
+const CACHE='keysuite-v50100';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50100"></script>';
 const SHELL=[
  './bc-pump-data-v50098.js?v=50098','./bc-pumps-v50098.js?v=50098','./release-v50098.css?v=50098',
  './quotation-description-guides-v50098.js?v=50098','./selector/motor-stool-v13.js?v=50098',
@@ -21,7 +21,7 @@ const SHELL=[
 SHELL.push('./bgf-curve-v50021.js','./selector-bgf/index.html','./bgf-data-v50026.js','./bgf-selector-v50026.js','./kv-fixes-v50026.js');
 SHELL.push('./selector-bsw/index.html','./bsw-data-v50027.js','./selector-bsw-data-v50027.js','./bsw-selector-v50027.js','./bsw-v50027.js','./costing-audit-v50032.js','./v50032-bugfixes.css','./v50035-version-lock.js','./v50033-actions.css','./v50033-series-registry.js');
 SHELL[SHELL.indexOf('./v42875-version-lock.js')]='./v50035-version-lock.js';
-SHELL.push('./operating-speed.js','./release-version.js','./v50063-focused-fixes.css','./v50051-version-lock.js','./product-family-registry-v50047.js','./RELEASE.json');
+SHELL.push('./staff-customer-pricing-v50100.js','./bgj-v50100.js','./price-list-tables-v50100.js','./price-list-tables-v50100.css','./operating-speed.js','./release-version.js','./v50063-focused-fixes.css','./v50051-version-lock.js','./product-family-registry-v50047.js','./RELEASE.json');
 SHELL.push('./g-data-v50068.js','./g-pdf-v50068.js','./g-series-v50068.js','./assets/v50068/g-dimension.png','./selector-bgf/bgreich-logo.png');
 SHELL.push('./g-performance-v50072.js','./g-performance-v50072.css','./supabase/functions/shared-bfi/bfi-selector-core.js');
 SHELL.push('./commercial-identity.js','./release-v50089.css');
