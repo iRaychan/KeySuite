@@ -24,7 +24,7 @@
   async function change(customer, action, edit) {
     if (!customer?.staffProfileId) throw new Error('Select a customer with a responsible Staff profile.');
     const message = action === 'restore'
-      ? 'Restore Live inheritance and replace this customer’s fixed pricing settings with the current Staff profile?'
+      ? 'Restore Live inheritance using the linked user’s current Brand / Series assignments and Staff pricing profile?'
       : 'Switch this customer to Fixed pricing, preserve the current effective settings, and apply your changes?';
     if ((action === 'restore' || customer.staffPricingMode === 'live') && !window.confirm(message)) {
       throw new Error('Customer pricing was left unchanged.');
@@ -51,5 +51,8 @@
       .finally(()=>{pending=null;});
   }
   window.addEventListener('focus',()=>refreshLiveCustomer(window.KeySuiteApp?.getPricingCustomerId?.()));
+  window.addEventListener('KEYSUITE_ROLE_PRICE_SCOPE_CHANGED',()=>{
+    refreshLiveCustomer(document.getElementById('companySettingsCompanySelect')?.value||window.KeySuiteApp?.getPricingCustomerId?.());
+  });
   window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>refreshLiveCustomer(event.detail?.customerId));
 })();

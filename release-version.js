@@ -1,2 +1,2 @@
 /* Generated from RELEASE.json by tools/sync-release-version.py. */
-window.KEYSUITE_VERSION='5.01.00';window.KEYSUITE_BUILD='V'+window.KEYSUITE_VERSION;
+window.KEYSUITE_VERSION='5.01.01';window.KEYSUITE_BUILD='V'+window.KEYSUITE_VERSION;

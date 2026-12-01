@@ -13,6 +13,12 @@
   const secure = () => window.KEYSUITE_SECURE_DATA || {};
   const customer = () => window.KeySuiteApp?.getPricingCustomer?.();
   const master = () => window.KeySuiteV391?.state?.brands?.find(b => /^b\.g\.reich$/i.test(b.brand_name));
+  function sellingContext(){
+    const api=window.KeySuiteV391, state=api?.state;
+    const id=state?.selectedFamily==='BGJ'?state.selectedBrandId:master()?.id;
+    const ctx=id&&api.brandContext(id,'BGJ','','BGJ');
+    return ctx?.id===String(id)?ctx:null;
+  }
   let models = [], prices = new Map(), loaded = false, session = 0;
 
   function description(model, material, {motorLine='',drive='',baseplate=false} = {}) {
@@ -37,54 +43,56 @@
       book[currency] = {[material]: value?.price ?? 0};
       rarityBook[currency] = {[material]: value?.rarity ?? 'many'};
     }
+    const sellingBrand=options.v391_brand_id||sellingContext()?.id;
+    if(!sellingBrand)return null;
     const calc = window.KeySuitePricing.calculatePrice(book,material,category,'BGJ',{
       ...options, customer:c, stockProductId:id, stockModel:model.model, stockVariant:material,
-      rarityBook, perCurrencyRarity:true, useSelectedBrand:false, v391_brand_id:master()?.id
+      rarityBook, perCurrencyRarity:true, useSelectedBrand:false, v391_brand_id:sellingBrand
     });
     return calc?{family:'BGJ',product:model,material,variant:material,customer:c,category,calc}:null;
   }
 
-  function pumpItem(model,material,found) {
-    const brand = master();
+  function pumpItem(model,material,found,context) {
     const commercialIdentity = window.KeySuiteCommercialIdentity?.captureSelection({
-      family:'BGJ',model:model.model,base_model:model.model,keysuite_brand_id:brand?.id
-    })?.commercialIdentity;
-    return {model:model.model,qty:1,unit:'unit',productFamily:'BGJ',commercialIdentity,
+      family:'BGJ',model:model.model,base_model:model.model,product_id:model.id
+    },null,context)?.commercialIdentity;
+    return window.KeySuiteCommercialIdentity.stamp({model:model.model,qty:1,unit:'unit',productFamily:'BGJ',commercialIdentity,
       section:'pump',assemblySection:'pump',assemblyLevel:'PUMPSET_COMPONENT',
-      description:description(model,material),unitPrice:found?.calc.finalPrice||0,
-      pumpData:{family:'BGJ',model:model.model,shaft_mm:Number(model.shaft_mm),material},
-      pricingSource:found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BGJ',product_id:model.id,material,variant:material}
-    };
+      description:description(model,material),unitPrice:found?.calc.finalPrice??null,
+      pumpData:{family:'BGJ',model:model.model,base_model:model.model,shaft_mm:Number(model.shaft_mm),material},
+      pricingSource:{...(found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BGJ',product_id:model.id,material,variant:material}),
+        v391_brand_id:context.id,v41413_price_group_code:'BGJ'}
+    });
   }
 
   async function permitted() {
     if(!window.KeySuiteApp.ensureQuotationPricingContext('price a BGJ pump'))return false;
-    const c=customer(), brand=master();
+    const c=customer(), brand=sellingContext();
     const preferences=window.KeySuiteV40001CustomerBrandSettings;
     if (preferences && brand) await preferences.loadPreference(c.id,{force:true});
-    if(!brand || (preferences && !preferences.isPriceAllowed(brand.id,'BGJ',c.id))){
+    if(!brand || !await preferences?.checkPriceAccess(brand.id,'BGJ',c.id)){
       $('bgjProductStatus').textContent='BGJ pricing is unavailable for this customer.';
       return false;
     }
-    return true;
+    return brand;
   }
 
   async function productAction(model, type) {
     const material=$('bgjMaterial').value;
-    if(!await permitted())return;
-    const found=findPrice(model.id,material,{pricingMode:type==='assembly'?'assembly':'quotation'});
-    const item=pumpItem(model,material,found);
+    const context=await permitted();
+    if(!context)return;
+    const found=findPrice(model.id,material,{v391_brand_id:context.id,pricingMode:type==='assembly'?'assembly':'quotation'});
+    const item=pumpItem(model,material,found,context);
     if(type==='cost'){
       window.KeySuiteCostingAudit?.open(item,model.model+' Costing Audit');
       return;
     }
-    if(type==='assembly'){openAssembly(model,material);return;}
+    if(type==='assembly'){openAssembly(model,material,context);return;}
     const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
-    if(problem){$('bgjProductStatus').textContent=problem;return;}
-    if(window.KeySuiteApp.addExternalQuoteItem(item))window.KeySuiteApp.showPage('quotation');
+    await window.KeySuiteManualPrice.quote(item,problem);
   }
 
-  function openAssembly(model,material) {
+  function openAssembly(model,material,context) {
     const dialog=$('bgjAssemblyDialog');
     const motorOptions=(secure().motorProducts||[]).filter(row=>row.model);
     dialog.innerHTML=`<h2>${escape(model.model)} Assembly</h2>
@@ -100,10 +108,11 @@
       <div class="actions"><button class="btn secondary" data-close>Close</button>
         <button class="btn action-assembly" data-add>Add to Pumpset</button><button class="btn action-quote" data-quote>Quote</button></div>`;
     const control=name=>dialog.querySelector('[data-'+name+']');
-    let items=[],result,desc;
+    let items=[],result,desc,missing=[],quoteProblem='';
     function update() {
-      const engine=window.KeySuitePricing, found=findPrice(model.id,material,{pricingMode:'assembly'});
-      const base=pumpItem(model,material,found), problems=[], selected=[];
+      const engine=window.KeySuitePricing, found=findPrice(model.id,material,{pricingMode:'assembly',v391_brand_id:context.id});
+      const base=pumpItem(model,material,found,context), problems=[], selected=[];
+      missing=[];
       items=[base];
       if(engine.quoteBlockReason(found?.calc))problems.push('Pump source price is unavailable.');
       const motorOn=control('motor').checked, driveOn=control('drive').checked, baseplate=control('baseplate').checked;
@@ -116,41 +125,49 @@
       const details=String(record?.description||motor?.description||'').match(/\((\d+)V\s*\/\s*(\dPh)\s*\/\s*(\d+)Hz\)/i);
       const supply=details?{voltage:Number(details[1]),phase:details[2],frequency:Number(details[3])}:{};
       if(motorOn&&motor) {
-        const priced=window.KeySuiteMotor.findPrice(record.id,{pricingMode:'assembly',associated_pump_brand_id:master()?.id});
-        if(engine.quoteBlockReason(priced?.calc))problems.push('Motor source price is unavailable.');
-        else items.push({model:motor.model,qty:1,unitPrice:priced.calc.finalPrice,section:'motor',productFamily:'MOTOR',
+        const priced=window.KeySuiteMotor.findPrice(record.id,{pricingMode:'assembly',associated_pump_brand_id:context.id});
+        const problem=engine.quoteBlockReason(priced?.calc);
+        if(problem)problems.push('Motor source price is unavailable.');
+        items.push({model:motor.model,qty:1,unitPrice:problem?null:priced.calc.finalPrice,section:'motor',productFamily:'MOTOR',brandId:context.id,
           description:window.KeySuiteMotor.assemblyMotorLine({...motor,...supply}),
-          assemblySection:'motor',motorData:{...motor,supply},pricingSource:{...engine.sourceSnapshot(priced),associated_pump_brand_id:master()?.id}});
+          assemblySection:'motor',motorData:{...motor,supply},
+          pricingSource:{...(priced?engine.sourceSnapshot(priced):{product_family:'MOTOR',product_id:record.id}),associated_pump_brand_id:context.id}});
       } else if(motorOn)problems.push('Select a Motor model.');
       if(motorOn)selected.push(motor?.model||'Motor');
-      if(baseplate){selected.push('Baseplate');problems.push('BGJ baseplate costing is pending.');}
+      if(baseplate){selected.push('Baseplate');problems.push('BGJ baseplate costing is pending.');missing.push({model:'Baseplate',section:'baseplate',productFamily:'BASEPLATE'});}
       if(driveOn){
         selected.push(drive);
-        if(driveType==='pulley')problems.push('Pulley & Belt sizing and costing rules are pending.');
+        if(driveType==='pulley'){problems.push('Pulley & Belt sizing and costing rules are pending.');missing.push({model:drive,section:'drive',technicalOnly:true});}
         else if(!motor)problems.push('Select a matching Motor to determine the motor shaft and coupling rating.');
         else {
           const coupling=window.KeySuiteCoupling.buildAssemblyItem(driveType,{
             pumpModel:model.model,pumpShaft:Number(model.shaft_mm),motorHp:motor.hp,motorPole:motor.pole
           });
-          if(!coupling || !(Number(coupling.unitPrice)>0))problems.push(drive+' has no verified suitable priced configuration.');
+          if(!coupling || !(Number(coupling.unitPrice)>0)){problems.push(drive+' has no verified suitable priced configuration.');missing.push({model:drive,section:'coupling',productFamily:'COUPLING',couplingData:coupling?.couplingData});}
           else items.push({...coupling,description:'c/w\t'+drive});
         }
       }
-      desc=description(model,material,{motorLine:motorOn&&motor?window.KeySuiteMotor.assemblyMotorLine({...motor,...supply}):'',drive,baseplate});
+      desc=window.KeySuiteCommercialIdentity.description(description(model,material,{motorLine:motorOn&&motor?window.KeySuiteMotor.assemblyMotorLine({...motor,...supply}):'',drive,baseplate}),base.commercialIdentity);
       if(motorOn&&!motor&&!baseplate&&!drive)desc=desc.replace(/\n\(Bare shaft pump only\)$/,'');
       control('description').textContent=desc;
       control('bom').textContent='BOM · '+[model.model,...selected].join(' + ');
       result=problems.length?null:engine.priceAssemblyForQuotation(items,{customer:customer(),category:found?.category});
-      control('status').textContent=problems.join(' ')||result?.error||format.format(result?.total||0)+' MYR';
-      control('add').disabled=control('quote').disabled=!!problems.length||!!result?.error||!(result?.total>0);
+      quoteProblem=problems.join(' ')||result?.error||(!(result?.total>0)?engine.quoteBlockReason(null):'');
+      control('status').textContent=quoteProblem||format.format(result.total)+' MYR';
+      control('add').disabled=!!quoteProblem;
+      control('quote').disabled=(motorOn||couplingOn)&&!motor;
     }
     dialog.onchange=update;
     control('close').onclick=()=>dialog.close();
-    control('quote').onclick=()=>{
-      if(!result?.total||control('quote').disabled)return;
-      const line={...items[0],description:desc,unit:items.length===1?'unit':'set',unitPrice:result.total,
-        pricingSource:items.length===1?items[0].pricingSource:result.source};
-      if(window.KeySuiteApp.addExternalQuoteItem(line)){dialog.close();window.KeySuiteApp.showPage('quotation');}
+    control('quote').onclick=async()=>{
+      if(control('quote').disabled)return;
+      const parts=[...items,...missing], grouped=parts.length>1;
+      const line={...items[0],description:desc,unit:grouped?'set':'unit',unitPrice:result?.total,
+        pricingSource:grouped?{...result?.source,product_family:'ASSEMBLY',assembly_items:parts,
+          bom_cost_status:quoteProblem?'incomplete':'priced',bgj_drive:control('drive').checked?control('drive-type').value:null}:items[0].pricingSource};
+      dialog.close();
+      const added=await window.KeySuiteManualPrice.quote(line,quoteProblem);
+      if(!added&&product.classList.contains('active')&&!dialog.open)dialog.showModal();
     };
     control('add').onclick=async()=>{
       control('add').disabled=true;
@@ -167,7 +184,8 @@
   function renderProduct() {
     const term=$('bgjSearch').value.toLowerCase().trim(), grid=$('bgjModels');
     const matched=models.filter(model=>model.model.toLowerCase().includes(term));
-    grid.innerHTML=matched.map(model=>`<div class="product-model-row"><h3>${escape(model.model)}</h3>
+    const context=sellingContext();
+    grid.innerHTML=matched.map(model=>`<div class="product-model-row"><h3>${escape(context?window.KeySuiteCommercialIdentity.resolve(window.KeySuiteV391.commercialModelContext(context,model.model),model.model).model:model.model)}</h3>
       <div class="product-model-actions g-product-actions bc-actions">${[['cost','keysuite-cost-button','Cost'],['assembly','action-assembly','Assembly'],['quote','action-quote','Quote']].map(([type,cls,label])=>
         `<button class="btn ${cls} product-action-button" data-id="${model.id}" data-bgj-action="${type}">${label}</button>`).join('')}</div></div>`).join('');
     grid.querySelectorAll('button').forEach(button=>{

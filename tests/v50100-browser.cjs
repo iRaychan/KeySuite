@@ -40,18 +40,25 @@ async function run(){
           {id:'bush2',model:'2012',componentType:'bush',priceMyr:30}
         ]};
       window.KeySuiteApp={showPage:window.showFixturePage,getPricingCustomer:()=>window.fixtureCustomer,
+        getPricingCustomerId:()=>window.fixtureCustomer.id,canEditQuotation:()=>true,
         ensureQuotationPricingContext:()=>true,addExternalQuoteItem:item=>{window.fixtureQuote=item;return item;}};
-      window.KeySuiteV391={state:{brands:[{id:'brand',brand_name:'B.G.Reich'}]},customerBrandMargin:()=>.18};
+      const brands=[{id:'brand',brand_name:'B.G.Reich'},{id:'ok',brand_name:'O.K. Pump'},{id:'none',brand_name:'-'}];
+      window.KeySuiteV391={state:{brands,selectedBrandId:'brand',selectedFamily:'BGJ'},customerBrandMargin:()=>.18,
+        brandContext:id=>({id,name:brands.find(b=>b.id===id)?.brand_name,family:'BGJ',productGroup:'BGJ',masterSeries:'BGJ',sellingSeries:id==='ok'?'SPJ':'BGJ'}),
+        commercialModelContext:(ctx,model)=>ctx};
       window.KeySuitePermissions={can:()=>true,level:()=> 'full'};
       const rows=[{product_id:'bgj-2l',material:'CI / DI / SS / MS',currency:'MYR',price:1100,rarity:'many'}];
       window.KeySuiteAuth={getClient:()=>({from:table=>({
         select:()=>table==='ks_products_bgj'?{order:async()=>({data:models})}:Promise.resolve({data:rows}),
         upsert:async entries=>{window.savedEntries=entries;return {error:null};}
       })})};
-      window.KeySuiteV40001CustomerBrandSettings={loadPreference:async()=>{},isPriceAllowed:()=>true};
+      window.KeySuiteV40001CustomerBrandSettings={loadPreference:async()=>{},isPriceAllowed:()=>true,
+        checkPriceAccess:async()=>window.fixturePriceAllowed!==false};
     },models);
     await script('product-family-registry-v50047.js');
     await script('pricing.js');
+    await script('commercial-identity.js');
+    await script('manual-price-v50011.js');
     await script('motor.js');
     await script('coupling.js');
     await script('bc-pump-data-v50098.js');
@@ -80,6 +87,7 @@ async function run(){
       window.fixtureCustomer.staffFuelChargeRm=0;
       return window.KeySuiteBGJ.findPrice('bgj-2l','CI / DI / SS / MS').calc.fuelCharge;
     }),0);
+    await page.evaluate(()=>{window.fixtureCategory.productRules.BGJ.margin=.1;});
     console.log('PASS live pricing fixture, independent expected selling price RM '+expected+'.00, automatic fuel and explicit zero override.');
     await page.evaluate(()=>showFixturePage('bgjPriceList'));
     const first=page.locator('#bgjPriceList tbody tr').first();
@@ -115,15 +123,64 @@ async function run(){
       const description=await dialog.locator('[data-description]').textContent();
       assert(description.includes('c/w\tBaseplate with '+label),JSON.stringify({type,label,description, status:await dialog.locator('[data-status]').textContent()}));
       assert(description.includes('c/w\t15HP 4Pole IE3 Motor (415V / 3Ph / 50Hz)'));
-      assert(await dialog.locator('[data-quote]').isDisabled());
+      assert(await dialog.locator('[data-add]').isDisabled());
+      assert(await dialog.locator('[data-quote]').isEnabled());
     }
-    await dialog.getByRole('button',{name:'Close'}).click();
+    await dialog.locator('[data-drive-type]').selectOption('pulley');
+    await dialog.getByRole('button',{name:'Quote',exact:true}).click();
+    const manual=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'Enter selling price'})});
+    await manual.getByRole('spinbutton').fill('2475.50');
+    await manual.getByRole('button',{name:'Add to quotation'}).click();
+    await manual.waitFor({state:'detached'});
+    const assembly=await page.evaluate(()=>window.fixtureQuote);
+    assert.equal(assembly.unitPrice,2475.50);
+    assert.equal(assembly.pricingSource.bom_cost_status,'incomplete');
+    assert.equal(assembly.pricingSource.manual_override,true);
+    assert(assembly.pricingSource.assembly_items.some(part=>part.model==='Pulley & Belt'&&part.unitPrice==null));
+    await page.evaluate(()=>showFixturePage('productBGJ'));
+    const auto=page.locator('#bgjModels [data-id="bgj-2l"][data-bgj-action="quote"]');
+    await auto.click();
+    await page.waitForFunction(()=>window.fixtureQuote?.pricingSource?.manual_override!==true);
+    assert.equal(await manual.count(),0);
+    await page.evaluate(()=>showFixturePage('productBGJ'));
+    await page.locator('#bgjSearch').fill('3L');
+    const unpriced=page.locator('#bgjModels [data-id="bgj-3l"][data-bgj-action="quote"]');
+    const oldLine=await page.evaluate(()=>window.fixtureQuote);
+    await unpriced.click();
+    await manual.getByRole('button',{name:'Cancel'}).click();
+    await manual.waitFor({state:'detached'});
+    assert.deepEqual(await page.evaluate(()=>window.fixtureQuote),oldLine);
+    for(const [brand,expected] of [['ok','O.K. Pump Self Priming Pump Model: SPJ 3L'],['none','Self Priming Pump Model: BGJ 3L']]){
+      await page.evaluate(id=>{showFixturePage('productBGJ');window.KeySuiteV391.state.selectedBrandId=id;},brand);
+      await unpriced.click();
+      assert((await manual.locator('pre').textContent()).includes(expected));
+      await manual.getByRole('spinbutton').fill('885.25');
+      await manual.getByRole('button',{name:'Add to quotation'}).click();
+      await manual.waitFor({state:'detached'});
+      assert.equal(await page.evaluate(()=>window.fixtureQuote.unitPrice),885.25);
+      assert.equal(await page.evaluate(()=>window.fixtureQuote.commercialIdentity.brandId),brand);
+    }
+    await page.evaluate(()=>{
+      showFixturePage('productBGJ');
+      const rules=window.fixtureCategory.productRules;
+      rules.BGJ={...rules.BGJ,currencies:['STOCK']};
+    });
+    await page.locator('#bgjSearch').fill('2L');
+    await auto.click();
+    assert.match(await manual.locator('.reason').textContent(),/No enabled costing source/);
+    await manual.getByRole('button',{name:'Cancel'}).click();
+    await manual.waitFor({state:'detached'});
+    await page.locator('#bgjSearch').fill('3L');
+    await page.evaluate(()=>{showFixturePage('productBGJ');window.fixturePriceAllowed=false;});
+    await unpriced.click();
+    await page.waitForFunction(()=>document.getElementById('bgjProductStatus').textContent.includes('unavailable'));
+    assert.equal(await manual.count(),0);
     const configs=await page.evaluate(()=>['flexible','pin_bush','tyre'].map(mode=>{
       const item=window.KeySuiteCoupling.buildAssemblyItem(mode,{pumpModel:'BGJ 2L',pumpShaft:38.1,motorHp:15,motorPole:4});
       return {price:item?.unitPrice,pumpShaft:item?.couplingData?.pumpShaft,motorShaft:item?.couplingData?.motorShaft};
     }));
     assert(configs.every(row=>row.price>0&&row.pumpShaft===38.1&&row.motorShaft>0),JSON.stringify(configs));
-    console.log('PASS BGJ material price edits, sample width '+JSON.stringify(fieldFits)+', model filtering, all four drive descriptions and blocked incomplete quote.');
+    console.log('PASS BGJ pricing, width '+JSON.stringify(fieldFits)+', four drives, manual incomplete BOM, automatic quote, cancel, mapped/brandless descriptions and denied access.');
     await page.evaluate(()=>showFixturePage('bswPriceList'));
     const bswRows=page.locator('#bswPriceRows tr[data-model]');
     assert(await bswRows.count()>15);

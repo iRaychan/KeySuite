@@ -20,11 +20,15 @@ const load=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   w.KEYSUITE_SECURE_DATA=data;
   w.KeySuiteV391={customerBrandMargin:(_,id)=>({reich:.1,ok:.05,megaflow:0,supplier:.02})[id]??0,defaultPricingBrand:family=>family==='ES'?'reich':''};
   w.KeySuiteApp={getCustomers:()=>[customer],getPricingCustomerId:()=>customer.id,getPricingCustomer:()=>customer,showPage:()=>{},
+   canEditQuotation:()=>true,ensureQuotationPricingContext:()=>true,
    selectCustomerForQuotation:async()=>true,addExternalQuoteItem:item=>(quotes.push(item),item)};
+  w.KeySuiteV40001CustomerBrandSettings={checkPriceAccess:async()=>true};
   w.KeySuitePermissions={can:()=>true};
+  w.structuredClone=structuredClone;
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.alert=message=>alerts.push(message);
-  for(const file of ['product-family-registry-v50047.js','component-prices-v50011.js','pricing.js','motor.js','commercial-identity.js','assembly.js','costing-audit-v50032.js'])w.eval(load(file));
+  for(const file of ['product-family-registry-v50047.js','component-prices-v50011.js','pricing.js','motor.js','commercial-identity.js','assembly.js','costing-audit-v50032.js','manual-price-v50011.js'])w.eval(load(file));
   const pricing=w.KeySuitePricing;
   pricing.init(data,{role:'owner'});
   w.KeySuiteMotor.init(data,{role:'owner'});
@@ -37,7 +41,9 @@ const load=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   const pump=captured('pump','ES','ES 40-16',24801.27,'USD',149.31,5.5);
   pump.pricingSource.v391_brand_id='reich';
   pump.commercialIdentity={brandId:'reich',brand:'B.G.Reich',model:pump.model};
+  pump.description='B.G.Reich End Suction Pump Model: ES 40-16\nSuction x Discharge: DN65 x DN40';
   const motor={id:'motor',section:'motor',model:product.model,qty:1,unitPrice:990,
+   description:'c/w B.G.Reich 7.5HP 2Pole IE3 Motor (415V / 3Ph / 50Hz) Model: 3BM7.5-2',
    pricingSource:{product_family:'MOTOR',product_id:product.id,v391_brand_id:'supplier'}};
   const other=[captured('baseplate','BASEPLATE','ES Baseplate Frame 75',778.87,'MYR',560.5,1),captured('coupling','COUPLING','F60',281.33,'RMB',215.34,.818)];
   const bom=[pump,motor,...other];
@@ -80,6 +86,10 @@ const load=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   for(const item of [pump,{...motor,model:'ES 3BM7.5-2'},...other])assert(await w.KeySuiteAssembly.addItem(item,{type:'pumpset',section:item.section}),alerts.join('\n'));
   await w.KeySuiteAssembly.toQuotation();
   assert.deepEqual(quotes.map(q=>q.unitPrice),[26970,26970],alerts.join('\n'));
+  assert.equal(quotes[0].description,quotes[1].description);
+  assert.match(quotes[0].description,/7\.5HP 2Pole IE3 Motor \(415V \/ 3Ph \/ 50Hz\)/);
+  assert.match(quotes[0].description,/Baseplate with Flexible Coupling/);
+  assert.doesNotMatch(quotes[0].description,/B\.G\.Reich 7\.5HP|3BM7\.5-2|Frame 75|F60/);
   const draft=w.KeySuiteAssembly.getCurrentDraft(),audit=w.KeySuiteAssembly.auditBomPricing(draft);
   await w.KeySuiteCostingAudit.open({...draft,quote_unit_price:26970},'Fixture',audit);
   const body=d.querySelector('#costingAuditBody');
@@ -87,6 +97,28 @@ const load=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   assert.equal(body.querySelectorAll('.fuel-charge-comparison').length,1);
   assert.match(body.lastElementChild.textContent,/Difference:\s*RM 0\.00/);
   assert.match(body.textContent,/Brand Margin \(10%\)/);
-  console.log('PASS two quote handoffs at RM26,970, live motor stages, mixed pumpsets, dynamic margin, zero/No Brand, standalone identity and audit reconciliation');
+  console.log('PASS identical commercial descriptions and RM26,970 prices on both quote handoffs, live motor stages, mixed pumpsets, dynamic margin, zero/No Brand, standalone identity and audit reconciliation');
+  const missingPump={...pump,unitPrice:null,pricingSource:{product_family:'ES',product_id:'missing',v391_brand_id:'reich'}};
+  const advance=()=>new Promise(resolve=>setTimeout(resolve,0));
+  for(const type of ['pumpset','system']){
+   const line=type==='pumpset'?missingPump:{...group('Incomplete system set',[missingPump]),description:missingPump.description};
+   assert(await w.KeySuiteAssembly.addItem(line,{type,section:type==='pumpset'?'pump':'pumpset',replacePumpset:type==='pumpset'}));
+   const pending=w.KeySuiteAssembly.toQuotation();
+   await advance();
+   const dialog=d.querySelector('dialog[open] form input[name=price]')?.closest('dialog');
+   assert(dialog,alerts.join('\n'));
+   assert.match(dialog.querySelector('.reason').textContent,/No enabled costing source/);
+   if(type==='pumpset')dialog.querySelector('button[type=button]').click();
+   else{
+    dialog.querySelector('input').value='123.45';
+    dialog.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+   }
+   await pending;
+   assert.equal(quotes.length,type==='pumpset'?2:3);
+  }
+  assert.equal(quotes.at(-1).unitPrice,123.45);
+  assert.equal(quotes.at(-1).pricingSource.bom_cost_status,'incomplete');
+  assert.equal(quotes.at(-1).pricingSource.manual_override,true);
+  console.log('PASS incomplete Pumpset Cancel and System manual quote preserve original BOM cost status.');
  }finally{d.body.replaceChildren();await new Promise(resolve=>setTimeout(resolve,0));w.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -115,13 +115,13 @@
     const category = window.KEYSUITE_SECURE_DATA?.categories?.find(c => c.id === customer?.pricingCategoryId);
     if (!customer || !category) return alert('Select a customer with a pricing category first.');
     const found = findPrice(model, variant, { pricingMode: mode === 'assembly' ? 'assembly' : 'quotation' });
-    if (!found) return alert(`No price is available for ${config.name}. Check its BSV price list and the category’s enabled currencies.`);
-    const blocked = pricing.quoteBlockReason(found.calc);
-    if (blocked && mode !== 'cost') return alert(`${config.name}: ${blocked}`);
-    const item = { model: config.name, description: config.description, qty: 1, unitPrice: found.calc.finalPrice, pricingSource: pricing.sourceSnapshot(found), productFamily: 'BSV', assemblyLevel: 'COMPLETE_PUMPSET', assemblySection: 'pumpset' };
+    const blocked = pricing.quoteBlockReason(found?.calc);
+    const item = { model: config.name, description: config.description, qty: 1, unitPrice: found?.calc.finalPrice,
+      pricingSource: found ? pricing.sourceSnapshot(found) : {product_family:'BSV', product_id:model, variant},
+      productFamily: 'BSV', assemblyLevel: 'COMPLETE_PUMPSET', assemblySection: 'pumpset' };
     if (mode === 'cost') return window.KeySuiteCostingAudit?.open(item, config.name + ' Costing Audit');
-    if (mode === 'assembly') return window.KeySuiteAssembly?.addItem(item);
-    if (window.KeySuiteApp?.addExternalQuoteItem(item)) window.KeySuiteApp.showPage('quotation');
+    if (mode === 'assembly') return blocked ? alert(blocked) : window.KeySuiteAssembly?.addItem(item);
+    return window.KeySuiteManualPrice.quote(item,blocked);
   }
   function renderProduct() {
     const variant = get('bsvProductPhase').value === '1Ph' ? 'MA' : 'T';

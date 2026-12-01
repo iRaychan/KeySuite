@@ -27,13 +27,9 @@
       unitPrice:found?.calc.finalPrice||0};
     if(route==='cost'){window.KeySuiteCostingAudit?.open(line,p.model+' Costing Audit');return;}
     const error=pricing.quoteBlockReason(found?.calc);
+    if(route==='quote'){await window.KeySuiteManualPrice.quote(line,error);return;}
     if(error){
-      if(route==='quote')void window.KeySuiteManualPrice?.offer(line,error);
-      else note.textContent=error;
-      return;
-    }
-    if(route==='quote'){
-      if(window.KeySuiteApp?.addExternalQuoteItem(line))document.querySelector('[data-page="quotation"]')?.click();
+      note.textContent=error;
       return;
     }
     try{

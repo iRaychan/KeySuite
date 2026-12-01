@@ -117,7 +117,7 @@
     const out=rawEntries();
     if(isOwnerAccount())return out;
     if(!accountScopeReady())return [];
-    return out.filter(e=>accountAllows(e.brand.id,e.family));
+    return out.filter(e=>roleAllowsPrice(e.brand.id,e.productGroup||e.family));
   }
 
   function rawPriceEntries(){
@@ -161,6 +161,13 @@
     ].forEach(([group,family,label])=>out.push({brand:keylargo,priceGroup:group,family,selectionKey:'',key:priceKeyOf(keylargo.id,group),label}));
     const gws=virtualGws();
     out.push({brand:gws,priceGroup:'GWS',family:'TANK',selectionKey:'',key:priceKeyOf(gws.id,'GWS'),label:'GWS Tank'});
+    for(const brand of brands().filter(isMaster)){
+      for(const entry of api()?.brandFamilies?.(brand)||[]){
+        const group=normalizedPriceGroup(entry.productGroup||entry.family),key=priceKeyOf(brand.id,group);
+        if(out.some(row=>row.key===key))continue;
+        out.push({brand,priceGroup:group,family:entry.family,selectionKey:'',key,label:entry.label});
+      }
+    }
     const master=brands().find(isMaster),existing=new Set(out.map(entry=>normalizedPriceGroup(entry.priceGroup)));
     if(master)priceGroups().filter(group=>!existing.has(group)).forEach(group=>out.push({brand:master,priceGroup:group,family:group,selectionKey:group==='ISO'?keyOf(master.id,'ISO'):'',key:priceKeyOf(master.id,group),label:priceGroupLabel(group)}));
     // Selection eligibility comes from the same commercial registry as Quick Selection.
@@ -174,7 +181,7 @@
   }
   function allPriceEntries(){
     const seen=new Set();
-    return rawPriceEntries().filter(e=>{if(seen.has(e.key))return false;seen.add(e.key);return isOwnerAccount()||accountAllows(e.brand.id,e.family)});
+    return rawPriceEntries().filter(e=>{if(seen.has(e.key))return false;seen.add(e.key);return isOwnerAccount()||roleAllowsPrice(e.brand.id,e.priceGroup)});
   }
   function visiblePriceBrands(){
     const allowed=new Set(allPriceEntries().map(e=>String(e.brand.id)));
@@ -662,14 +669,27 @@
   function currentPreferenceCustomerId(){
     return String(selectedDashboardCustomer()||window.KeySuiteApp?.getPricingCustomerId?.()||$('qCustomer')?.value||'');
   }
+  function roleAllowsPrice(brandId,group){
+    return authority()?.isBrandSeriesAllowed?.(brandId,group==='GWS'?'TANK':group)===true;
+  }
   function isPriceAllowed(brandId,priceGroup,cid=currentPreferenceCustomerId()){
     const group=normalizedPriceGroup(priceGroup);
     if(!priceGroups().includes(group))return true;
     if(!cid)return true;
+    if(!roleAllowsPrice(brandId,group))return false;
     const key=priceKeyOf(brandId,group);
     if(!allPriceEntries().some(e=>e.key===key))return false;
     const pref=cache.get(String(cid));if(!pref||pref._readError)return null;
     return new Set(pref.price_keys||[]).has(key);
+  }
+  async function checkPriceAccess(brandId,group,cid){
+    if(!brandId||!cid)return false;
+    const priceGroup=normalizedPriceGroup(group);
+    const result=await client()?.rpc('keysuite_customer_price_access_v50101',{
+      p_customer:String(cid),p_key:priceKeyOf(brandId,priceGroup)
+    });
+    if(result?.error)throw new Error(result.error.message||'Pricing authorization could not be verified.');
+    return result?.data===true;
   }
   function isSelectionAllowed(brandId,priceGroup,cid=currentPreferenceCustomerId()){
     const group=normalizedPriceGroup(priceGroup);
@@ -700,7 +720,7 @@
       else if(family==='KV')group='KV';
       else if(family==='ES')group='ES';
       else if(family==='ISO')group='ISO';
-      else if(family==='BGF')group='BGF';
+      else if(window.KeySuiteProductFamilies?.get(family)&&!['CHC','GWS','BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(family))group=family;
       else if(family==='BGJ')group='BGJ';
       else if(family==='CR')group='CR';
       else if(family==='CHC')group=String(source.generation_code||pump.keysuite_generation_code||'G2').toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
@@ -807,5 +827,6 @@
   window.KeySuiteV40001CustomerBrandSettings={version:VERSION,loadPreference,savePreference,loadDashboardCustomer,renderDashboardPreference,refresh,isPriceAllowed,isSelectionAllowed,isTeskMeteringEnabled,isTeskChemicalSelectionEnabled,currentPreferenceCustomerId,currentDashboardCustomerId:selectedDashboardCustomer,effectiveLogo:brandId=>norm(byId(brandId)?.logo_data)||norm(bgReich()?.logo_data)||''};
   window.KeySuiteV3964CustomerBrandSettings=window.KeySuiteV40001CustomerBrandSettings;
   window.KeySuiteV40001CustomerBrandSettings.mountStaffPricePreferences=mountStaffPricePreferences;
+  window.KeySuiteV40001CustomerBrandSettings.checkPriceAccess=checkPriceAccess;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

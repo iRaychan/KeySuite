@@ -1,6 +1,6 @@
-/* KeySuite V5.01.00 Service Worker. */
-const CACHE='keysuite-v50100';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50100"></script>';
+/* KeySuite V5.01.01 Service Worker. */
+const CACHE='keysuite-v50101';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50101"></script>';
 const SHELL=[
  './bc-pump-data-v50098.js?v=50098','./bc-pumps-v50098.js?v=50098','./release-v50098.css?v=50098',
  './quotation-description-guides-v50098.js?v=50098','./selector/motor-stool-v13.js?v=50098',

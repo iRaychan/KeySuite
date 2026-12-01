@@ -284,15 +284,18 @@
     const family=productBaseplateFamily==='ISO'?'ISO':'ES';
     if(!productCalcReady()){alert(`Select the Baseplate Size and enter both Length and Width before adding the ${family} Baseplate.`);return}
     const config=productBaseplateConfiguration(),found=window.KeySuitePricing?.findBaseplatePrice?.(config,{pricingMode});
-    if(!found){alert(`No ${family} Baseplate price is available for the selected customer. Check the independent ${family} Baseplate costing and Pricing Category.`);return}
-    if(window.KeySuitePricing?.ensureQuoteableCalculation&&!window.KeySuitePricing.ensureQuoteableCalculation(found.calc,`${family} Baseplate`))return;
+    const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
+    if(problem&&pricingMode==='assembly'){alert(problem);return;}
     const channel=config.cChannel.replace(/ x /g,' × '),length=Number.isInteger(config.L3)?config.L3:Math.round(config.L3*10)/10,width=Number.isInteger(config.W1)?config.W1:Math.round(config.W1*10)/10;
-    return {model:`${family} Baseplate ${channel}`,bomDescription:`${family} Baseplate ${channel}`,description:`${family} Baseplate\nC-Channel: ${channel}\nBaseplate Size: ${length} mm (L) × ${width} mm (W)`,qty:1,unitPrice:Number(found.calc?.finalPrice||0),pricingSource:window.KeySuitePricing?.sourceSnapshot?.(found)||{},productFamily:'BASEPLATE',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'baseplate',baseplateData:{...config,defaultFrame:config.frame,configuration:config}};
+    return {model:`${family} Baseplate ${channel}`,bomDescription:`${family} Baseplate ${channel}`,description:`${family} Baseplate\nC-Channel: ${channel}\nBaseplate Size: ${length} mm (L) × ${width} mm (W)`,qty:1,unitPrice:found?.calc.finalPrice,
+      pricingSource:found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BASEPLATE',configuration:config},
+      productFamily:'BASEPLATE',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'baseplate',baseplateData:{...config,defaultFrame:config.frame,configuration:config},priceProblem:problem};
   }
   function quoteProductBaseplate(){
     if(!window.KeySuiteApp?.ensureQuotationPricingContext?.(`add the ${productBaseplateFamily} Baseplate to the quotation`))return;
     const item=buildProductBaseplateItem('quotation');if(!item)return;
-    const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(row)window.KeySuiteApp?.showPage?.('quotation');
+    const {priceProblem,...line}=item;
+    return window.KeySuiteManualPrice.quote(line,priceProblem);
   }
   function assembleProductBaseplate(){
     if(!window.KeySuiteApp?.ensureQuotationPricingContext?.(`add the ${productBaseplateFamily} Baseplate to Assembly`))return;

@@ -807,7 +807,7 @@
     if(family==='KV'){const model=source.technical_model||source.price_model||source.model;return findKvPrice(model,{...options,customer,category:cat,pricingMode,material:source.material_variant||source.variant||source.material||'KV',seal:source.seal_faces||source.seal||'Carbon V Silicon Carbide (Ca SiC)',elastomer:source.seal_elastomer||source.elastomer||'Viton',motor_hp:Number(source.motor_hp||0),motor_kw:Number(source.motor_kw||0),pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class,bareShaft:!!source.bare_shaft})}
     if(family==='BSV')return window.KeySuiteBSV?.findPrice(source.technical_model||source.product_id,source.variant,{...options,customer,category:cat,pricingMode});
     if(family==='BSW')return window.KeySuiteBSW?.findPrice?.(source.technical_model||source.model||source.product_id,{...options,customer,category:cat,pricingMode,variant:source.variant||source.material});
-    if(family==='BGJ')return window.KeySuiteBGJ?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode});
+    if(family==='BGJ')return window.KeySuiteBGJ?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
     if(family==='ISO')return window.KeySuiteISO?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
     if(family==='BGF')return findBgfPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
@@ -1061,8 +1061,13 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
   function addGwsToQuotation(model,pressure){
     if(window.KeySuiteApp?.canEditQuotation&&!window.KeySuiteApp.canEditQuotation(true))return;
     const customer=quotationCustomer();if(!customer){if(typeof showPage==='function')showPage('quotation');alert('Select a pricing customer before adding a GWS Tank.');return}
-    const found=findGwsPrice(model,pressure,{customer});if(!found){alert('No price is available for this GWS Tank SKU, or the customer has no pricing category.');return}if(!ensureQuoteableCalculation(found.calc,gwsQuoteTitle(found.product)))return
-    const quoteRow=window.KeySuiteApp?.addExternalQuoteItem?.({model:gwsQuoteTitle(found.product),qty:1,unitPrice:found.calc.finalPrice,description:gwsDescription(found.product),pricingSource:sourceSnapshot(found),productFamily:'GWS',tankData:{sizeLitres:Number(found.product?.sizeLitres||0),pressureBar:Number(found.product?.pressureBar||0)}});if(quoteRow)showPage('quotation');
+    const found=findGwsPrice(model,pressure,{customer});
+    const product=found?.product||(secureData.gwsProducts||[]).find(row=>[row.id,row.model].some(value=>String(value).toLowerCase()===String(model).toLowerCase()));
+    if(!product)return;
+    return window.KeySuiteManualPrice.quote({model:gwsQuoteTitle(product),qty:1,unitPrice:found?.calc.finalPrice,
+      description:gwsDescription(product),pricingSource:found?sourceSnapshot(found):{product_family:'GWS',product_id:product.id,variant:'SKU'},
+      productFamily:'GWS',tankData:{sizeLitres:Number(product.sizeLitres||0),pressureBar:Number(product.pressureBar||0)}},
+      quoteBlockReason(found?.calc));
   }
 
   async function savePricingCategory(){
@@ -1227,11 +1232,17 @@ ${indent}Wiring for pumps & pressure transmitter within pump skid @ 1 Lot`;
 
   function addKeyplc(id,pumpQty=1,route='quotation',enclosure='indoor'){
     if(!window.KeySuiteApp?.ensureQuotationPricingContext?.(`add a KeyPLC panel to the ${route==='assembly'?'Assembly':'quotation'}`))return;
-    const found=findKeyplcPrice(id,pumpQty,{enclosure,pricingMode:route==='assembly'?'assembly':'quotation'});if(!found){alert('No KeyPLC source price or KeyPLC Category Pricing Rule is available for this panel.');return}if(route!=='assembly'&&!ensureQuoteableCalculation(found.calc,keyplcTitle(found.product,found.pumpQty,found.enclosure)))return
-    const item={model:keyplcTitle(found.product,found.pumpQty,found.enclosure),description:keyplcDescription(found.product,found.pumpQty,found.enclosure,{includeCw:route==='assembly'}),qty:1,unitPrice:found.calc.finalPrice,pricingSource:sourceSnapshot(found),productFamily:'KEYPLC',assemblyLevel:'SYSTEM_COMPONENT',assemblySection:'control_panel',keyplcData:{productId:found.product.id,motorRating:found.product.model,pumpQty:found.pumpQty,enclosure:found.enclosure,indoorUnitPrice:found.calc.indoorPrice,shelteredSurcharge:1000}};
-    if(route==='assembly'){window.KeySuiteAssembly?.addItem?.(item);return}
-    if(window.KeySuiteApp?.canEditQuotation&&!window.KeySuiteApp.canEditQuotation(true))return;
-    const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(row)showPage('quotation');
+    const found=findKeyplcPrice(id,pumpQty,{enclosure,pricingMode:route==='assembly'?'assembly':'quotation'});
+    const product=found?.product||(secureData.keyplcProducts||[]).find(row=>String(row.id)===String(id));
+    if(!product)return;
+    const qty=found?.pumpQty??Math.max(1,Math.min(6,Number(pumpQty)||1)),panel=found?.enclosure??normalizePanelType(enclosure);
+    const problem=quoteBlockReason(found?.calc);
+    const item={model:keyplcTitle(product,qty,panel),description:keyplcDescription(product,qty,panel,{includeCw:route==='assembly'}),
+      qty:1,unitPrice:found?.calc.finalPrice,pricingSource:found?sourceSnapshot(found):{product_family:'KEYPLC',product_id:product.id,variant:'P'+qty,panel_type:panel},
+      productFamily:'KEYPLC',assemblyLevel:'SYSTEM_COMPONENT',assemblySection:'control_panel',
+      keyplcData:{productId:product.id,motorRating:product.model,pumpQty:qty,enclosure:panel,indoorUnitPrice:found?.calc.indoorPrice,shelteredSurcharge:1000}};
+    if(route==='assembly'){if(problem)alert(problem);else window.KeySuiteAssembly?.addItem?.(item);return;}
+    return window.KeySuiteManualPrice.quote(item,problem);
   }
 
   window.KeySuitePricing={findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};

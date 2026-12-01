@@ -76,6 +76,7 @@
     if(group==='CR')return 'CR';
     if(group==='KV')return 'KV';
     if(group==='BFI')return 'BFI';
+    if(window.KeySuiteProductFamilies?.get(group))return window.KeySuiteProductFamilies.get(group).baseFamily||group;
     if(group==='BGF')return 'BGF';
     if(group==='ES')return 'ES';
     if(group==='ISO')return 'ISO';
@@ -378,7 +379,7 @@
       const custom=!protectedRole(nextRole);const result=await client().rpc('keysuite_manage_user_role',{p_email:email,p_display_name:displayName,p_role:custom?'user':nextRole,p_active:active});if(result.error)throw result.error;
       if(custom){button.textContent='Assigning custom role…';const assigned=await client().rpc('keysuite_assign_custom_role_v40512',{p_email:email,p_role:nextRole});if(assigned.error)throw new Error(`${assigned.error.message||assigned.error}. Run V40512_SUPABASE_MIGRATION.sql first.`)}
       if(isOwner()){button.textContent='Saving prefix…';const prefixResult=await client().rpc('keysuite_assign_quotation_prefix_v225',{p_email:email,p_prefix:quotationPrefix});if(prefixResult.error)throw prefixResult.error;}
-      if(isOwner()){button.textContent='Saving Brand / Series visibility…';const scopeResult=await client().rpc('keysuite_set_user_selection_scope_v41706',{p_email:email,p_scope:selectionScope});if(scopeResult.error)throw new Error(`${scopeResult.error.message||scopeResult.error}. Run V41706_KEYLARGO_ROLE_SCOPE_PERSISTENCE.sql.`);}
+      if(isOwner()){button.textContent='Saving Brand / Series visibility…';const scopeResult=await client().rpc('keysuite_set_user_selection_scope_v41706',{p_email:email,p_scope:selectionScope});if(scopeResult.error)throw new Error(`${scopeResult.error.message||scopeResult.error}. Run V41706_KEYLARGO_ROLE_SCOPE_PERSISTENCE.sql.`);window.dispatchEvent(new CustomEvent('KEYSUITE_ROLE_PRICE_SCOPE_CHANGED'));}
       let invitationText='';if(sendInvite&&!editingUser?.auth_exists){button.textContent='Sending invite…';try{const result=await sendInvitation({email,display_name:displayName,role:nextRole});invitationText=result?.status==='already_exists'?' Login account already exists.':' Invitation email sent; the user will set their own password.'}catch(inviteError){invitationText=` Access was saved, but the invitation failed: ${inviteError.message||inviteError}`}}
       setMessage('roleDialogMessage',`${editingEmail?'User access updated.':'User access added.'}${isOwner()?` Prefix ${quotationPrefix||'cleared'}.`:''}${invitationText}`,'info');await load();if(!invitationText.includes('failed'))setTimeout(closeDialog,1100);
     }catch(error){console.error(error);setMessage('roleDialogMessage',error.message||'The user role could not be saved.')}finally{button.disabled=false;button.textContent='Save User'}

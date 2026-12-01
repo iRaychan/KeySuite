@@ -2,7 +2,7 @@
   'use strict';
 
   let secureData={manifoldProducts:[],categories:[],productMultipliers:{MANIFOLD:{USD:5.8,RMB:.65,MYR:1}}};
-  let access=null,bound=false,activeTable='branch',headerMaterial='GI',lastFound=null;
+  let access=null,bound=false,activeTable='branch',headerMaterial='GI';
   const OPTION_DEFAULTS={suctionStrainer:false,suctionFlexible:false,dischargeFlexible:false};
   const ACCESSORY_VARIANTS=[
     ['GI_THREAD_10','GI Thread @ 10 Bar'],['SS_THREAD_10','SS Threaded @ 10 Bar'],
@@ -200,23 +200,26 @@
   function refreshHeaderOptions(){const select=$('manifoldHeaderDn');if(!select)return;const old=select.value,values=headerSizes($('manifoldMaterial')?.value||'GI');select.innerHTML='<option value="">Auto</option>'+values.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');select.value=values.includes(old)?old:'';applyDefaultState(select)}
   function summaryRow(label,value,cls=''){return `<div class="manifold-summary-row"><span>${esc(label)}</span><b class="${cls}">${esc(value)}</b></div>`}
   function updateProduct(){
-    const customer=pricingCustomer(),category=categoryFor(customer),config=selectedConfig(),found=findConfiguredPrice(config,{customer,category});lastFound=found;
+    const customer=pricingCustomer(),category=categoryFor(customer),config=selectedConfig(),found=findConfiguredPrice(config,{customer,category});
     const notice=$('manifoldProductNotice');if(notice)notice.innerHTML=!customer?'Select a customer in Dashboard or Quotation first.':!category?`<b>${esc(customer.company||'Customer')}</b> has no Pricing Category.`:`Pricing for <b>${esc(customer.company||'Customer')}</b> · ${esc(category.name||'Category')}`;
     const selection=$('manifoldSelectionSummary'),price=$('manifoldPriceSummary');
     const raw=sourceBook(config);
     if(selection)selection.innerHTML=raw?[summaryRow('Pump connection used',raw.pumpDn),summaryRow('Header size',`${raw.manifoldDn}${config.headerDn?' · Manual':' · Auto'}`),summaryRow('Auto calculated size',raw.autoManifoldDn||raw.manifoldDn),summaryRow('Branch construction',`${config.material} ${connectionLabel(config.connection)}`),summaryRow('Suction strainer',config.options.suctionStrainer?`Included · ${raw.strainerConnection}`:'No'),summaryRow('Suction flexible',config.options.suctionFlexible?`Included · ${raw.flexibleConnection}`:'No'),summaryRow('Discharge flexible',config.options.dischargeFlexible?`Included · ${raw.flexibleConnection}`:'No'),summaryRow('Tank fitting',config.tankSize||'None')].join(''):'<p class="muted">No valid sizing/price combination is available.</p>';
     if(price)price.innerHTML=found?[summaryRow('Highest source',`${found.calc.sourceCurrency} ${Number(found.calc.sourcePrice).toFixed(2)}`),summaryRow('Converted source',money(found.calc.baseMyr)),summaryRow('Pricing type',found.calc.rarity[0].toUpperCase()+found.calc.rarity.slice(1)),summaryRow('Quoted value',money(found.calc.finalPrice),'manifold-total')].join(''):raw?.missing?.length?`<p class="muted">Price source missing: ${esc(raw.missing.join(' · '))}. The manifold sizing remains available.</p>`:'<p class="muted">Select a valid combination and customer pricing category.</p>';
-    ['manifoldAddAssembly','manifoldAddQuotation'].forEach(id=>{if($(id))$(id).disabled=!found});
+    if($('manifoldAddAssembly'))$('manifoldAddAssembly').disabled=!found;
+    if($('manifoldAddQuotation'))$('manifoldAddQuotation').disabled=!raw||!customer||!category;
   }
   function addTo(route){
-    if(!lastFound){updateProduct();if(!lastFound)return}
-    const found=route==='assembly'?findConfiguredPrice(lastFound.configuration,{pricingMode:'assembly'}):lastFound;if(!found)return;
-    const item=itemFrom(found,{includeCw:route==='assembly'});
-    if(route==='assembly'){window.KeySuiteAssembly?.addItem?.(item);return}
-    if(!window.KeySuitePricing?.ensureQuoteableCalculation?.(found.calc,item.model))return;
-    if(window.KeySuiteApp?.canEditQuotation&&!window.KeySuiteApp.canEditQuotation(true))return;
-    const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(!row)return;
-    row.dataset.pricingSource=JSON.stringify(item.pricingSource);window.KeySuiteApp?.showPage?.('quotation');
+    const config=selectedConfig(), found=findConfiguredPrice(config,{pricingMode:route==='assembly'?'assembly':'quotation'});
+    const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
+    if(route==='assembly'){
+      if(!problem)window.KeySuiteAssembly?.addItem?.(itemFrom(found,{includeCw:true}));
+      return;
+    }
+    const raw=sourceBook(config);
+    if(!raw)return;
+    const item=found?itemFrom(found):unpricedItemFrom(config,raw,{includeCw:false,pricingMode:'quotation'});
+    return window.KeySuiteManualPrice.quote(item,problem);
   }
 
   function message(text,type='info'){const box=$('manifoldPriceListMessage');if(!box)return;box.textContent=text||'';box.className=text?`auth-message show ${type}`:'auth-message'}

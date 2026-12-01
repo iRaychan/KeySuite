@@ -90,8 +90,9 @@
       model:route==='quotation'?`B.G.Reich Motor Model: ${code}`:code,
       bomDescription:code,
       description:route==='assembly'?`c/w\t${plainDescription}`:plainDescription,
-      qty:1,unitPrice:number(found.calc.finalPrice),
-      pricingSource:snapshot(found),productFamily:'MOTOR',assemblyLevel:'PUMPSET_COMPONENT',
+      qty:1,unitPrice:found.calc?.finalPrice,
+      pricingSource:found.calc?snapshot(found):{product_family:'MOTOR',product_id:found.product.id,motor_model:code},
+      productFamily:'MOTOR',assemblyLevel:'PUMPSET_COMPONENT',
       assemblySection:'motor',section:'motor',
       motorData:{productId:found.product.id,model:code,efficiencyClass:found.product.efficiencyClass,hp:number(found.product.hp),pole:number(found.product.pole)}
     };
@@ -130,15 +131,14 @@
   async function addProduct(product,route){
     if(!product||!requireContext(`add a Motor to the ${route==='assembly'?'Assembly':'quotation'}`))return;
     const found=findPrice(product.id,{pricingMode:route==='assembly'?'assembly':'quotation'});
-    if(!found){alert('No Motor source price or Motor Category Pricing Rule is available for this model.');return}
-    const item=makeItem(found,route);
+    const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
+    const item=makeItem(found||{product},route);
     if(route==='assembly'){
+      if(problem){alert(problem);return;}
       await window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'motor'});
       return;
     }
-    if(!window.KeySuitePricing?.ensureQuoteableCalculation?.(found.calc,product.model))return;
-    const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);
-    if(row)window.KeySuiteApp?.showPage?.('quotation');
+    await window.KeySuiteManualPrice.quote(item,problem);
   }
 
 

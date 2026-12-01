@@ -48,6 +48,7 @@
  async function verifyNewQuotation(items){
    const checks=[];
    function collect(source,qty){
+     if(source?.manual_override===true)return;
      if(source?.stock_check)checks.push([source.stock_check,qty]);
      const motor=source?.motor_replacement;
      if(motor?.includedMotorPricingSource?.stock_check)checks.push([motor.includedMotorPricingSource.stock_check,0]);

@@ -102,11 +102,10 @@ function resolveAssemblyQuote(d){
  const stockChecked=window.KeySuitePricing?.flattenAssemblyItems?.(d.items).some(item=>sourceObject(item).stock_check);
  const unitPrice=d.quote_price_manual?quoteUnitPrice(d):
    pricing?.total??(complete||stockChecked?null:componentDisplayedTotal(d));
- if(!(unitPrice>0)){
-   alert('Quotation pricing is unavailable for this BOM. Review the component costs or enter a manual selling price in the builder.');
-   return null;
- }
- return {unitPrice,pricing};
+ const missing=missingPumpsetSourceCosts(window.KeySuitePricing?.flattenAssemblyItems?.(d.items,1,[],true)||d.items);
+ const reason=assemblyMarginReason(d.items)||(!d.quote_price_manual&&(missing.length||!(unitPrice>0))
+   ?'Cannot quote: No enabled costing source is available for '+(missing.join(', ')||'this BOM')+'.':'');
+ return {unitPrice,pricing,missing,reason};
 }
 function assemblyQuoteAudit(pricing,manual=false){
  return pricing?.fuelComparison?{fuel_comparison:pricing.fuelComparison,assembly_price_manual:manual}: {};
@@ -133,10 +132,6 @@ function missingPumpsetSourceCosts(items=[]){
  const missing=[];
  for(const item of items||[]){if(Number(item.qty??1)>0&&!sourceCostAvailable(item))missing.push(item.model||labels[item.section]||item.section)}
  return missing;
-}
-function blockMissingPumpsetSourceCosts(items=[]){
- const missing=missingPumpsetSourceCosts(items);if(!missing.length)return false;
- alert(`Cannot add to Quotation. No positive USD, RMB or MYR source cost is available for: ${missing.join(', ')}.\n\nPlease enter a source cost before adding this Pumpset to Quotation.`);return true;
 }
 function money(n){return `RM ${Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}`}
 function normalizeCapacityUnit(value){const raw=String(value||'m³/hr').trim();if(/^m(?:³|3)\/(?:h|hr)$/i.test(raw)||/^m3h$/i.test(raw))return 'm³/hr';if(/^l\/s$/i.test(raw)||/^lps$/i.test(raw))return 'L/s';if(/^l\/(?:m|min)$/i.test(raw)||/^lpm$/i.test(raw))return 'L/min';if(/^(?:gpm|us\s*gpm|usgpm)$/i.test(raw))return 'US gpm';if(/^(?:imp(?:erial)?\s*gpm|igpm)$/i.test(raw))return 'Imp gpm';return CAPACITY_UNITS.find(unit=>unit.toLowerCase()===raw.toLowerCase())||'m³/hr'}
@@ -749,32 +744,30 @@ async function quotePumpsetSelection(items=[],meta={}){
  if(meta.couplingMode)d.coupling_mode=meta.couplingMode;
  const capacity=meta.capacity||null;if(capacity){const flow=String(capacity.capacityValue??capacity.capacity_value??'').trim(),head=String(capacity.headValue??capacity.head_value??'').trim();if(flow||head){copyCapacity(d,capacity);d.display_capacity=true}}
  // Explicit Complete Set requests all components; preserve its existing auto sizing.
- syncCouplingItems(d);syncAutomaticBaseplate(d);syncAutomaticComponents(d);const requiredSections=['pump','motor','coupling','baseplate'],missingSections=requiredSections.filter(section=>!(d.items||[]).some(item=>item.section===section));if(missingSections.length){alert(`Unable to create a complete ${family} Pumpset automatically. Missing: ${missingSections.map(section=>labels[section]||section).join(', ')}. Move to Pumpset to review the selection.`);return false}if(blockMissingPumpsetSourceCosts(d.items||[]))return false;if(blockAssemblyMargin(d.items||[]))return false;rebuildDescription(d);
- const result=resolveAssemblyQuote(d);if(!result)return false;
- const {unitPrice,pricing:displayPricing}=result;
- const pricingSource={...(displayPricing?.source||{}),...assemblyQuoteAudit(displayPricing),product_family:'ASSEMBLY',pricing_mode:'carried_final',source_kind:`PUMPSET_DIRECT_${family}`,carried_final_price:true,calculated_price:unitPrice};
- if(await window.KeySuiteApp?.selectCustomerForQuotation?.(customerId)===false)return false;window.KeySuiteApp?.showPage?.('quotation');
+ syncCouplingItems(d);syncAutomaticBaseplate(d);syncAutomaticComponents(d);const requiredSections=['pump','motor','coupling','baseplate'],missingSections=requiredSections.filter(section=>!(d.items||[]).some(item=>item.section===section));if(missingSections.length){alert(`Unable to create a complete ${family} Pumpset automatically. Missing: ${missingSections.map(section=>labels[section]||section).join(', ')}. Move to Pumpset to review the selection.`);return false}if(blockAssemblyMargin(d.items||[]))return false;rebuildDescription(d);
+ const {unitPrice,pricing:displayPricing,missing,reason}=resolveAssemblyQuote(d);
+ const pricingSource={...(displayPricing?.source||{}),...assemblyQuoteAudit(displayPricing),product_family:'ASSEMBLY',pricing_mode:'carried_final',source_kind:`PUMPSET_DIRECT_${family}`,
+   assembly_items:d.items,missing_bom_prices:missing,bom_cost_status:reason?'incomplete':'priced',carried_final_price:!reason,calculated_price:reason?null:unitPrice};
  const pumpData=meta.pumpData||items.find(item=>item.section==='pump'&&item.pumpData)?.pumpData||null;
- const row=window.KeySuiteApp?.addExternalQuoteItem?.({model:d.model_item,qty:d.quote_qty,unitPrice:Number(unitPrice||0),description:d.description,unit:'set',sourceType:'pumpset',brands:window.quoteItemBrands?.({items:d.items})||[],pricingSource,pumpData,displayCapacity:!!d.display_capacity,capacityValue:d.capacity_value||'',capacityUnit:d.capacity_unit||'m³/hr',headValue:d.head_value||'',headUnit:d.head_unit||'Mtr'});
- if(!row){alert(`Unable to add the ${family} Pumpset to Quotation.`);return false}
- return true;
+ return !!await window.KeySuiteManualPrice.quote({model:d.model_item,qty:d.quote_qty,unitPrice,description:d.description,unit:'set',sourceType:'pumpset',brands:window.quoteItemBrands?.({items:d.items})||[],pricingSource,pumpData,displayCapacity:!!d.display_capacity,capacityValue:d.capacity_value||'',capacityUnit:d.capacity_unit||'m³/hr',headValue:d.head_value||'',headUnit:d.head_unit||'Mtr'},reason,{customerId});
 }
 async function toQuotation(){
  read();if(current?.assembly_type==='pumpset'){current.items=current.items.filter(item=>Number(item.qty??1)>0);if(!current.description_manual)rebuildDescription(current)}if(!current?.items?.length){alert('Add at least one component first.');return}if(!current.customer_id){alert('Select a customer for this assembly.');return}if(blockAssemblyMargin(current.items||[]))return;
- if(await window.KeySuiteApp?.selectCustomerForQuotation?.(current.customer_id)===false)return;const description=current.description_manual?String(current.description||''):normalizeDescriptionIndentation(String(current.description||'')).trim();let unitPrice=0,pricingSource=null;
- if(type==='pumpset'&&blockMissingPumpsetSourceCosts(current.items||[]))return;
+ const draft=current, description=draft.description_manual?String(draft.description||''):normalizeDescriptionIndentation(String(draft.description||'')).trim();
  // V4.28.71: Assembly/System already owns the final unit price shown to the user.
  // Carry that exact value into Quotation; repricing the BOM here applies Fuel again.
- const result=resolveAssemblyQuote(current);if(!result)return;
- unitPrice=result.unitPrice;
- const displayPricing=result.pricing;
- pricingSource={...(displayPricing?.source||{}),...assemblyQuoteAudit(displayPricing,current.quote_price_manual),product_family:'ASSEMBLY',pricing_mode:'carried_final',source_kind:type==='pumpset'?'PUMPSET':'SYSTEM',source_assembly_id:current.id,carried_final_price:true,calculated_price:unitPrice};
- current.quote_unit_price=Number(unitPrice||0);window.KeySuiteApp?.showPage?.('quotation');
- const capacityValue=String(current.capacity_value||'').trim(),headValue=String(current.head_value||'').trim();
- const displayCapacity=!!current.display_capacity;
- const row=window.KeySuiteApp?.addExternalQuoteItem?.({model:current.model_item||current.name||'',qty:Number(current.quote_qty||1),unitPrice:Number(unitPrice||0),description,unit:'set',sourceType:type,brands:window.quoteItemBrands?.({items:current.items})||[],pricingSource,displayCapacity,capacityValue,capacityUnit:current.capacity_unit||'m³/hr',headValue,headUnit:current.head_unit||'Mtr'});if(!row){alert('Unable to add the assembly to Quotation.');return}
- current.status='quoted';dirtyDraftIds.delete(current.id);try{await persist(current)}catch(e){alert(`Assembly quotation was created, but the assembly status could not be saved: ${e.message||e}`)}
- const missing=pricingSource?.missing_bom_prices||[];if(missing.length)alert(`Pumpset added to Quotation. ${missing.length} BOM component price${missing.length===1?' is':'s are'} missing; complete the quotation Unit Price before sealing.`)
+ const {unitPrice,pricing:displayPricing,missing,reason}=resolveAssemblyQuote(draft);
+ const pricingSource={...(displayPricing?.source||{}),...assemblyQuoteAudit(displayPricing,draft.quote_price_manual),
+   product_family:'ASSEMBLY',pricing_mode:'carried_final',source_kind:type==='pumpset'?'PUMPSET':'SYSTEM',source_assembly_id:draft.id,
+   assembly_items:draft.items,missing_bom_prices:missing,bom_cost_status:missing.length?'incomplete':'priced',
+   manual_override:!!draft.quote_price_manual,carried_final_price:!reason,calculated_price:reason?null:unitPrice};
+ const capacityValue=String(draft.capacity_value||'').trim(),headValue=String(draft.head_value||'').trim();
+ const row=await window.KeySuiteManualPrice.quote({model:draft.model_item||draft.name||'',qty:Number(draft.quote_qty||1),
+   unitPrice,description,unit:'set',sourceType:type,brands:window.quoteItemBrands?.({items:draft.items})||[],pricingSource,
+   displayCapacity:!!draft.display_capacity,capacityValue,capacityUnit:draft.capacity_unit||'m³/hr',headValue,headUnit:draft.head_unit||'Mtr'},
+   reason,{customerId:draft.customer_id});
+ if(!row)return;
+ draft.status='quoted';dirtyDraftIds.delete(draft.id);try{await persist(draft)}catch(e){alert(`Assembly quotation was created, but the assembly status could not be saved: ${e.message||e}`)}
 }
 
 

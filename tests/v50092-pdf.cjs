@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
+const phase3=process.argv.includes('--phase3');
 
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.KEYSUITE_CHROMIUM});
@@ -19,7 +20,7 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
    window.KEYSUITE_PROFILE={...KEYSUITE_ACCESS,display_name:'Test Signatory',signatory_name:'Test Signatory'};
    window.KEYSUITE_SECURE_DATA={categories:[],users:[]};
   },'data:image/png;base64,'+fs.readFileSync(path.join(root,'keylargo-logo.png')).toString('base64'));
-  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','app.js','quotation-templates.js','costing-audit-v50032.js','assembly.js'])await page.addScriptTag({url:'/'+file});
+  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','app.js','quotation-templates.js','costing-audit-v50032.js','assembly.js',...(phase3?['pricing.js','manual-price-v50011.js']:[])])await page.addScriptTag({url:'/'+file});
   await page.evaluate(async()=>{
    const canvas=document.createElement('canvas');canvas.width=250;canvas.height=100;
    const label=canvas.getContext('2d');label.font='42px serif';label.fillText('TESK TEST',12,65);
@@ -30,18 +31,55 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
    document.getElementById('qPrintedCompany').value='Example Customer';
    document.getElementById('qDate').value='2026-11-26';
   });
+  if(phase3){
+   await page.evaluate(()=>{
+    KeySuiteTemplates.selectForCustomer('tesk-fixture',{applyDefaults:true});
+    KeySuiteApp.getPricingCustomerId=()=> 'fixed-customer';
+    KeySuiteApp.ensureQuotationPricingContext=()=>true;
+    KeySuiteApp.canEditQuotation=()=>true;
+    window.KeySuiteV40001CustomerBrandSettings={checkPriceAccess:async()=>true};
+    setQuoteItems([{model:'Existing item',description:'Existing item',unitPrice:10,qty:1,manualItem:true}]);
+    window.manualProposal={model:'BGJ 2L',description:'O.K. Pump Self Priming Pump Model: BGJ 2L',qty:2,
+      commercialIdentity:{brandId:'fixture-ok',brand:'O.K. Pump',model:'BGJ 2L',brandSelection:'named'},
+      productFamily:'BGJ',pricingSource:{product_family:'BGJ',product_id:'bgj-2l',material:'CI / DI / SS / MS'}};
+    void KeySuiteManualPrice.offer(window.manualProposal,'No enabled costing source is available.');
+   });
+   const modal=page.locator('dialog').filter({has:page.locator('input[name=price]')});
+   await modal.getByRole('button',{name:'Cancel'}).click();
+   await modal.waitFor({state:'detached'});
+   assert.deepEqual(await page.evaluate(()=>getQuoteItems().map(item=>item.model)),['Existing item']);
+   await page.evaluate(()=>{void KeySuiteManualPrice.offer(window.manualProposal,'No enabled costing source is available.');});
+   await modal.getByRole('spinbutton').fill('1234.56');
+   await modal.getByRole('button',{name:'Add to quotation'}).click();
+   await modal.waitFor({state:'detached'});
+   const result=await page.evaluate(()=>{
+    const saved=JSON.parse(JSON.stringify(getQuoteItems()));
+    setQuoteItems(saved);
+    KeySuitePricing.refreshQuotePrices();
+    buildPrintQuotation();
+    const item=getQuoteItems()[1];
+    return {item,template:KeySuiteTemplates.getSelectedId(),pdf:document.querySelector('#printQuotationDocument').textContent};
+   });
+   assert.equal(result.template,'tesk-fixture');
+   assert.equal(result.item.unitPrice,1234.56);
+   assert.equal(result.item.qty,2);
+   assert.equal(result.item.pricingSource.manual_override,true);
+   assert.equal(result.item.commercialIdentity.brand,'O.K. Pump');
+   assert(result.pdf.includes('2,469.12'));
+   console.log('PASS shared selling-price dialog through actual quote row, cancel with existing item, JSON reopen and refresh preserve price/brand, TESK total and selected template.');
+  }
   for(const [template,key] of [['standard:isolated','Keylargo'],['tesk-fixture','TESK']]){
    for(const [name,count,pages] of [['short',1,2],['mixed',5,2],['long',27,null]]){
-    const result=await page.evaluate(({template,count})=>{
+    const result=await page.evaluate(({template,count,phase3})=>{
      KeySuiteTemplates.selectForCustomer(template,{applyDefaults:true});
      const description='Wide first line '.repeat(9)+'ending\n'+'Available text width on subsequent lines '.repeat(3).trim();
      const types=['SYSTEM','PUMPSET','PUMPSET_DIRECT_ES','ASSEMBLY','MANUAL'];
      setQuoteItems(Array.from({length:count},(_,i)=>({
-      model:i===0?'BGJ 2L':'Test Item '+(i+1),qty:1,unit:'set',unitPrice:100+i,
+      model:i===0?'BGJ 2L':'Test Item '+(i+1),qty:phase3&&i===0?2:1,unit:'set',unitPrice:phase3&&i===0?1234.56:100+i,
       description:i===0?'B.G.Reich Self Priming Pump Model: BGJ 2L\nc/w\t15HP 4Pole IE3 Motor (415V / 3Ph / 50Hz)\nc/w\tBaseplate with Pulley & Belt\nSuction & Discharge: DN50 x DN50\nPump Material: CI / DI / SS / Mechanical Seal':description,
       manualItem:i%5===4,displayHeader:(i%4&2)>0,itemHeader:'Header '+(i+1),
       displayCapacity:(i%4&1)>0,capacityValue:'30',headValue:'30',
-      pricingSource:{product_family:types[i%5]==='MANUAL'?'MANUAL':'ASSEMBLY',source_kind:types[i%5]}
+      pricingSource:{product_family:types[i%5]==='MANUAL'?'MANUAL':'ASSEMBLY',source_kind:types[i%5],...(phase3&&i===0?{manual_override:true}:{})}
      })));
      buildPrintQuotation();
      const pages=[...document.querySelectorAll('#printQuotationDocument .print-page')];
@@ -49,11 +87,12 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
       schedule:pages.slice(1).map(p=>({text:p.textContent,items:p.querySelectorAll('.print-quote-line').length,first:p.querySelector('tbody tr td')?.textContent,totals:!!p.querySelector('.grand')})),
       descriptions:[...pages[1].querySelectorAll('.print-item-desc')].map(n=>n.textContent),
       bold:pages[1].querySelector('.print-item-desc strong')?.textContent};
-    },{template,count});
+    },{template,count,phase3});
     assert.equal(result.coverTable,false);
     for(const expected of ['We like to thank you','Delivery','Term','Validity','Price Basis','Your sincerely','Page 1 of'])assert(result.coverText.includes(expected),expected);
     assert.equal(result.schedule[0].first,'1');
     assert.equal(result.bold,'B.G.Reich Self Priming Pump Model: BGJ 2L');
+    if(phase3)assert(result.schedule[0].text.includes('2,469.12'));
     assert(result.descriptions[0].includes('c/w\t15HP 4Pole IE3 Motor (415V / 3Ph / 50Hz)\nc/w\tBaseplate with Pulley & Belt'));
     assert(result.schedule.every((p,i)=>p.items>0&&p.totals===(i===result.schedule.length-1)&&!p.text.includes('Your sincerely')));
     if(pages)assert.equal(result.count,pages);else assert(result.count>2);
@@ -61,7 +100,7 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
      assert.equal(result.descriptions[i].includes('Header '+(i+1)),(i&2)>0);
      assert.equal(result.descriptions[i].includes('Capacity:'),(i&1)>0);
     }
-    if(output&&((key==='Keylargo'&&name!=='short')||(key==='TESK'&&name==='short'))){
+    if(output&&(phase3?name==='short':((key==='Keylargo'&&name!=='short')||(key==='TESK'&&name==='short')))){
      const base64=await page.evaluate(async()=>{
       const root=document.querySelector('#printQuotationDocument');
       root.querySelectorAll('img:not([data-template-logo])').forEach(img=>{if(img.id!=='pSignatureImage')img.src=KEYLARGO_LOGO_DATA});
@@ -73,7 +112,7 @@ const root=path.resolve(__dirname,'..'),output=process.env.KEYSUITE_TEST_OUTPUT;
        const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);
       });
      });
-     fs.writeFileSync(path.join(output,`V5.00.92-${key}-${name}.pdf`),Buffer.from(base64,'base64'));
+     fs.writeFileSync(path.join(output,`${phase3?'V5.01.01':'V5.00.92'}-${key}-${name}.pdf`),Buffer.from(base64,'base64'));
     }
    }
   }

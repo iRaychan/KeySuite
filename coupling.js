@@ -161,7 +161,9 @@
     const label=typeLabel(config.type),quoteModel=normalizeType(config.type)==='tyre'?`Tyre Coupling Model: ${config.model}`:`Pin & Bush Coupling Model: ${config.model}`,mode=normalizeMode(config.selectionMode||config.type);
     const description=route==='assembly'?assemblyDescription(mode):label;
     const shaftInfo={displayShaftInfo:true,pumpShaft:number(config.pumpShaft||0),motorShaft:number(config.motorShaft||0),motorPole:number(config.motorPole||2),motorSpeed:number(config.motorRpm||speedForPole(config.motorPole))};
-    return {model:route==='quotation'?quoteModel:config.model,bomDescription:config.model,description,qty:number(config.couplingQty||1),unitPrice:number(found.calc.finalPrice),pricingSource:snapshot(found),productFamily:'COUPLING',isCoupling:true,shaftInfo,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'coupling',section:'coupling',couplingData:{...config,selectionMode:mode,autoSelected:route==='assembly'?false:config.autoSelected,manualModel:!!config.manualModel}};
+    return {model:route==='quotation'?quoteModel:config.model,bomDescription:config.model,description,qty:number(config.couplingQty||1),
+      unitPrice:found?.calc.finalPrice,pricingSource:found?snapshot(found):{product_family:'COUPLING',configuration:config},
+      productFamily:'COUPLING',isCoupling:true,shaftInfo,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'coupling',section:'coupling',couplingData:{...config,selectionMode:mode,autoSelected:route==='assembly'?false:config.autoSelected,manualModel:!!config.manualModel}};
   }
   function validateManualConfig(type,model,context,arrangement=''){
     const product=findComponent(type==='tyre'?'tyre':'pin_bush',model);if(!product)return {suitable:false,reasons:['Coupling model was not found'],config:null};
@@ -190,11 +192,11 @@
   async function addConfigured(config,route){
     const standalone=clone(config||productResolvedConfig);if(!standalone){alert('Select a suitable Coupling model first.');return false}
     if(!requireContext(`add a Coupling to the ${route==='assembly'?'Assembly':'quotation'}`))return false;
-    const found=findConfiguredPrice(standalone,{pricingMode:route==='assembly'?'assembly':'quotation'});if(!found){alert('No complete Coupling source price or Coupling Category Pricing Rule is available for this selection.');return false}
+    const found=findConfiguredPrice(standalone,{pricingMode:route==='assembly'?'assembly':'quotation'});
+    const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
     const item=makeItem(found,standalone,route);
-    if(route==='assembly'){const added=await window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'coupling'});return added!==false}
-    if(!window.KeySuitePricing?.ensureQuoteableCalculation?.(found.calc,standalone.model))return false;
-    const row=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(row){window.KeySuiteApp?.showPage?.('quotation');return true}alert('Unable to add the Coupling to Quotation.');return false;
+    if(route==='assembly'){if(problem){alert(problem);return false;}const added=await window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'coupling'});return added!==false}
+    return !!await window.KeySuiteManualPrice.quote(item,problem);
   }
 
   function message(id,text,type='info'){const box=byId(id);if(!box)return;box.textContent=text||'';box.className=text?`auth-message show ${type}`:'auth-message'}
