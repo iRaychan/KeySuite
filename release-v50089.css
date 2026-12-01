@@ -13,8 +13,14 @@
 #costingAuditBody .cost-audit-table th:first-child{width:32%}
 .cost-converted{background:#e2efda}
 #openStaffModule[hidden],#staffManagement [hidden]{display:none}
-#staffManagement .staff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem}
-#staffManagement .staff-grid input,#staffManagement .staff-grid select{display:block;width:100%;margin-top:.3rem}
+#staffManagement .staff-grid{display:grid;max-width:48rem;gap:.65rem}
+#staffManagement .staff-grid label{display:grid;grid-template-columns:minmax(7rem,38%) minmax(0,1fr);align-items:center;gap:.65rem;margin:0;text-align:left}
+#staffManagement .staff-grid :is(input,select){display:block;box-sizing:border-box;width:100%;min-width:0;min-height:2.6rem;margin:0;font-size:.95rem}
+#staffManagement .staff-grid input[type=number]{text-align:right}
+#staffManagement .staff-grid input[type=number]::placeholder{text-align:left}
+#staffManagement .staff-preference-toggle{display:flex;align-items:center;gap:.55rem}
+#staffManagement .staff-preference-toggle input{width:auto;margin:0}
+#staffPricePreferences{min-width:0;border:0;padding:0;margin:0}
 #staffManagement .staff-profiles{margin:0;padding:0;list-style:none}
 #staffManagement .staff-profiles li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;padding:.6rem 0;border-bottom:1px solid #dbe4ee}
 #staffManagement .staff-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:1rem}

@@ -2,7 +2,12 @@ export class PhoneChat{
  constructor({post,session,toast,onSessions}){Object.assign(this,{post,session,toast,onSessions});this.data={messages:[],sessions:[],presence:[]};this.recipient=null;this.pending=null;this.history=[];this.seen=new Set();this.initialized=false;this.offset=0;this.build();}
  element(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
  build(){this.button=this.element('button','Chat · 0');this.button.id='privateChat';document.querySelector('.top-actions').prepend(this.button);this.button.onclick=()=>{this.phone.show();this.render()};this.phone=this.element('dialog',null,'phone');this.phone.id='phoneChat';const island=this.element('div',null,'island');island.setAttribute('aria-hidden','true');const header=this.element('header');this.back=this.element('button','‹ People');this.back.onclick=()=>{this.recipient=null;this.group=null;this.render()};this.title=this.element('strong','Private messages');const close=this.element('button','×');close.setAttribute('aria-label','Close messages');close.onclick=()=>this.phone.close();const minimize=this.element('button','−');minimize.setAttribute('aria-label','Minimize messenger');minimize.onclick=()=>this.phone.close();const expand=this.element('button','↗');expand.setAttribute('aria-label','Expand messenger');expand.onclick=()=>this.phone.classList.toggle('expanded');header.append(this.back,this.title,minimize,expand,close);this.status=this.element('p',null,'phone-status');this.search=this.element('input');this.search.type='search';this.search.placeholder='Search employees';this.search.setAttribute('aria-label','Search employees');this.search.oninput=()=>this.renderList();this.content=this.element('div',null,'phone-content');this.form=this.element('form',null,'phone-compose');this.input=this.element('textarea');this.input.placeholder='Message';this.input.maxLength=4000;this.input.rows=2;this.input.setAttribute('aria-label','Private message');this.send=this.element('button','Send');this.send.type='submit';this.form.append(this.input,this.send);this.form.onsubmit=e=>{e.preventDefault();this.sendMessage()};this.phone.append(island,header,this.status,this.search,this.content,this.form);document.body.append(this.phone);this.notice=this.element('button',null,'message-notice');this.notice.hidden=true;document.body.append(this.notice);}
- people(){const s=this.session();return (s.avatarProfiles?.rows||[]).filter(p=>p.user_id!==s.userId).map(p=>({...p,...(s.people||[]).find(x=>x.email===p.email)}));}
+ people(){
+  const session=this.session();
+  const rows=session.employeeDirectory?.rows||(session.avatarProfiles?.rows||[])
+    .map(p=>({...p,...(session.people||[]).find(x=>x.email===p.email)}));
+  return rows.filter(p=>p.user_id&&p.user_id!==session.userId);
+ }
  name(id){return this.people().find(p=>p.user_id===id)?.name||this.people().find(p=>p.user_id===id)?.email||'Employee';}
  update(data){const prior=this.data;this.data=data;if(data.state!=='ready'){this.status.textContent=data.error||'Open from an authenticated KeySuite session to use private messages.';this.send.disabled=true;this.button.textContent='Chat · unavailable';return}
  this.button.textContent='Chat · '+((data.unread||0)+(data.groupCounts||[]).reduce((n,g)=>n+Number(g.unread),0));this.send.disabled=Boolean(this.pending);
@@ -20,7 +25,44 @@ export class PhoneChat{
  this.content.scrollTop=this.content.scrollHeight;
  if(ready&&[...messages.values()].some(m=>m.recipient_id===this.session().userId&&!m.read_at)&&!this.reading){this.reading=true;this.post({type:'KEYHQ_SOCIAL',action:'read',recipient:this.recipient,requestId:crypto.randomUUID()})}
  }
- renderList(){if(this.recipient)return;this.content.replaceChildren();const newGroup=this.element('button','+ New group');newGroup.disabled=!this.data.groupsReady;newGroup.onclick=()=>this.editGroup();this.content.append(newGroup);if(this.data.groupError)this.content.append(this.element('p',this.data.groupError));for(const g of this.data.groups||[]){const unread=this.data.groupCounts?.find(x=>x.id===g.id)?.unread||0;const b=this.element('button',g.name+(unread?' · '+unread+' unread':''),'chat-person');b.onclick=()=>this.openGroup(g.id);this.content.append(b)}const term=this.search.value.toLowerCase();for(const p of this.people().filter(p=>(p.name||p.email).toLowerCase().includes(term))){const b=this.element('button',null,'chat-person');const count=(this.data.messages||[]).filter(m=>m.sender_id===p.user_id&&m.recipient_id===this.session().userId&&!m.read_at).length;b.append(this.element('span',(p.name||p.email).slice(0,1),'chat-avatar'),this.element('strong',p.name||p.email),this.element('small',count?count+' unread':(this.data.presence||[]).some(x=>x.user_id===p.user_id)?'Online':'Offline'));b.onclick=()=>this.open(p.user_id);this.content.append(b)}}
+ renderList(){
+  if(this.recipient)return;
+  this.content.replaceChildren();
+  const directory=this.session().employeeDirectory;
+  const people=this.people();
+  const newGroup=this.element('button','+ New group');
+  newGroup.disabled=!this.data.groupsReady||(directory&&directory.state!=='ready')||!people.length;
+  newGroup.onclick=()=>this.editGroup();
+  this.content.append(newGroup);
+  if(this.data.groupError)this.content.append(this.element('p',this.data.groupError));
+  for(const group of this.data.groups||[]){
+   const unread=this.data.groupCounts?.find(x=>x.id===group.id)?.unread||0;
+   const button=this.element('button',group.name+(unread?' · '+unread+' unread':''),'chat-person');
+   button.onclick=()=>this.openGroup(group.id);
+   this.content.append(button);
+  }
+  const term=this.search.value.trim().toLowerCase();
+  const matching=people.filter(person=>(person.name||person.email).toLowerCase().includes(term));
+  if(directory?.state==='loading'||directory?.state==='error'||!matching.length){
+   const message=directory?.state==='loading'?'Loading employees…':directory?.state==='error'
+     ?'Employee directory could not be loaded. Reopen Private Messages to retry.'
+     :people.length?'No employees match your search.':'No eligible colleagues are available.';
+   const status=this.element('p',message);
+   status.setAttribute('role','status');
+   this.content.append(status);
+   return;
+  }
+  for(const person of matching){
+   const name=person.name||person.email;
+   const button=this.element('button',null,'chat-person');
+   const unread=(this.data.messages||[]).filter(m=>m.sender_id===person.user_id&&m.recipient_id===this.session().userId&&!m.read_at).length;
+   const online=(this.data.presence||[]).some(row=>row.user_id===person.user_id);
+   button.append(this.element('span',name.slice(0,1),'chat-avatar'),this.element('strong',name),
+     this.element('small',unread?unread+' unread':online?'Online':'Offline'));
+   button.onclick=()=>this.open(person.user_id);
+   this.content.append(button);
+  }
+ }
  sendMessage(){if(this.group)return this.sendGroup();if(!this.recipient||this.data.state!=='ready')return;const body=this.input.value.trim();if(!body)return;const nonce=this.retry?.body===body&&this.retry?.recipient===this.recipient?this.retry.nonce:crypto.randomUUID();this.pending=nonce;this.retry={body,recipient:this.recipient,nonce};this.send.disabled=true;this.post({type:'KEYHQ_SOCIAL',action:'send',recipient:this.recipient,body,nonce,requestId:nonce});}
  result(data){
  if(data.action==='group-history'&&data.ok&&data.id===this.group){this.history.push(...data.result||[]);this.offset=this.history.length;this.renderGroup()}

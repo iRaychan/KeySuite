@@ -1,4 +1,4 @@
-import {PhoneChat} from './keyhq/campus/chat.js';
+import {PhoneChat} from './keyhq/campus/chat.js?v=50099';
 
 const launcher=window.KeySuiteKeyHQ;
 const button=document.getElementById('dashboardMessengerButton');
@@ -28,7 +28,8 @@ if(launcher?.social&&button&&count){
   `;
   document.head.append(style);
 
-  let context=launcher.getCachedContext?.()||{};
+  let context={};
+  let contextRequest=0;
   const toast=message=>{
     let node=document.getElementById('keysuiteMessengerToast');
     if(!node){node=document.createElement('div');node.id='keysuiteMessengerToast';node.setAttribute('role','status');Object.assign(node.style,{position:'fixed',left:'50%',bottom:'24px',transform:'translateX(-50%)',zIndex:'7200',padding:'10px 16px',borderRadius:'12px',background:'#17365d',color:'#fff'});document.body.append(node)}
@@ -56,25 +57,48 @@ if(launcher?.social&&button&&count){
     });
   }
 
-  async function refreshContext(force=false){
-    button.disabled=true;
-    try{const cached=launcher.getCachedContext?.()||{};context=!force&&cached.userId?cached:await launcher.getMessengerContext();chat.update(launcher.social.data);updateButton(launcher.social.data)}
-    catch(error){toast('Messenger could not connect. '+String(error?.message||error))}
-    finally{button.disabled=false}
+  async function refreshContext(){
+    const request=++contextRequest;
+    context={userId:launcher.social.user,employeeDirectory:{state:'loading'}};
+    if(chat.phone.open&&!chat.editing)chat.render();
+    try{
+      const result=await launcher.getMessengerContext();
+      if(request===contextRequest)context=result;
+    }catch(error){
+      if(request===contextRequest)context={userId:launcher.social.user,employeeDirectory:{state:'error'}};
+    }
+    if(request!==contextRequest)return;
+    chat.update(launcher.social.data);
+    if(chat.phone.open&&!chat.editing)chat.render();
+    updateButton(launcher.social.data);
   }
 
   launcher.social.subscribe(event=>{
-    if(event.type==='KEYHQ_SOCIAL_STATE'){chat.update(event.data);updateButton(event.data)}
+    if(event.type==='KEYHQ_SOCIAL_STATE'){
+      if(event.data.userId&&!context.userId)context={...context,userId:event.data.userId};
+      chat.update(event.data);
+      updateButton(event.data);
+    }
     else if(event.type==='KEYHQ_SOCIAL_RESULT')chat.result(event);
+    else if(event.type==='KEYHQ_SESSION_CLEARED'){
+      contextRequest++;
+      context={};
+      chat.clear();
+    }
   });
   async function openMessenger(){
-    await refreshContext();
     if(!chat.phone.open)chat.phone.show();
-    chat.render();
+    await refreshContext();
+    const recipient=launcher.social.pendingConversation;
+    if(recipient&&context.userId){
+      launcher.social.pendingConversation=null;
+      chat.open(recipient);
+    }
   }
   button.addEventListener('click',openMessenger);
   installPageMessengerButtons();
   updateButton(launcher.social.data);
-  refreshContext();
-  window.KeySuiteMessenger={open:openMessenger,refresh:()=>refreshContext(true),chat};
+  window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',refreshContext);
+  if(window.KEYSUITE_ACCESS?.company_id)refreshContext();
+  window.KeySuiteMessenger={open:openMessenger,refresh:refreshContext,chat};
 }

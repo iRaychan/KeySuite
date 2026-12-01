@@ -391,7 +391,7 @@
     formulaWrapped=true;
   }
   function normalizeVisibleFormula(){
-    document.querySelectorAll('body *').forEach(n=>{if(n.children.length||!n.textContent)return;const t=n.textContent;if(!/(Brand Premium|Brand Margin)/i.test(t))return;if(!/(Transport|Commission|Margin|Quote)/i.test(t)&&!n.closest('#v391CustomerBrandPricing'))return;n.textContent=t.replace(/Customer Brand Margin/gi,'__KEYSUITE_CBM__').replace(/Brand Premium/gi,'Customer Brand Margin').replace(/Brand Margin/gi,'Customer Brand Margin').replace(/__KEYSUITE_CBM__/g,'Customer Brand Margin')});
+    document.querySelectorAll('body *').forEach(n=>{if(n.children.length||!n.textContent||n.closest('#staffManagement'))return;const t=n.textContent;if(!/(Brand Premium|Brand Margin)/i.test(t))return;if(!/(Transport|Commission|Margin|Quote)/i.test(t)&&!n.closest('#v391CustomerBrandPricing'))return;n.textContent=t.replace(/Customer Brand Margin/gi,'__KEYSUITE_CBM__').replace(/Brand Premium/gi,'Customer Brand Margin').replace(/Brand Margin/gi,'Customer Brand Margin').replace(/__KEYSUITE_CBM__/g,'Customer Brand Margin')});
   }
 
   function wrapBrandContext(){
@@ -455,26 +455,7 @@
 
   function pricePreferenceEditorHtml(cid){
     const pref=cache.get(String(cid))||defaultPreference(),priceSet=new Set(pref.price_keys||[]),editable=canEditCustomerSettings();
-    const cards=visiblePriceBrands().map(b=>{
-      const bid=String(b.id),rows=allPriceEntries().filter(e=>String(e.brand.id)===bid).sort((a,b)=>priceEntrySeriesLabel(a).localeCompare(priceEntrySeriesLabel(b),undefined,{numeric:true,sensitivity:'base'}));
-      if(!rows.length)return '';
-      const checkedCount=rows.filter(e=>priceSet.has(e.key)).length,allChecked=checkedCount===rows.length&&rows.length>0;
-      return `<div class="v3964-pref-card" data-v41506-price-brand="${esc(bid)}">
-        <div class="v3964-brand-master">
-          <label class="v41710-brand-toggle-wrap" title="${editable?'Tick / untick all Role-authorized series under this Brand':'View only'}">
-            <input type="checkbox" data-v41710-price-brand-toggle="${esc(bid)}" ${allChecked?'checked':''} ${editable?'':'disabled'}>
-            <b>${esc(b.brand_name)}</b>
-          </label>
-          <span class="v41710-brand-toggle-note">All Series</span>
-          <span class="v41501-authorized">Role Authorized</span>
-        </div>
-        <div class="v41506-price-head"><span>Brand Series</span><span>Price</span></div>
-        ${rows.map(e=>`<div class="v41506-price-row">
-          <span><b>${esc(priceEntrySeriesLabel(e))}</b></span>
-          <label title="${editable?'Allow price and quotation for this customer':'View only'}"><input type="checkbox" data-v41506-price-key="${esc(e.key)}" ${priceSet.has(e.key)?'checked':''} ${editable?'':'disabled'}></label>
-        </div>`).join('')}
-      </div>`;
-    }).filter(Boolean).join('');
+    const cards=pricePreferenceCards(priceSet,editable,visiblePriceBrands(),allPriceEntries());
     const metering=normalizeFeatures(pref.features).tesk_metering;
     const meteringCard=`<div class="v3964-pref-card v42801-special-module">
       <div class="v3964-brand-master"><b>TESK</b><span class="v41501-authorized">KeyBot Special Module</span></div>
@@ -485,6 +466,49 @@
     return `<div class="v391-note" style="margin-bottom:10px"><b>Customer Brand Assignment:</b> every checked Price row is assigned to this Customer. When this Customer is selected in Quick Selection, the Left Panel shows only the intersection of the user's Role Brand Assigned and these checked Brand / Series rows.</div>
       <div class="v3964-pref-grid">${cards||'<div class="v41506-empty">No Role-authorized Price Groups are available.</div>'}${meteringCard}</div>
       <div class="v3964-pref-actions"><button class="btn" type="button" data-v41506-save-price="1" ${editable?'':'disabled'}>${editable?'Save Customer Assignment':'View Only'}</button><span class="v3964-pref-status" data-v41506-price-status></span></div>`;
+  }
+
+  function pricePreferenceCards(priceSet,editable,displayBrands,entries,staff=false){
+    return displayBrands.map(b=>{
+      const bid=String(b.id),rows=entries.filter(e=>String(e.brand.id)===bid).sort((a,b)=>priceEntrySeriesLabel(a).localeCompare(priceEntrySeriesLabel(b),undefined,{numeric:true,sensitivity:'base'}));
+      if(!rows.length)return '';
+      const checkedCount=rows.filter(e=>priceSet.has(e.key)).length,allChecked=checkedCount===rows.length&&rows.length>0;
+      return `<div class="v3964-pref-card" data-v41506-price-brand="${esc(bid)}">
+        <div class="v3964-brand-master">
+          <label class="v41710-brand-toggle-wrap" title="${editable?'Tick / untick all listed series under this Brand':'View only'}">
+            <input type="checkbox" data-v41710-price-brand-toggle="${esc(bid)}" ${allChecked?'checked':''} ${editable?'':'disabled'}>
+            <b>${esc(b.brand_name)}</b>
+          </label>
+          <span class="v41710-brand-toggle-note">All Series</span>
+          ${staff?'':'<span class="v41501-authorized">Role Authorized</span>'}
+        </div>
+        <div class="v41506-price-head"><span>Brand Series</span><span>Price</span></div>
+        ${rows.map(e=>`<div class="v41506-price-row">
+          <span><b>${esc(priceEntrySeriesLabel(e))}</b></span>
+          <label title="${editable?(staff?'Include this series in the Staff profile':'Allow price and quotation for this customer'):'View only'}"><input type="checkbox" aria-label="${esc(b.brand_name+' '+priceEntrySeriesLabel(e))}" data-v41506-price-key="${esc(e.key)}" ${priceSet.has(e.key)?'checked':''} ${editable?'':'disabled'}></label>
+        </div>`).join('')}
+      </div>`;
+    }).filter(Boolean).join('');
+  }
+
+  function mountStaffPricePreferences(host,keys,editable){
+    const entries=[...new Map(rawPriceEntries().map(entry=>[entry.key,entry])).values()];
+    const displayBrands=[...new Map(entries.map(entry=>[String(entry.brand.id),entry.brand])).values()];
+    if(!displayBrands.length){
+      host.textContent='The shared Brand / Series catalogue is unavailable.';
+      return null;
+    }
+    host.innerHTML=`<div class="v3964-pref-grid">${pricePreferenceCards(new Set(keys||[]),editable,displayBrands,entries,true)}</div>`;
+    host.onchange=event=>{
+      const master=event.target.closest('[data-v41710-price-brand-toggle]');
+      if(master)master.closest('[data-v41506-price-brand]').querySelectorAll('[data-v41506-price-key]').forEach(row=>{row.checked=master.checked});
+      syncPriceBrandToggles(host);
+    };
+    // Preserve selections for archived series that are absent from the current catalogue.
+    const visible=new Set(entries.map(entry=>entry.key));
+    syncPriceBrandToggles(host);
+    return ()=>[...(keys||[]).filter(key=>!visible.has(key)),
+      ...Array.from(host.querySelectorAll('[data-v41506-price-key]:checked'),row=>row.dataset.v41506PriceKey)].sort();
   }
 
   function selectionPreferenceEditorHtml(cid){
@@ -774,5 +798,6 @@
 
   window.KeySuiteV40001CustomerBrandSettings={version:VERSION,loadPreference,savePreference,loadDashboardCustomer,renderDashboardPreference,refresh,isPriceAllowed,isSelectionAllowed,isTeskMeteringEnabled,isTeskChemicalSelectionEnabled,currentPreferenceCustomerId,currentDashboardCustomerId:selectedDashboardCustomer,effectiveLogo:brandId=>norm(byId(brandId)?.logo_data)||norm(bgReich()?.logo_data)||''};
   window.KeySuiteV3964CustomerBrandSettings=window.KeySuiteV40001CustomerBrandSettings;
+  window.KeySuiteV40001CustomerBrandSettings.mountStaffPricePreferences=mountStaffPricePreferences;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

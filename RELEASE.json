@@ -1,12 +1,12 @@
 {
-  "version": "5.00.98",
-  "baseline": "5.00.97",
-  "upgrade_supported_from": "5.00.97",
+  "version": "5.00.99",
+  "baseline": "5.00.98 Duty Spacing Fix",
+  "upgrade_supported_from": "5.00.98 Duty Spacing Fix",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "staff_pricing_inheritance_available": false,
-  "supabase_data_seed_required": true,
+  "supabase_data_seed_required": false,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
@@ -19,11 +19,9 @@
     "BCP": "261130-V1.0"
   },
   "changes": [
-    "Carry the calculated CHC motor replacement price and snapshot into the quotation.",
-    "Calculate CHC and CR motor swaps at the source-cost stage before commercial pricing.",
-    "Import CHC G2 V1.3 motor stool and dimensional data.",
-    "Add the workbook-backed B and BCP complete pump catalogue and price lists.",
-    "Show five quotation description guides based on the PDF layout."
+    "Load the employee directory for the current authenticated messenger session.",
+    "Align Staff profile fields and brand margins as one label and input per row.",
+    "Add staging persistence and controls for Staff Brand / Series preferences."
   ],
   "known_issues": [
     "Staff profile management is staging-only. Customer registration defaults, inheritance, independent conversion, and restricted quotation pricing are pending a server-side pricing boundary.",
@@ -33,5 +31,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50098"
+  "asset_revision": "50099"
 }

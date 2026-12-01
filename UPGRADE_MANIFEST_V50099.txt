@@ -1,0 +1,26 @@
+KeySuite V5.00.99 staging preview
+This overlay targets the V5.00.98 Duty Spacing Fix FULL build.
+Back up the files it replaces. Extract the overlay into the existing application root.
+For review and isolated database instructions see RELEASE_NOTES_V50099.md.
+
+RELEASE.json
+RELEASE_NOTES_V50099.md
+UPGRADE_MANIFEST_V50099.txt
+VERIFICATION_V50099.md
+index.html
+keyhq-launcher.js
+keyhq-messenger.js
+keyhq-social.js
+keyhq/campus/chat.js
+manifest.json
+release-v50089.css
+release-version.js
+staff-v50095.js
+supabase/migrations/20261201071354_v50099_pricing_profile_foundation.sql
+supabase/rollback_v50099_staff_preferences.sql
+supabase/verification/v50099_staff_recovery_dry_run.sql
+sw.js
+tests/v50095-staff.cjs
+tests/v50099-browser.cjs
+tests/v50099-messaging-db.cjs
+v40001-customer-brand-settings.js

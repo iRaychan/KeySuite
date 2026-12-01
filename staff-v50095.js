@@ -9,6 +9,7 @@
   let data = null;
   let generation = 0;
   let busy = false;
+  let preferencesAvailable = false;
   const status = text => { byId('staffStatus').textContent = text; };
   const percentFields = [
     ['commission', 'Company Commission'],
@@ -25,6 +26,7 @@
   function clear() {
     ++generation;
     data = null;
+    preferencesAvailable = false;
     busy = false;
     closeEditor();
     byId('staffProfileList').replaceChildren();
@@ -36,9 +38,14 @@
     if (!active()) throw Error('Staff access denied.');
     const client = window.KeySuiteAuth?.getClient?.();
     if (!client) throw Error('Sign in to manage Staff profiles.');
-    const {data: response, error} = await client.rpc('keysuite_staff_profiles_v50095', {
+    const args = {
       p_action, p_id: profile?.id ?? null, p_revision: profile?.revision ?? null, p_profile: payload ?? null
-    });
+    };
+    let result = await client.rpc('keysuite_staff_profiles_v50099', args);
+    if (['PGRST202', '42883'].includes(result.error?.code) && !preferencesAvailable) {
+      result = await client.rpc('keysuite_staff_profiles_v50095', args);
+    }
+    const {data: response, error} = result;
     if (error) {
       if (['PGRST202', '42883'].includes(error.code)) throw Error('The Staff profile migration is required on this staging database.');
       throw error;
@@ -55,10 +62,13 @@
       const response = await request('list');
       if (token !== generation || !active()) return;
       data = response;
+      preferencesAvailable = response.price_preferences_available === true;
       const people = new Map(data.users.map(user => [user.id, user]));
       byId('staffProfileList').innerHTML = data.profiles.length ? `<ul class="staff-profiles">${data.profiles.map(profile => {
         const account = people.get(profile.user_id);
-        return `<li><div><strong>${escape(profile.staff_name)}</strong><div class="muted">${escape(account?.email || 'Account unavailable')}</div></div><div>
+        const preferenceStatus = profile.price_keys === null ? 'Brand / Series preferences need review' :
+          Array.isArray(profile.price_keys) && !profile.price_keys.length ? 'Brand / Series preferences intentionally empty' : '';
+        return `<li><div><strong>${escape(profile.staff_name)}</strong><div class="muted">${escape(account?.email || 'Account unavailable')}</div>${preferenceStatus ? `<div class="muted">${preferenceStatus}</div>` : ''}</div><div>
           <button class="btn secondary" type="button" data-staff-edit="${escape(profile.id)}">${permitted('edit_staff') ? 'Edit' : 'View'}</button>
           ${permitted('delete_staff') ? `<button class="btn secondary" type="button" data-staff-delete="${escape(profile.id)}">Delete</button>` : ''}
         </div></li>`;
@@ -79,6 +89,7 @@
   function openEditor(profile = null) {
     if (!data || !active() || busy || (!profile && !permitted('add_staff'))) return;
     const canSave = permitted(profile ? 'edit_staff' : 'add_staff');
+    const canConfigurePreferences = canSave && ['owner','admin'].includes(String(window.KEYSUITE_ACCESS?.role || '').toLowerCase());
     const editor = byId('staffProfileEditor');
     const availableAccounts = data.users.filter(user => !data.profiles.some(p => p.user_id === user.id && p.id !== profile?.id));
     const options = (rows, selection, label) => rows.map(row =>
@@ -100,6 +111,10 @@
           </div>
           <h3>Brand Margins</h3>
           <div class="staff-grid">${brands.map(brand => percentInput('brand_' + brand.id, brand.name, profile?.brand_margins?.[brand.id])).join('') || '<p>No company brands are configured.</p>'}</div>
+          ${preferencesAvailable ? `<h3>Brand / Series Price Preference</h3>
+            <label class="staff-preference-toggle"><input type="checkbox" id="staffPreferencesConfigured" ${Array.isArray(profile?.price_keys) ? 'checked' : ''}> Configure preferences</label>
+            <p class="muted">Enable this setting to review and save a series selection. Saving an empty selection allows no series.</p>
+            <fieldset id="staffPricePreferences" aria-label="Brand and series"></fieldset>` : ''}
         </fieldset>
         <div class="staff-actions">
           ${canSave ? '<button class="btn" type="submit">Save Staff</button>' : ''}
@@ -109,6 +124,18 @@
     editor.hidden = false;
     byId('staffCloseEditor').onclick = closeEditor;
     const form = byId('staffProfileForm');
+    const configured = byId('staffPreferencesConfigured');
+    const preferencesHost = byId('staffPricePreferences');
+    let collectPriceKeys;
+    if (configured) {
+      const mount = window.KeySuiteV40001CustomerBrandSettings?.mountStaffPricePreferences;
+      collectPriceKeys = mount?.(preferencesHost, profile?.price_keys, canConfigurePreferences);
+      if (!collectPriceKeys) preferencesHost.textContent = 'The shared Brand / Series catalogue is unavailable.';
+      configured.disabled = !collectPriceKeys || !canConfigurePreferences;
+      const updatePreferences = () => { preferencesHost.disabled = !configured.checked; };
+      configured.onchange = updatePreferences;
+      updatePreferences();
+    }
     form.onsubmit = event => {
       event.preventDefault();
       if (!permitted(profile ? 'edit_staff' : 'add_staff') || !form.reportValidity()) return;
@@ -118,7 +145,8 @@
         staff_name: String(fields.get('staff_name')).trim(), user_id: fields.get('user_id'), category_id: fields.get('category_id'),
         ...Object.fromEntries(percentFields.map(([key]) => [key, fraction(key)])),
         fuel_charge_rm: fields.get('fuel_charge_rm') === '' ? null : Number(fields.get('fuel_charge_rm')),
-        brand_margins: Object.fromEntries(brands.map(brand => [brand.id, fraction('brand_' + brand.id)]))
+        brand_margins: Object.fromEntries(brands.map(brand => [brand.id, fraction('brand_' + brand.id)])),
+        ...(collectPriceKeys && canConfigurePreferences ? {price_keys: configured.checked ? collectPriceKeys() : null} : {})
       });
     };
     if (canSave) form.elements.staff_name.focus();

@@ -30,7 +30,14 @@ class KeyHQSocial{
  }
  async connect(client,company){
   if(this.client===client&&this.company===company&&this.user)return;
-  const requestedCampus=this.campusActive;await this.disconnect();this.campusActive=requestedCampus&&!document.hidden;if(!client||!company)return;const epoch=this.epoch,result=await client.auth.getUser();
+  if(this.connecting?.client===client&&this.connecting.company===company)return this.connecting.promise;
+  const request={client,company,promise:null};
+  request.promise=this.connectSession(client,company).finally(()=>{if(this.connecting===request)this.connecting=null});
+  this.connecting=request;
+  return request.promise;
+ }
+ async connectSession(client,company){
+  const requestedCampus=this.campusActive;this.disconnect();this.campusActive=requestedCampus&&!document.hidden;if(!client||!company)return;const epoch=this.epoch,result=await client.auth.getUser();
   if(epoch!==this.epoch||result.error||!result.data?.user)return;
   this.client=client;this.company=company;this.user=result.data.user.id;
   this.auth=client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session?.user?.id&&session.user.id!==this.user){this.disconnect();this.emit('KEYHQ_SESSION_CLEARED')}}).data?.subscription;
@@ -52,11 +59,12 @@ class KeyHQSocial{
   if(this.backgroundChannel)return;
   const epoch=this.epoch,client=this.client;
   let channel=client.channel('keyhq-messenger:'+this.company+':'+this.user);
-  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'company_id=eq.'+this.company},payload=>this.applyMessage(payload));
-  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_presence_v09',filter:'company_id=eq.'+this.company},payload=>this.applyPresence(payload));
-  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_conversations_v010',filter:'company_id=eq.'+this.company},()=>this.scheduleGroups());
-  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_members_v010'},()=>this.scheduleGroups());
-  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_group_messages_v010'},payload=>this.applyGroupMessage(payload));
+  const current=callback=>payload=>{if(epoch===this.epoch)callback(payload)};
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'company_id=eq.'+this.company},current(payload=>this.applyMessage(payload)));
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_presence_v09',filter:'company_id=eq.'+this.company},current(payload=>this.applyPresence(payload)));
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_conversations_v010',filter:'company_id=eq.'+this.company},current(()=>this.scheduleGroups()));
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_members_v010'},current(()=>this.scheduleGroups()));
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'ks_keyhq_group_messages_v010'},current(payload=>this.applyGroupMessage(payload)));
   this.backgroundChannel=channel.subscribe(status=>{if(epoch!==this.epoch)return;if(status==='SUBSCRIBED')this.refreshMessenger();if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))this.backgroundReady=false});
  }
  async ensureCampusTransport(){
@@ -99,17 +107,19 @@ class KeyHQSocial{
    ]);if(epoch!==this.epoch)return;for(const r of [messages,unread,presence,groups,counts])if(r.error)throw r.error;
    Object.assign(this.data,{state:'ready',companyId:this.company,userId:this.user,messages:messages.data||[],unread:unread.count||0,presence:presence.data||[],groups:groups.data||[],groupCounts:counts.data||[],groupsReady:true,groupError:'',actorStateReady:this.actorStateReady});
    this.backgroundReady=true;this.publishState();
-  }catch(error){if(epoch===this.epoch){Object.assign(this.data,{state:'unavailable',companyId:this.company,userId:this.user,error:'Private chat unavailable. '+String(error?.message||error)});this.publishState()}}finally{this.refreshingMessenger=null}})();
+  }catch(error){if(epoch===this.epoch){Object.assign(this.data,{state:'unavailable',companyId:this.company,userId:this.user,error:'Private chat unavailable. '+String(error?.message||error)});this.publishState()}}finally{if(epoch===this.epoch)this.refreshingMessenger=null}})();
   return this.refreshingMessenger;
  }
  async refresh(){return this.campusActive?this.refreshCampus():this.refreshMessenger()}
  async refreshGroupMetadata(){
   if(!this.client||!this.user)return;if(!this.isLeader()){this.coordinator.publish('request-sync',{resource:'groups'});return}
+  const epoch=this.epoch;
   try{const [groups,counts]=await Promise.all([
    this.client.from('ks_keyhq_conversations_v010').select('id,company_id,name,owner_id,created_at,members:ks_keyhq_members_v010(conversation_id,user_id,joined_at,last_read_at)').eq('company_id',this.company).order('created_at',{ascending:false}),
    this.client.rpc('keysuite_keyhq_inbox_v010')]);
+   if(epoch!==this.epoch)return;
    if(groups.error||counts.error)throw groups.error||counts.error;Object.assign(this.data,{groups:groups.data||[],groupCounts:counts.data||[],groupsReady:true,groupError:''});this.publishState();
-  }catch(error){Object.assign(this.data,{groupsReady:false,groupError:'Group chat unavailable. '+String(error?.message||error)});this.publishState()}
+  }catch(error){if(epoch===this.epoch){Object.assign(this.data,{groupsReady:false,groupError:'Group chat unavailable. '+String(error?.message||error)});this.publishState()}}
  }
  scheduleGroups(){clearTimeout(this.groupTimer);this.groupTimer=setTimeout(()=>this.refreshGroupMetadata(),250)}
  scheduleSessions(){clearTimeout(this.sessionTimer);this.sessionTimer=setTimeout(()=>this.refreshSessions(),250)}
@@ -186,7 +196,7 @@ class KeyHQSocial{
   }catch(error){if(epoch===this.epoch)this.emit('KEYHQ_SOCIAL_RESULT',{requestId:data.requestId,action:data.action,ok:false,error:String(error?.message||error)})}
  }
  disconnect(){
-  document.getElementById('keyhqPrivateNotice')?.remove();this.notified.clear();this.pendingConversation=null;this.epoch++;
+  document.getElementById('keyhqPrivateNotice')?.remove();this.notified.clear();this.pendingConversation=null;this.directory=[];this.connecting=null;this.refreshingMessenger=null;this.epoch++;
   clearInterval(this.reconcileTimer);clearInterval(this.heartbeatTimer);clearTimeout(this.groupTimer);clearTimeout(this.sessionTimer);this.reconcileTimer=this.heartbeatTimer=this.groupTimer=this.sessionTimer=0;
   if(this.client&&this.campusChannel)this.client.removeChannel(this.campusChannel);if(this.client&&this.backgroundChannel)this.client.removeChannel(this.backgroundChannel);if(this.client&&this.channel)this.client.removeChannel(this.channel);
   this.campusChannel=null;this.backgroundChannel=null;this.channel=null;this.coordinator.stop();this.auth?.unsubscribe();this.auth=null;this.client=null;this.user='';this.company='';this.campusActive=false;this.actorRows=[];

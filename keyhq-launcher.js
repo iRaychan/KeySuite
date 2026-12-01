@@ -117,11 +117,22 @@
   }
   async function messengerContext(){
     const access=window.KEYSUITE_ACCESS||{},profile=window.KEYSUITE_PROFILE||{},companyId=String(access.company_id||profile.company_id||''),client=window.KeySuiteAuth?.getClient?.();
-    if(!client||!companyId)return {name:profile.display_name||access.display_name||'KeySuite User',email:profile.email||access.email||'',role:access.role||'user',companyId,people:[],avatarProfiles:{companyId,userId:'',rows:[],state:'unavailable'},social:social.data};
-    resetSessionCache(companyId+':'+String(profile.email||access.email||'').toLowerCase());await social.connect(client,companyId);const {peopleResult,profiles,scopes}=await loadCachedDirectory(client,companyId),byEmail=new Map(scopes.map(r=>[String(r.email).toLowerCase(),r.selection_scope]));
-    for(const person of peopleResult.people){const scope=byEmail.get(person.email);if(scope&&Array.isArray(scope.keys))person.visitor=!scope.keys.some(k=>String(k).split('|')[0].toUpperCase()==='KEYLARGO')}
-    social.directory=profiles.rows.map(r=>({...r,name:peopleResult.people.find(p=>p.email===r.email)?.name}));
-    return {name:profile.display_name||access.display_name||profile.email||access.email||'KeySuite User',email:profile.email||access.email||'',role:access.role||'user',companyId,userId:profiles.userId,people:peopleResult.people,avatarProfiles:profiles,social:social.data};
+    if(!client||!companyId)throw Error('Sign in to load the employee directory.');
+    await social.connect(client,companyId);
+    const userId=social.user,epoch=social.epoch;
+    if(!userId)throw Error('The messaging session could not be verified.');
+    const [directory,people]=await Promise.all([
+      client.rpc('keysuite_keyhq_avatar_directory_v42925',{p_company_id:companyId}),
+      loadPeople(client,companyId)
+    ]);
+    if(social.epoch!==epoch||social.user!==userId)throw Error('The messaging session changed. Reopen Private Messages.');
+    if(directory.error)throw directory.error;
+    const names=new Map(people.people.map(person=>[person.email,person.name]));
+    const employees=(directory.data||[]).map(({user_id,email})=>({
+      user_id,name:names.get(String(email).toLowerCase())||String(email||'').split('@')[0]||'Employee'
+    }));
+    social.directory=employees;
+    return {companyId,userId,employeeDirectory:{state:'ready',rows:employees}};
   }
 
   async function keyhqContext(){
@@ -144,7 +155,15 @@
     context.agents=agentSignals(context);return context;
   }
 
-  async function getMessengerContext(){if(messengerPromise)return messengerPromise;messengerPromise=messengerContext().catch(error=>{messengerPromise=null;throw error});return messengerPromise}
+  async function getMessengerContext(){
+    const access=window.KEYSUITE_ACCESS||{};
+    const key=String(access.company_id||'')+':'+String(access.email||'').toLowerCase();
+    if(messengerPromise?.key===key)return messengerPromise.promise;
+    const request={key,promise:null};
+    request.promise=messengerContext().finally(()=>{if(messengerPromise===request)messengerPromise=null});
+    messengerPromise=request;
+    return request.promise;
+  }
   async function getContext(force=false){if(contextPromise)return contextPromise;if(contextLoaded&&!force&&latestContext.companyId)return latestContext;contextPromise=keyhqContext().then(context=>{latestContext=context;contextLoaded=true;return context}).finally(()=>{contextPromise=null});return contextPromise}
   async function sendContext(force=false){const request=++contextRequest,frame=document.getElementById('keyhqFrame');if(!frame?.contentWindow||!document.getElementById('keyhqOverlay')?.classList.contains('keyhq-open')||document.hidden)return;const context=await getContext(force);if(request!==contextRequest)return;frame.contentWindow.postMessage({type:'KEYHQ_CONTEXT',context},location.origin);if(social.frameReady&&social.pendingConversation){social.emit('KEYHQ_OPEN_CONVERSATION',{recipient:social.pendingConversation});social.pendingConversation=null;}}
   async function saveFloorConfig(floors){
