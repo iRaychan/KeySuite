@@ -1,10 +1,10 @@
 {
-  "version": "5.01.01",
-  "baseline": "5.01.00",
-  "upgrade_supported_from": "5.01.00",
+  "version": "5.01.02",
+  "baseline": "5.01.01",
+  "upgrade_supported_from": "5.01.01",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,10 +20,10 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Register BGJ, B and BCP in OEM Price Group validation.",
-    "Carry the selected BGJ commercial brand and mapped model through quoting.",
-    "Reuse the shared manual selling price dialog when automatic cost is unavailable.",
-    "Resolve Live customer Price Preferences from individual Role assignments."
+    "Explain why linked Staff pricing profiles cannot be deleted.",
+    "Group same-name customer search results while keeping each assigned record selectable.",
+    "Show the Oval Connection note on oval-flange CHC C4 and mapped VMS quotations.",
+    "Use concise standalone quotation descriptions for motors, baseplates and couplings."
   ],
   "known_issues": [
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
@@ -34,5 +34,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50101"
+  "asset_revision": "50102"
 }

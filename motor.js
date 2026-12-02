@@ -86,10 +86,18 @@
     const parsed=buildMotorModel(found.product.efficiencyClass,found.product.hp,found.product.pole);
     const code=parsed?.model||found.product.model;
     const plainDescription=parsed?.description||`${hpLabel(found.product.hp)}HP ${Number(found.product.pole)}Pole ${found.product.efficiencyClass} Motor (415V / 3Ph / 50Hz)`;
+    const standalone=route==='quotation';
+    const mounting=String(found.product.mounting||'B3').trim()||'B3';
+    const brandApi=window.KeySuiteV40001||window.KeySuiteV391;
+    const brandContext=standalone&&brandApi?.state?.selectedFamily==='MOTOR'
+      ?brandApi.brandContext?.(brandApi.state.selectedBrandId,'MOTOR','','MOTOR'):null;
+    const brand=brandContext?window.KeySuiteCommercialIdentity?.cleanBrand(brandContext.name):'B.G.Reich';
     return {
-      model:route==='quotation'?`B.G.Reich Motor Model: ${code}`:code,
+      model:standalone?`MOTOR ${code}`:code,
       bomDescription:code,
-      description:route==='assembly'?`c/w\t${plainDescription}`:plainDescription,
+      description:standalone?[brand,plainDescription.replace(/\bMotor\b/,`${mounting} Motor`)].filter(Boolean).join(' ')
+        :`c/w\t${plainDescription}`,
+      ...(standalone?{componentQuote:true}:{}),
       qty:1,unitPrice:found.calc?.finalPrice,
       pricingSource:found.calc?snapshot(found):{product_family:'MOTOR',product_id:found.product.id,motor_model:code},
       productFamily:'MOTOR',assemblyLevel:'PUMPSET_COMPONENT',

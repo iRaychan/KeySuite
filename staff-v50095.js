@@ -135,14 +135,22 @@
     const token = generation;
     const submit = byId('staffProfileForm')?.querySelector('button[type=submit]');
     if (submit) submit.disabled = true;
-    status('Saving…');
+    status(action === 'delete' ? 'Deleting…' : 'Saving…');
     try {
       await request(action, profile, payload);
       if(window.KeySuiteStaffCustomerPricing)await window.KeySuiteStaffCustomerPricing.refresh();
       if (token === generation && active()) await load();
     } catch (error) {
       if (token === generation && active()) {
-        status(error.message || 'Unable to save the Staff profile.');
+        if (action === 'delete' && error.code === '23503' &&
+            /ks_customers_staff_pricing_profile_id_fkey/.test(error.message || '')) {
+          const linked = window.KeySuiteApp?.getCustomers?.().filter(customer => customer.staffProfileId === profile.id) || [];
+          const names = [...new Set(linked.map(customer => customer.company).filter(Boolean))];
+          const customerList = names.length ? ` Visible linked records include ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and others' : ''}.` : '';
+          status(`Cannot delete ${profile.staff_name} while customer pricing is linked to this Staff profile.${customerList}`);
+          return;
+        }
+        status(error.message || (action === 'delete' ? 'Unable to delete the Staff profile.' : 'Unable to save the Staff profile.'));
         if (error.code === '42501') {
           clear();
           status('Staff access denied.');

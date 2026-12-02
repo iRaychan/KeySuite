@@ -287,7 +287,13 @@
     const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
     if(problem&&pricingMode==='assembly'){alert(problem);return;}
     const channel=config.cChannel.replace(/ x /g,' × '),length=Number.isInteger(config.L3)?config.L3:Math.round(config.L3*10)/10,width=Number.isInteger(config.W1)?config.W1:Math.round(config.W1*10)/10;
-    return {model:`${family} Baseplate ${channel}`,bomDescription:`${family} Baseplate ${channel}`,description:`${family} Baseplate\nC-Channel: ${channel}\nBaseplate Size: ${length} mm (L) × ${width} mm (W)`,qty:1,unitPrice:found?.calc.finalPrice,
+    const standalone=pricingMode==='quotation';
+    const reference=standalone&&family==='ES'?productReferenceSelection():null;
+    const hasReference=reference?.model&&reference.hp>0&&reference.pole>0&&!$('productBaseplateEsMotorHp')?.selectedOptions[0]?.dataset.unavailable;
+    const description=hasReference?`Baseplate for ES ${reference.model} c/w ${reference.hp}HP ${reference.pole}P`
+      :`${family} Baseplate\nC-Channel: ${channel}\nBaseplate Size: ${length} mm (L) × ${width} mm (W)`;
+    return {model:`${family} Baseplate ${channel}`,bomDescription:`${family} Baseplate ${channel}`,description,qty:1,unitPrice:found?.calc.finalPrice,
+      ...(standalone?{componentQuote:true}:{}),
       pricingSource:found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BASEPLATE',configuration:config},
       productFamily:'BASEPLATE',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'baseplate',baseplateData:{...config,defaultFrame:config.frame,configuration:config},priceProblem:problem};
   }

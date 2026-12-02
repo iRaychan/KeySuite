@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.01.01</title>
-  <script src="release-version.js?v=50101"></script>
+  <title>KeySuite V5.01.02</title>
+  <script src="release-version.js?v=50102"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -638,6 +638,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     #chcGenerationPriceNote.g1{margin-top:7px;background:#f8fafc;border:1px solid #dbe3ec;border-radius:8px;padding:8px 10px;color:#475569}
 
   .bfi-price-pair{display:grid;grid-template-columns:minmax(90px,1fr) 110px;gap:6px;align-items:center}.bfi-price-pair input,.bfi-price-pair select{width:100%}.product-model-card-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}.product-model-card-head span{font-size:11px;color:var(--muted)}
+    .customer-company-group > b{display:block;padding:10px 10px 2px}
+    .customer-company-group > .customer-item{padding-left:20px}
 </style>
 
 <style id="v41411-chc-generation-style">
@@ -676,7 +678,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.01.01</small></div>
+    <div class="auth-brand">KeySuite<small>V5.01.02</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -692,7 +694,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.01</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.02</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -718,7 +720,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.01.01</div>
+    <div class="suite-version">KeySuite V5.01.02</div>
   </aside>
 
   <main>
@@ -2408,9 +2410,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="kv-price-data-v50017.js?v=50069"></script>
 <script src="pdf-optimization.js?v=50056"></script>
 <script src="payment-terms.js?v=50082"></script>
-<script src="commercial-identity.js?v=50095"></script>
+<script src="commercial-identity.js?v=50102"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="app.js?v=50101"></script>
+<script src="app.js?v=50102"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50095"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
@@ -2448,11 +2450,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=50101"></script>
 <script src="roles.js?v=50101"></script>
-<script src="staff-v50095.js?v=50101"></script>
+<script src="staff-v50095.js?v=50102"></script>
 <script src="staff-customer-pricing-v50100.js?v=50101"></script>
-<script src="motor.js?v=50101"></script>
-<script src="coupling.js?v=50101"></script>
-<script src="baseplate.js?v=50101"></script>
+<script src="motor.js?v=50102"></script>
+<script src="coupling.js?v=50102"></script>
+<script src="baseplate.js?v=50102"></script>
 <script src="quotation-templates.js?v=409"></script>
 
 <dialog id="quotationTemplateDialog" class="ks-dialog template-dialog">
@@ -2555,7 +2557,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50101"></script>
+<script src="v41200-bootstrap.js?v=50102"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">

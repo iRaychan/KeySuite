@@ -158,10 +158,16 @@
 
   function assemblyDescription(mode){return `c/w\tBaseplate with ${modeLabel(mode)}`}
   function makeItem(found,config,route='quotation'){
-    const label=typeLabel(config.type),quoteModel=normalizeType(config.type)==='tyre'?`Tyre Coupling Model: ${config.model}`:`Pin & Bush Coupling Model: ${config.model}`,mode=normalizeMode(config.selectionMode||config.type);
-    const description=route==='assembly'?assemblyDescription(mode):label;
-    const shaftInfo={displayShaftInfo:true,pumpShaft:number(config.pumpShaft||0),motorShaft:number(config.motorShaft||0),motorPole:number(config.motorPole||2),motorSpeed:number(config.motorRpm||speedForPole(config.motorPole))};
-    return {model:route==='quotation'?quoteModel:config.model,bomDescription:config.model,description,qty:number(config.couplingQty||1),
+    const label=typeLabel(config.type),mode=normalizeMode(config.selectionMode||config.type),standalone=route==='quotation';
+    const pump=String(config.pumpModel||'').trim();
+    const pumpLabel=/^ISO\b/i.test(pump)?pump:pump&&`ES ${pump}`;
+    const description=standalone
+      ? pumpLabel&&config.motorHp>0&&config.motorPole>0
+        ? `${label} for ${pumpLabel} c/w ${config.motorHp}HP ${config.motorPole}P`
+        : `${label} Model: ${config.model}`
+      : assemblyDescription(mode);
+    const shaftInfo={displayShaftInfo:!standalone,pumpShaft:number(config.pumpShaft||0),motorShaft:number(config.motorShaft||0),motorPole:number(config.motorPole||2),motorSpeed:number(config.motorRpm||speedForPole(config.motorPole))};
+    return {model:config.model,bomDescription:config.model,description,qty:number(config.couplingQty||1),...(standalone?{componentQuote:true}:{}),
       unitPrice:found?.calc.finalPrice,pricingSource:found?snapshot(found):{product_family:'COUPLING',configuration:config},
       productFamily:'COUPLING',isCoupling:true,shaftInfo,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'coupling',section:'coupling',couplingData:{...config,selectionMode:mode,autoSelected:route==='assembly'?false:config.autoSelected,manualModel:!!config.manualModel}};
   }

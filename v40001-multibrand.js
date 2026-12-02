@@ -388,7 +388,10 @@
     return raw;
   }
   function mapRowIdentity(row){
-    try{if(JSON.parse(row?.dataset?.quoteItemPayload||'{}').commercialIdentity){window.KeySuiteCommercialIdentity?.applyToRow(row);return}}catch(_){}
+    try{
+      const payload=JSON.parse(row?.dataset?.quoteItemPayload||'{}');
+      if(payload.commercialIdentity||payload.componentQuote){window.KeySuiteCommercialIdentity?.applyToRow(row);return}
+    }catch(_){}
     const bid=rowBrandId(row),brand=byBrandId(bid);if(!row||!brand)return;
     const modelInput=row.querySelector('.item-model'),descInput=row.querySelector('.item-description');if(!modelInput||!descInput)return;
     const source=sourceOfRow(row),pump=pumpDataOfRow(row),family=baseFamily(sourceFamily(source,row)||pump.keysuite_product_family||row.dataset.v391Family||'');

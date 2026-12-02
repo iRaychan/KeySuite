@@ -71,6 +71,7 @@
  function stamp(item,ctx=null){
   if(item.manualItem&&!item.pumpData&&!item.commercialIdentity)return item;
   const identity=forItem(item,ctx);if(!identity)return item;
+  if(item.componentQuote)return {...item,commercialIdentity:identity,brand:identity.brand,brandId:identity.brandId};
   const model=item.modelManuallyEdited?item.model:identity.model+(n(item.model).slice(withoutDuty(item.model).length));
   return {...item,model,commercialIdentity:identity,brand:identity.brand,brandId:identity.brandId,
    ...(item.bomDescription&&!item.bomManual?{bomDescription:[identity.brand,identity.model].filter(Boolean).join(' ')}:{}),
@@ -119,6 +120,7 @@
   row.dataset.quoteItemPayload=JSON.stringify({...payload,commercialIdentity:identity,brandId:identity.brandId,brand:identity.brand});
   row.dataset.v391BrandId=identity.brandId||'';row.dataset.v391BrandName=identity.brand;
   row.dataset.itemBrands=JSON.stringify(identity.brand?[identity.brand]:[]);
+  if(payload.componentQuote)return;
   if(model&&row.dataset.modelManuallyEdited!=='true'&&!payload.modelManuallyEdited&&identity.model){
    const suffix=model.value.slice(withoutDuty(model.value).length);
    model.value=identity.model+suffix;
