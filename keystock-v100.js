@@ -1212,27 +1212,30 @@
     const form=$('stockReservationForm');
     if(form){
       const input=$('stockCustomerQuery'), select=form.elements.customer_id;
+      select.required=false;
       let seq=0, timer;
       input.oninput=()=>{
         const token=++seq;
         clearTimeout(timer);
-        select.replaceChildren(new Option('Select a customer',''));
+        const selection=window.KeySuiteCustomerSelection;
+        selection.mountAccountPicker(select,[],'');
         const term=input.value.trim();
         if(!term)return;
         timer=setTimeout(async()=>{
           try{
             const client=window.KeySuiteAuth.getClient();
-            const {data,error}=await client.from('ks_customers').select('id,company_name').eq('status','active')
+            const {data,error}=await client.from('ks_customers').select('id,company_name,customer_entity_key,assigned_user_email').eq('status','active')
               .ilike('company_name','%'+term.replace(/[\\%_]/g,'\\$&')+'%').order('company_name').limit(25);
             if(!form.isConnected||token!==seq)return;
             if(error)throw error;
-            for(const row of data||[])select.add(new Option(row.company_name,row.id));
+            selection.mountAccountPicker(select,data||[],'');
           }catch(error){if(form.isConnected&&token===seq)message(error.message,true);}
         },180);
       };
       form.onsubmit=e=>{
         e.preventDefault();
         const p=formData(form);
+        if(!p.customer_id){message('Select a customer and pricing account.',true);return}
         if(actionContext?.position)p.position_id=actionContext.position;
         submitLedger(form,'reserve',p,()=>{actionContext=null;});
       };

@@ -1,10 +1,10 @@
 {
-  "version": "5.01.02",
-  "baseline": "5.01.01",
-  "upgrade_supported_from": "5.01.01",
+  "version": "5.01.03",
+  "baseline": "5.01.02",
+  "upgrade_supported_from": "5.01.02",
   "release_status": "staging_preview",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": false,
+  "new_database_migration_required": true,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,10 +20,10 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Explain why linked Staff pricing profiles cannot be deleted.",
-    "Group same-name customer search results while keeping each assigned record selectable.",
-    "Show the Oval Connection note on oval-flange CHC C4 and mapped VMS quotations.",
-    "Use concise standalone quotation descriptions for motors, baseplates and couplings."
+    "Share registered company identity across customer selection while retaining separate commercial accounts.",
+    "Convert linked Live pricing to Fixed in the Owner-confirmed Staff profile deletion transaction.",
+    "Use the standard Cost, Assembly and Quote actions on ES and ISO Baseplate.",
+    "Standardize motor pole wording in generated quotation descriptions."
   ],
   "known_issues": [
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
@@ -34,5 +34,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50102"
+  "asset_revision": "50103"
 }

@@ -232,7 +232,7 @@
     if(result.normalizedFlow>850){ $('keyLabFlowMax')?.focus(); alert('Flow is above 850 m³/hr. Manual KeyLab selection is required.'); return; }
     if(!(result.normalizedPressure>0)){ $('keyLabPressureMax')?.focus(); alert('Enter the maximum pressure / head first.'); return; }
     if(result.normalizedPressure>=25){ $('keyLabPressureMax')?.focus(); alert('Pressure is 25 bar or above. Manual KeyLab selection is required.'); return; }
-    if(!result.customer){ window.KeySuiteApp?.showPage?.('quotation'); setTimeout(()=>$('qCustomer')?.focus(),0); alert('Select a quotation customer first. KeyLab pricing follows the customer Classification.'); return; }
+    if(!result.customer){ window.KeySuiteApp?.showPage?.('quotation'); setTimeout(()=>$('qCompanyChoice')?.focus(),0); alert('Select a quotation customer first. KeyLab pricing follows the customer Classification.'); return; }
     if(result.final===null)return;
     const row=window.KeySuiteApp?.addExternalQuoteItem?.({model:'KeyLab Pump Performance Test',qty:1,unitPrice:result.final,description:description(result),productFamily:'KEYLAB'});
     if(row)window.KeySuiteApp?.showPage?.('quotation');

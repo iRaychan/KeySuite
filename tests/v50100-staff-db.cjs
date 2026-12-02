@@ -33,7 +33,8 @@ async function run(){
       create table public.ks_oem_brand_series(company_id text,brand_id uuid,product_group text,
         brand_series text,active boolean,updated_at timestamptz,primary key(company_id,brand_id,product_group));
       create table public.ks_customers(id uuid primary key,company_id text,company_name text,status text,
-        pricing_category_id text,assigned_user_email text,created_by_email text);
+        pricing_category_id text,assigned_user_email text,created_by_email text,
+        business_registration_no text,tin_number text,contacts jsonb default '[]');
       grant select,insert,update on public.ks_customers to authenticated;
       create table public.ks_customer_pricing_settings(customer_id uuid primary key,commission numeric default 0,
         set_discount numeric default 0,final_discount numeric default 0,updated_at timestamptz,updated_by text);
@@ -121,7 +122,8 @@ async function run(){
     assert.equal(Number(live.staff_fuel_charge_rm),30);
     assert.deepEqual(live.selection.price_keys,[]);
     console.log('PASS MK / AAA staff link, category/rates/fuel/zero and nonzero margins, preference, Fixed snapshot, subsequent staff edit, Owner-only Restore.');
-    if(process.argv.includes('--phase3'))await phase3(db,role,amend,inspect);
+    if(process.argv.includes('--phase3')||process.argv.includes('--v50103'))await phase3(db,role,amend,inspect);
+    if(process.argv.includes('--v50103'))await require('./v50103-staff-retirement.cjs')({db,role,amend,call,migration,owner,mk,aaa,fresh});
   }finally{await db.close();}
 }
 

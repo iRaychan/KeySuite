@@ -352,13 +352,12 @@
   function fillSelects(){
     const cs=byId('pricingCompanySelect'),cats=byId('pricingCategorySelect'),list=customersList();
     if(cs){
-      cs.innerHTML='<option value="">Select customer</option>'+list.map(x=>{
-        const assigned=!!categoryForCustomer(x),warning=assigned?'':' — ⚠ Not assigned';
-        return `<option value="${e(x.id)}"${assigned?'':' style="color:#b91c1c;background-color:#fff1f2;font-weight:700"'}>${e(x.company)}${warning}</option>`;
-      }).join('');
-      cs.value=list.some(x=>x.id===companyId)?companyId:'';
-      cs.classList.toggle('pricing-customer-unassigned',!!company()&&!categoryForCustomer(company()));
-      cs.title=company()&&!categoryForCustomer(company())?'Alert: this customer has no Pricing Category assigned.':'';
+      const selection=window.KeySuiteCustomerSelection;
+      selection.mountAccountPicker(cs,list,list.some(x=>x.id===companyId)?companyId:'',row=>
+        (selection.owner(row)||row.company)+(categoryForCustomer(row)?'':' — ⚠ Not assigned'));
+      const unassigned=!!company()&&!categoryForCustomer(company());
+      cs.previousElementSibling.querySelector('select').classList.toggle('pricing-customer-unassigned',unassigned);
+      cs.previousElementSibling.title=unassigned?'Alert: this customer has no Pricing Category assigned.':'';
     }
     if(cats){cats.innerHTML='<option value="">No pricing category assigned</option>'+(secureData.categories||[]).map(x=>`<option value="${e(x.id)}">${e(x.name)}</option>`).join('');cats.value=categoryId;cats.disabled=!canEditPricing()||!company()}
     const save=byId('savePricingCategory');if(save){save.style.display=canEditPricing()?'inline-block':'none';save.disabled=!company()}

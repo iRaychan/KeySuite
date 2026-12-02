@@ -163,7 +163,7 @@
     const pumpLabel=/^ISO\b/i.test(pump)?pump:pump&&`ES ${pump}`;
     const description=standalone
       ? pumpLabel&&config.motorHp>0&&config.motorPole>0
-        ? `${label} for ${pumpLabel} c/w ${config.motorHp}HP ${config.motorPole}P`
+        ? `${label} for ${pumpLabel} c/w ${config.motorHp}HP ${window.KeySuiteQuotationDescription.pole(config.motorPole)}`
         : `${label} Model: ${config.model}`
       : assemblyDescription(mode);
     const shaftInfo={displayShaftInfo:!standalone,pumpShaft:number(config.pumpShaft||0),motorShaft:number(config.motorShaft||0),motorPole:number(config.motorPole||2),motorSpeed:number(config.motorRpm||speedForPole(config.motorPole))};

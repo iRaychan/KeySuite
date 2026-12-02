@@ -39,8 +39,8 @@
     const rows=normalizedRows(),allowedIds=new Set(rows.filter(row=>filterMode!=='not-set'||isNotSet(row)).map(row=>String(row.customerId)));
     const visible=customers().filter(customer=>allowedIds.has(String(customer.id)));
     if(!visible.some(customer=>String(customer.id)===String(selectedCustomerId)))selectedCustomerId=String(visible[0]?.id||'');
-    select.innerHTML=visible.length?visible.map(customer=>`<option value="${esc(customer.id)}">${esc(customer.company||customer.company_name||'Unnamed Customer')}</option>`).join(''):'<option value="">No customers match this filter</option>';
-    select.value=selectedCustomerId;select.disabled=!canView()||!visible.length;
+    select.disabled=!canView()||!visible.length;
+    window.KeySuiteCustomerSelection.mountAccountPicker(select,visible,selectedCustomerId);
   }
   function renderCustomer(){
     const customer=selectedCustomer(),host=$('companyIdentitySummary');if(!host)return;
@@ -60,12 +60,12 @@
     const unlock=$('unlockCompanyPricing');if(unlock){unlock.disabled=!editable;unlock.textContent=!editable?'View Only':(pricingEditing?'Editing Enabled':'Hold 3s to Edit');unlock.classList.toggle('green',pricingEditing&&editable)}
     const status=$('staffCustomerPricingStatus'),customer=selectedCustomer();
     if(status){
-      status.hidden=!customer?.staffProfileId;
+      status.hidden=!customer?.staffProfileId&&customer?.staffPricingMode!=='fixed';
       $('staffCustomerPricingMode').textContent=customer?.staffPricingMode==='live'?'Live Staff Pricing':'Fixed Customer Pricing';
       const fuel=$('staffCustomerFuel');
       fuel.value=customer?.staffFuelChargeRm??'';
-      fuel.readOnly=!isOwner()||!pricingEditing;
-      $('restoreStaffCustomerPricing').hidden=!isOwner()||customer?.staffPricingMode!=='fixed';
+      fuel.readOnly=!customer?.staffProfileId||!isOwner()||!pricingEditing;
+      $('restoreStaffCustomerPricing').hidden=!customer?.staffProfileId||!isOwner()||customer?.staffPricingMode!=='fixed';
     }
   }
   function stopPricingHold(reset=true){

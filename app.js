@@ -170,6 +170,7 @@ let quotationStatus='new',quotationRevisionOf='',quotationRevisionRootId='',quot
 let lockedQuotePrefix='',quoteNumberSuffix='';
 let quotationSessionId=newUuid();
 let secureCustomers=[],customerSyncMode='local',customerSyncError='';
+let customerRequest=0,customerAccessScope='';
 let secureQuotes=null,quotationSyncMode='local',quotationSyncError='',quotationCacheError='',quotationHistoryLoading=false;
 
 document.querySelectorAll('nav button[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
@@ -238,7 +239,7 @@ function showPage(id){
  refreshAll();
 }
 
-function customers(){return customerSyncMode==='supabase'?secureCustomers:store.get('ks_customers',[])}
+function customers(){return customerSyncMode==='local'?store.get('ks_customers',[]):secureCustomers}
 function quotes(){return visibleQuotationRows(Array.isArray(secureQuotes)?secureQuotes:store.get('ks_quotes',[]))}
 function activeCustomerId(){return localStorage.getItem('ks_active_customer')||''}
 function activeCustomer(){return customers().find(c=>c.id===activeCustomerId())}
@@ -596,45 +597,30 @@ function normalizeCustomerRecord(row){
  let contacts=row.contacts||[];if(typeof contacts==='string'){try{contacts=JSON.parse(contacts)}catch(_){contacts=[]}}
  const terms=window.KeySuitePaymentTerms.parse(row.payment_terms);const pdc=!!row.pdc||terms.pdc;
  const staffPricing={staffPricingMode:row.staff_pricing_mode||'independent',staffProfileId:row.staff_pricing_profile_id||'',staffFuelChargeRm:row.staff_fuel_charge_rm==null?null:Number(row.staff_fuel_charge_rm)};
- return {...staffPricing,id:row.id,companyId:row.company_id,company:row.company_name||'',quotationAssignedSaveName:row.quotation_assigned_save_name||'',classification:row.classification||'',pricingCategoryId:row.pricing_category_id||'',defaultQuotationTemplateId:row.default_quotation_template_id||'',assignedUserEmail:row.assigned_user_email||'',createdByEmail:row.created_by_email||'',distanceKm:Number(row.distance_km||0),companyPhone:row.company_phone||'',address:row.address||'',terms:terms.terms,pdc,termOption:terms.termOption,customTerms:terms.customTerms,tinNumber:row.tin_number||'',brnNumber:row.business_registration_no||'',sstNumber:row.sst_number||'',msicCode:row.msic_code||'',businessActivity:row.business_activity||'',notes:row.notes||'',contacts:Array.isArray(contacts)?contacts:[],status:row.status||'active',createdAt:row.created_at||'',updatedAt:row.updated_at||''}
+ return {...staffPricing,id:row.id,companyId:row.company_id,customerEntityKey:row.customer_entity_key,company:row.company_name||'',quotationAssignedSaveName:row.quotation_assigned_save_name||'',classification:row.classification||'',pricingCategoryId:row.pricing_category_id||'',defaultQuotationTemplateId:row.default_quotation_template_id||'',assignedUserEmail:row.assigned_user_email||'',createdByEmail:row.created_by_email||'',distanceKm:Number(row.distance_km||0),companyPhone:row.company_phone||'',address:row.address||'',terms:terms.terms,pdc,termOption:terms.termOption,customTerms:terms.customTerms,tinNumber:row.tin_number||'',brnNumber:row.business_registration_no||'',sstNumber:row.sst_number||'',msicCode:row.msic_code||'',businessActivity:row.business_activity||'',notes:row.notes||'',contacts:Array.isArray(contacts)?contacts:[],status:row.status||'active',createdAt:row.created_at||'',updatedAt:row.updated_at||''}
 }
 function customerClient(){return window.KeySuiteAuth?.getClient?.()||null}
-function companyMasterCustomer(company){
- const days=Number(company?.term_days||0);
- const category=(window.KEYSUITE_SECURE_DATA?.categories||[]).find(x=>x.name===company?.category);
- return {id:newUuid(),companyId:currentAccess().company_id,company:String(company?.name||'').trim(),classification:'',pricingCategoryId:category?.id||'',assignedUserEmail:currentEmail(),createdByEmail:currentEmail(),distanceKm:Number(company?.delivery_distance||0),companyPhone:company?.phone||'',address:company?.address||'',terms:String(Math.max(0,Math.round(days||0))),pdc:false,tinNumber:company?.tin||'',brnNumber:company?.business_registration_no||'',sstNumber:company?.sst_no||'',msicCode:company?.msic_code||'',businessActivity:company?.business_activities||'',notes:'',contacts:[],status:'active'};
-}
-async function importCompanyMasters(client,rows){
- if(!isCustomerAdmin())return rows;
- const masters=window.KEYSUITE_SECURE_DATA?.companies||[];
- const hasMatch=company=>rows.some(row=>{const sameName=String(row.company||'').trim().toLowerCase()===String(company.name||'').trim().toLowerCase();const sameTin=company.tin&&row.tinNumber&&String(row.tinNumber).trim().toLowerCase()===String(company.tin).trim().toLowerCase();const sameBrn=company.business_registration_no&&row.brnNumber&&String(row.brnNumber).trim().toLowerCase()===String(company.business_registration_no).trim().toLowerCase();return sameName||sameTin||sameBrn});
- const missing=masters.filter(company=>company?.name&&!hasMatch(company));
- if(!missing.length)return rows;
- const payloads=missing.map(company=>remoteCustomerPayload(companyMasterCustomer(company)));
- const result=await client.from('ks_customers').insert(payloads).select('*');
- if(result.error){console.warn('Company master could not be added to Customers',result.error);return rows}
- return rows.concat((result.data||[]).map(normalizeCustomerRecord));
-}
 function remoteCustomerPayload(c){const days=normalizeCustomerTermsDays(c.terms);return {id:c.id,company_id:c.companyId||currentAccess().company_id,company_name:c.company,quotation_assigned_save_name:c.quotationAssignedSaveName||null,classification:c.classification||'',pricing_category_id:c.pricingCategoryId||null,default_quotation_template_id:c.defaultQuotationTemplateId||null,assigned_user_email:c.assignedUserEmail||currentEmail(),created_by_email:c.createdByEmail||currentEmail(),distance_km:Number(c.distanceKm||0),company_phone:c.companyPhone||'',address:c.address||'',payment_terms:window.KeySuitePaymentTerms.serialize(c),tin_number:c.tinNumber||'',business_registration_no:c.brnNumber||'',sst_number:c.sstNumber||'',msic_code:c.msicCode||'',business_activity:c.businessActivity||'',notes:c.notes||'',contacts:c.contacts||[],status:c.status||'active',updated_at:new Date().toISOString()}}
 async function loadSecureCustomers(){
- const client=customerClient();if(!client){customerSyncMode='local';customerSyncError='Secure customer connection is unavailable.';renderCustomerAccessNotice();return customers()}
+ const request=++customerRequest,scope=currentCompanyId()+'|'+currentEmail(),client=customerClient();
+ if(scope!==customerAccessScope){secureCustomers=[];customerAccessScope=scope}
+ const isCurrent=()=>request===customerRequest&&scope===currentCompanyId()+'|'+currentEmail();
+ if(!client){customerSyncMode='error';secureCustomers=[];customerSyncError='Secure customer connection is unavailable.';refreshAll();return []}
+ customerSyncMode='loading';
  try{
    const {data,error}=await client.from('ks_customers').select('*').eq('status','active').order('company_name');
+   if(!isCurrent())return customers();
    if(error)throw error;
-   let rows=(data||[]).map(normalizeCustomerRecord);
-   const local=store.get('ks_customers',[]);
-   if(!rows.length&&local.length){
-     const imported=local.map(c=>remoteCustomerPayload({...c,id:customerUuid(c.id),companyId:currentAccess().company_id,classification:c.classification||'',assignedUserEmail:currentEmail(),createdByEmail:currentEmail()}));
-     const result=await client.from('ks_customers').upsert(imported,{onConflict:'id'}).select('*');
-     if(!result.error)rows=(result.data||[]).map(normalizeCustomerRecord);
-   }
-   rows=await importCompanyMasters(client,rows);
+   const rows=(data||[]).map(normalizeCustomerRecord);
    secureCustomers=rows;customerSyncMode='supabase';customerSyncError='';store.set('ks_customers_backup_v105',rows);renderCustomerAccessNotice();window.dispatchEvent(new CustomEvent('keysuite-customers-changed',{detail:{customers:rows.slice()}}));refreshAll();return rows;
  }catch(error){
-   console.warn('Secure customers unavailable',error);customerSyncMode='local';customerSyncError=String(error?.message||error);renderCustomerAccessNotice();return customers();
+   if(!isCurrent())return customers();
+   console.warn('Secure customers unavailable',error);secureCustomers=[];customerSyncMode='error';customerSyncError=String(error?.message||error);
+   refreshAll();return [];
  }
 }
 async function saveCustomerRemote(c){
+ if(customerSyncMode==='error'||customerSyncMode==='loading')throw new Error('Reconnect to the customer database before saving.');
  const client=customerClient();if(customerSyncMode!=='supabase'||!client){let arr=store.get('ks_customers',[]),i=arr.findIndex(x=>x.id===c.id);if(i>=0)arr[i]=c;else arr.push(c);store.set('ks_customers',arr);return c}
  const existing=secureCustomers.find(x=>x.id===c.id),payload=remoteCustomerPayload(c);
  if(existing?.staffProfileId)delete payload.pricing_category_id;
@@ -657,12 +643,13 @@ async function updateCustomerPricingCategory(id,pricingCategoryId){
  return saveCustomerRemote({...customer,pricingCategoryId:pricingCategoryId||''});
 }
 async function archiveCustomerRemote(id){
+ if(customerSyncMode==='error'||customerSyncMode==='loading')throw new Error('Reconnect to the customer database before archiving.');
  const client=customerClient();if(customerSyncMode!=='supabase'||!client){store.set('ks_customers',customers().filter(x=>x.id!==id));return}
  const {error}=await client.from('ks_customers').update({status:'archived',updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error;secureCustomers=secureCustomers.filter(x=>x.id!==id);
 }
 function renderCustomerAccessNotice(){
  const box=$('customerAccessNotice');if(!box)return;
- if(customerSyncError){box.className='notice';box.innerHTML=`Secure customer database is not active: <b>${esc(customerSyncError)}</b><br>Run the V1.04 Supabase migration SQL. Temporary browser-only customer storage is being used.`;return}
+ if(customerSyncError){box.className='notice';box.textContent=`Secure customers unavailable. ${customerSyncError}`;return}
  if(customerSyncMode!=='supabase'){box.className='notice';box.textContent='Secure customers will load after login.';return}
  box.className='notice active-customer';box.innerHTML=isCustomerAdmin()?`<b>${esc(currentRole())}</b> access: you can view all customers under this company and assign them to users.`:`User access: you can view and update only customers assigned to <b>${esc(currentProfile().display_name||currentEmail())}</b>.`;
 }
@@ -738,7 +725,7 @@ function selectedQuotationCustomer(){
 function ensureQuotationPricingContext(action='continue'){
  if(!editingQuoteId&&!String(currentProfile().quotation_prefix||window.KeySuiteQuotationReferences?.getState?.().prefix||'').trim()){alert('No quotation prefix has been assigned. Please contact the Owner.');return false}
  const customer=selectedQuotationCustomer();
- if(!customer){showPage('quotation');$('qCustomer')?.focus();alert(`Select a customer before you ${action}. KeySuite cannot calculate the price without the customer's pricing category.`);return false}
+ if(!customer){showPage('quotation');$('qCompanyChoice')?.focus();alert(`Select a customer before you ${action}. KeySuite cannot calculate the price without the customer's pricing category.`);return false}
  if(!customer.pricingCategoryId){showPage('quotation');alert(`No Pricing Category is assigned to ${customer.company}. Open Key → Company & Pricing and assign a category before you ${action}.`);return false}
  return true;
 }
@@ -777,29 +764,42 @@ function startRecentCustomerIds(){
  return ids;
 }
 function closeStartCustomerMenu(){const menu=$('startCustomerMenu');if(menu)menu.hidden=true}
+function customerCompanyGroup(customerId){
+ return window.KeySuiteCustomerSelection.groups(customers()).find(group=>group.rows.some(row=>row.id===customerId));
+}
+function companyDefaultAccount(group, current){
+ return group?.rows.find(row=>row.id===current)||group?.rows[0];
+}
+function customerContactOptions(group,customerId){
+ return '<option value="">Select contact person</option>'+ (group?window.KeySuiteCustomerSelection.choices(group)
+   .filter(choice=>choice.index!==null||choice.row.id!==customerId)
+   .map(({row,index,label})=>`<option value="${esc(row.id===customerId?index:row.id+':'+(index??''))}">${esc(label)}</option>`).join(''):'');
+}
 function renderStartCustomerMenu(query=''){
  const menu=$('startCustomerMenu');if(!menu)return;
- const q=String(query||'').trim().toLowerCase();let arr=[],title='Recent Customers';
- if(q){title='Search Results';arr=customers().filter(c=>String(c.company||'').toLowerCase().includes(q)).slice(0,12)}
- else{arr=startRecentCustomerIds().map(id=>customers().find(c=>c.id===id)).filter(Boolean).slice(0,8);if(!arr.length){title='Customers';arr=customers().slice().sort((a,b)=>String(a.company||'').localeCompare(String(b.company||''))).slice(0,8)}}
- const rows=arr.map(c=>`<button type="button" class="start-customer-option" data-start-customer-id="${esc(c.id)}"><b>${esc(c.company)}</b><small>${esc(c.classification||'Other')}${c.terms!=null?` · ${esc(formatCustomerTerms(c))}`:''}</small></button>`).join('');
+ const q=String(query||'').trim().toLowerCase(), groups=window.KeySuiteCustomerSelection.groups(customers());
+ const recent=[...new Set(startRecentCustomerIds().map(id=>groups.find(group=>group.rows.some(row=>row.id===id))).filter(Boolean))];
+ const title=q?'Search Results':recent.length?'Recent Customers':'Customers';
+ const found=(q?groups.filter(group=>group.rows.some(row=>row.company.toLowerCase().includes(q))):recent.length?recent:groups).slice(0,q?12:8);
+ const rows=found.map(group=>`<button type="button" class="start-customer-option" data-start-customer-id="${esc(companyDefaultAccount(group,startCustomerId()).id)}"><b>${esc(group.label)}</b></button>`).join('');
  menu.innerHTML=`<div class="start-customer-menu-title">${esc(title)}</div>${rows||'<div class="start-customer-empty">No matching customer.</div>'}<button type="button" class="start-new-customer" id="startNewCustomerMenu">+ New Customer</button>`;
  menu.hidden=false;
- menu.querySelectorAll('[data-start-customer-id]').forEach(button=>button.addEventListener('click',async()=>{const id=button.dataset.startCustomerId||'';if($('startCustomer'))$('startCustomer').value=id;await switchDashboardCustomer(id);closeStartCustomerMenu()}));
+ menu.querySelectorAll('[data-start-customer-id]').forEach(button=>button.addEventListener('click',async()=>{await switchDashboardCustomer(button.dataset.startCustomerId||'');closeStartCustomerMenu()}));
  menu.querySelector('#startNewCustomerMenu')?.addEventListener('click',()=>{closeStartCustomerMenu();showPage('customers');openNewCustomer()});
 }
 function refreshStartContacts(customerId,preferred){
  const select=$('startContact');if(!select)return;
- const customer=customers().find(x=>x.id===String(customerId||'')),contacts=customer?.contacts||[];
+ const group=customerCompanyGroup(String(customerId||''));
  const wanted=preferred!==undefined?String(preferred??''):String($('qContact')?.value||'');
- select.innerHTML='<option value="">Select contact person</option>'+contacts.map((x,i)=>`<option value="${i}">${esc(quotationContactName(x))}</option>`).join('');
- if(wanted!==''&&Number(wanted)<contacts.length)select.value=wanted;else if(String($('qContact')?.value||'')!==''&&Number($('qContact').value)<contacts.length)select.value=String($('qContact').value);else select.value='';
- select.disabled=!customer;updateDashboardStartSummary();
+ select.innerHTML=customerContactOptions(group,customerId);
+ select.value=wanted;
+ select.disabled=!group;updateDashboardStartSummary();
 }
 function syncStartCustomer(customerId){
  const hidden=$('startCustomer');if(!hidden)return;
  const id=customerId===undefined?($('qCustomer')?.value||quotationPricingCustomerId||''):String(customerId||'');
  hidden.value=id;
+ if($('qCompanyChoice'))$('qCompanyChoice').value=customerCompanyGroup(id)?.key||'';
  if(String(window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__??'')!==id){
    window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__=id;
    try{window.dispatchEvent(new CustomEvent('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',{detail:{customerId:id}}))}catch(_){}
@@ -866,6 +866,7 @@ function setControlLocked(el,locked,customerStyle=false){
 function updateQuotationCustomerLock(){
  const locked=isQuotationSealed()||quoteHasItems();
  setControlLocked($('qCustomer'),locked,true);setControlLocked($('qContact'),locked,true);setControlLocked($('qPrintedCompany'),locked,true);setControlLocked($('qPrintedContact'),locked,true);
+ setControlLocked($('qCompanyChoice'),locked,true);
  if($('qCustomer'))$('qCustomer').title=locked?'Customer is locked after the first item is added. Remove all items to change it.':'';
  if($('qContact'))$('qContact').title=locked?'Customer Name is locked after the first item is added.':'';
  if($('qPrintedCompany'))$('qPrintedCompany').title=locked?'Printed Customer is locked after the first item is added.':'';
@@ -1054,20 +1055,15 @@ function showCustomerDetail(id){
 function refreshCustomerList(){
  const query=($('customerSearch')?.value||'').trim().toLowerCase();
  const arr=customers().filter(c=>{
-   const text=[c.company,c.companyPhone,c.tinNumber,c.brnNumber,customerOwnerName(c.assignedUserEmail),c.classification,...(c.contacts||[]).flatMap(x=>[x.name,x.phone,x.email])].join(' ').toLowerCase();
+   const text=[c.company,c.companyPhone,c.tinNumber,c.brnNumber,customerOwnerName(c.assignedUserEmail),...(c.contacts||[]).flatMap(x=>[x.name,x.phone,x.email])].join(' ').toLowerCase();
    return !query||text.includes(query);
  });
- const companies=new Map();
- for(const customer of arr){
-   const key=String(customer.company||'').trim().replace(/\s+/g,' ').toLowerCase()||customer.id;
-   if(!companies.has(key))companies.set(key,[]);
-   companies.get(key).push(customer);
- }
+ const companies=window.KeySuiteCustomerSelection.groups(arr);
  const customerButton=(c,grouped)=>`<button type="button" class="customer-item ${c.id===viewedCustomerId?'selected':''}" data-view-c="${esc(c.id)}">
  ${grouped?'':`<b>${esc(c.company)}</b>`}<span class="muted">${esc(c.classification||'Other')} · ${esc(customerOwnerName(c.assignedUserEmail))} · ${esc(formatMYPhone(c.companyPhone)||c.tinNumber||`${(c.contacts||[]).length} contact(s)`)}</span>
  </button>`;
- $('customerListPanel').innerHTML=[...companies.values()].map(group=>group.length===1?customerButton(group[0],false):
-   `<div class="customer-company-group" role="group" aria-label="${esc(group[0].company)}"><b>${esc(group[0].company)}</b>${group.map(c=>customerButton(c,true)).join('')}</div>`
+ $('customerListPanel').innerHTML=companies.map(group=>group.rows.length===1?customerButton(group.rows[0],false):
+   `<div class="customer-company-group" role="group" aria-label="${esc(group.label)}"><b>${esc(group.label)}</b>${group.rows.map(c=>customerButton(c,true)).join('')}</div>`
  ).join('')||'<p class="muted">No matching customers.</p>';
  document.querySelectorAll('[data-view-c]').forEach(b=>b.onclick=()=>{showCustomerDetail(b.dataset.viewC);refreshCustomerList()});
 }
@@ -1075,6 +1071,7 @@ function refreshCustomers(){
  refreshCustomerList();
  const arr=customers(),opts='<option value="">Select customer</option>'+arr.map(c=>`<option value="${c.id}">${esc(c.company)}</option>`).join('');
  const old=$('qCustomer').value||quotationPricingCustomerId||'';$('qCustomer').innerHTML=opts;$('qCustomer').value=old;
+ $('qCompanyChoice')?.replaceChildren(new Option('Select customer',''),...window.KeySuiteCustomerSelection.groups(arr).map(group=>new Option(group.label,group.key)));
  if($('startCustomer'))$('startCustomer').value=old;
  refreshQuotationContacts();syncStartCustomer(old);
  if(viewedCustomerId&&$('customerDetail').style.display!=='none')showCustomerDetail(viewedCustomerId);
@@ -1123,8 +1120,8 @@ function refreshQuotationContacts(){
  const c=customers().find(x=>x.id===customerId);
  const old=$('qContact')?.value||'';
  const contacts=c?.contacts||[];
- $('qContact').innerHTML='<option value="">Select contact person</option>'+contacts.map((x,i)=>`<option value="${i}">${esc(quotationContactName(x))}</option>`).join('');
- if(old && Number(old)<contacts.length)$('qContact').value=old;
+ $('qContact').innerHTML=customerContactOptions(customerCompanyGroup(customerId),customerId);
+ if(old!=='' && /^\d+$/.test(old) && Number(old)<contacts.length)$('qContact').value=old;
  else if(contacts.length)$('qContact').value='0';
  if(c&&$('qPrintedCompany')&&!$('qPrintedCompany').value)$('qPrintedCompany').value=c.company||'';
  const contact=$('qContact').value===''?{}:contacts[Number($('qContact').value)]||{};
@@ -2428,6 +2425,12 @@ $('historyYearMonthOptions')?.addEventListener('change',event=>{if(!event.target
 $('historyYearMonthOptions')?.addEventListener('click',event=>{const button=event.target.closest('[data-history-year-action]');if(!button)return;event.preventDefault();const checked=button.dataset.historyYearAction==='select',year=button.dataset.historyYear;document.querySelectorAll(`#historyYearMonthOptions input[data-history-year="${year}"]`).forEach(input=>input.checked=checked);historyPeriodSummary();scheduleHistoryFilter()});
 document.querySelectorAll('[data-history-period-action]').forEach(button=>button.addEventListener('click',()=>{const checked=button.dataset.historyPeriodAction==='select';document.querySelectorAll('#historyYearMonthOptions input[data-history-period]').forEach(input=>input.checked=checked);historyPeriodSummary();scheduleHistoryFilter()}));
 $('clearHistoryFilters')?.addEventListener('click',()=>{document.querySelectorAll('#historyYearMonthOptions input[data-history-period]').forEach(input=>input.checked=false);['historySearch','historyCustomer','historyUser'].forEach(id=>{const node=$(id);if(node)node.value=''});historyPeriodSummary();scheduleHistoryFilter()});
+$('qCompanyChoice')?.addEventListener('change',event=>{
+ if(!canEditQuotation(true)||quoteHasItems()){syncStartCustomer();return}
+ const group=window.KeySuiteCustomerSelection.groups(customers()).find(entry=>entry.key===event.target.value);
+ $('qCustomer').value=companyDefaultAccount(group,$('qCustomer').value)?.id||'';
+ $('qCustomer').dispatchEvent(new Event('change',{bubbles:true}));
+});
 $('qCustomer').addEventListener('change',()=>{
  if(!canEditQuotation(true)){syncStartCustomer(quotationPricingCustomerId||'');return}
  if(quoteHasItems()){alert('Remove all quotation items before changing the customer.');$('qCustomer').value=quotationPricingCustomerId||'';syncStartCustomer(quotationPricingCustomerId||'');return}
@@ -2461,18 +2464,28 @@ $('startCustomerClear')?.addEventListener('click',()=>{
  closeStartCustomerMenu();
 });
 document.addEventListener('click',event=>{if(!$('startCustomerPicker')?.contains(event.target))closeStartCustomerMenu()});
-$('qContact').addEventListener('change',()=>{
- const c=customers().find(x=>x.id===$('qCustomer').value),contact=(c?.contacts||[])[Number($('qContact').value)]||{};
- if($('qPrintedContact'))$('qPrintedContact').value=quotationContactName(contact);
- updateQuotationContactInfo();syncStartContact();if(viewedCustomerId)showCustomerDetail(viewedCustomerId)
-});
-$('startContact')?.addEventListener('change',()=>{
+async function chooseQuotationContact(raw, fromDashboard){
  if(!canEditQuotation(true)){syncStartContact();return}
- const value=$('startContact').value||'';if($('qContact'))$('qContact').value=value;
- const c=customers().find(x=>x.id===$('qCustomer').value),contact=(c?.contacts||[])[Number(value)]||{};
+ let value=raw;
+ if(raw.includes(':')){
+   const [id,index]=raw.split(':');
+   if(!customerCompanyGroup($('qCustomer').value)?.rows.some(row=>row.id===id)){refreshQuotationContacts();syncStartContact();return}
+   if(fromDashboard&&quoteHasItems()){if(!await switchDashboardCustomer(id))return}
+   else{
+     if(quoteHasItems()){refreshQuotationContacts();syncStartContact();return}
+     $('qCustomer').value=id;
+     $('qCustomer').dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   value=index;
+ }
+ $('qContact').value=value;
+ const c=customers().find(x=>x.id===$('qCustomer').value),contact=value===''?{}:(c?.contacts||[])[Number(value)]||{};
  if($('qPrintedContact'))$('qPrintedContact').value=value===''?'':quotationContactName(contact);
  updateQuotationContactInfo();syncStartContact();
-});
+ if(viewedCustomerId)showCustomerDetail(viewedCustomerId);
+}
+$('qContact').addEventListener('change',event=>void chooseQuotationContact(event.target.value,false));
+$('startContact')?.addEventListener('change',event=>void chooseQuotationContact(event.target.value,true));
 $('customerPdc')?.addEventListener('change',syncCustomerPdcUi);
 document.querySelectorAll('[data-customer-term]').forEach(box=>box.addEventListener('change',()=>{if(box.checked)document.querySelectorAll('[data-customer-term]').forEach(other=>{if(other!==box)other.checked=false});syncCustomerPdcUi()}));
 $('companyPhone').addEventListener('blur',()=>$('companyPhone').value=formatMYPhone($('companyPhone').value));
@@ -2641,7 +2654,7 @@ window.KeySuiteApp={
  selectCustomerForQuotation,
  hydrateQuoteItemCapacity,syncQuoteCapacityDescription,focusQuoteItem:focusNewQuoteItem,
  brandedQuotationDescription,captureQuotationItemOriginal,
- addExternalQuoteItem(data){data=window.KeySuiteCommercialIdentity?.stamp(data||{})||data;if(!canEditQuotation(true))return null;const rows=[...document.querySelectorAll('.quote-item')],first=rows[0],empty=rows.length===1&&first&&!first.querySelector('.item-model').value&&!first.querySelector('.item-description').value&&!Number(first.querySelector('.item-price').value||0),coupling=isCouplingQuoteData(data||{}),motor=!coupling&&isMotorQuoteData(data||{}),noCapacity=!coupling&&(motor||isNoCapacityQuoteData(data||{}));if(empty)first.remove();const row=quoteItemRow(data||{});if(data?.pumpData)row.dataset.pumpData=JSON.stringify(data.pumpData);if(data?.motorData)row.dataset.motorData=JSON.stringify(data.motorData);if(data?.pricingSource)row.dataset.pricingSource=typeof data.pricingSource==='string'?data.pricingSource:JSON.stringify(data.pricingSource);if(data?.couplingData)row.dataset.couplingData=JSON.stringify(data.couplingData);const incomingCapacity=capacityStateFromData(data||{},data?.description||'');row.querySelector('.item-model').value=coupling?normalizeCouplingQuoteModel(data.model||'',data):noCapacity?stripQuotationBrand(data.model||''):capacityModelText(data.model||'',incomingCapacity);row.querySelector('.item-qty').value=data.qty||1;row.querySelector('.item-price').value=Number(data.unitPrice||0).toFixed(2);row.querySelector('.item-description').value=coupling?shaftText(data.description||'',shaftStateFromData(data,data.description||'')):motor?normalizeMotorQuotationDescription(data.description||''):normalizeDescriptionIndentation(stripQuotationBrand(data.description||''));if(coupling)syncQuoteShaftDescription(row);else if(!noCapacity)applyQuoteCapacityData(row,data||{});
+ addExternalQuoteItem(data){if(typeof data?.description==='string'&&!data.manualItem&&!data.descriptionManuallyEdited)data={...data,description:window.KeySuiteQuotationDescription.generated(data.description)};data=window.KeySuiteCommercialIdentity?.stamp(data||{})||data;if(!canEditQuotation(true))return null;const rows=[...document.querySelectorAll('.quote-item')],first=rows[0],empty=rows.length===1&&first&&!first.querySelector('.item-model').value&&!first.querySelector('.item-description').value&&!Number(first.querySelector('.item-price').value||0),coupling=isCouplingQuoteData(data||{}),motor=!coupling&&isMotorQuoteData(data||{}),noCapacity=!coupling&&(motor||isNoCapacityQuoteData(data||{}));if(empty)first.remove();const row=quoteItemRow(data||{});if(data?.pumpData)row.dataset.pumpData=JSON.stringify(data.pumpData);if(data?.motorData)row.dataset.motorData=JSON.stringify(data.motorData);if(data?.pricingSource)row.dataset.pricingSource=typeof data.pricingSource==='string'?data.pricingSource:JSON.stringify(data.pricingSource);if(data?.couplingData)row.dataset.couplingData=JSON.stringify(data.couplingData);const incomingCapacity=capacityStateFromData(data||{},data?.description||'');row.querySelector('.item-model').value=coupling?normalizeCouplingQuoteModel(data.model||'',data):noCapacity?stripQuotationBrand(data.model||''):capacityModelText(data.model||'',incomingCapacity);row.querySelector('.item-qty').value=data.qty||1;row.querySelector('.item-price').value=Number(data.unitPrice||0).toFixed(2);row.querySelector('.item-description').value=coupling?shaftText(data.description||'',shaftStateFromData(data,data.description||'')):motor?normalizeMotorQuotationDescription(data.description||''):normalizeDescriptionIndentation(stripQuotationBrand(data.description||''));if(coupling)syncQuoteShaftDescription(row);else if(!noCapacity)applyQuoteCapacityData(row,data||{});
  window.KeySuiteCommercialIdentity?.applyToRow(row);
  captureQuotationItemOriginal(row,{replace:true});calcTotal();refreshItemExportButtons();focusNewQuoteItem(row);return row;},
  ensureQuotationPricingContext,ensureQuotationSourcePricing,

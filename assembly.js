@@ -204,8 +204,9 @@ function customerMotorLine(text){
  return String(text||'').replace(/(\bMotor\s*\([^\n]*?\))\s+Model:[^\r\n]*/gi,'$1');
 }
 function pumpsetMotorLine(motor){
- const description=normalizeDescriptionIndentation(motor.description||'').trim();
+ let description=normalizeDescriptionIndentation(motor.description||'').trim();
  if(motor.descriptionManuallyEdited)return description;
+ description=window.KeySuiteQuotationDescription?.generated(description)??description;
  const lines=description.split('\n');
  const spec=lines.map(line=>line.match(/((?:(?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?)\s*(?:HP|kW)\b.*?\bMotor\b(?:\s*\([^)]*\))?)/i)).find(Boolean);
  if(spec)return 'c/w\t'+spec[1];
@@ -257,7 +258,7 @@ function rebuildDescription(d=current){
  const completed=completedPumpsetDescription(d);
  const body=completed||orderedItems(d).map(item=>{
    const text=stripCapacityDescription(String(item.description||'').trimEnd());
-   return item.descriptionManuallyEdited?text:customerMotorLine(text);
+   return item.descriptionManuallyEdited?text:customerMotorLine(window.KeySuiteQuotationDescription?.generated(text)??text);
  }).filter(Boolean).join('\n');
  d.description=applyAssemblyCapacity(body,d);
  d.description=normalizeDescriptionIndentation(d.description);
@@ -685,7 +686,7 @@ function renderQuoteFields(){
 }
 function render(){
  if(!current||current.assembly_type!==type||current.quote_session_id!==quoteSessionId())current=currentSessionDrafts(type)[0]||blank(type);const currentIndex=drafts.findIndex(draft=>draft.id===current.id);current=normalize(current);if(currentIndex>=0)drafts[currentIndex]=current;const qCustomer=quoteCustomerId();if(qCustomer)current.customer_id=qCustomer;syncAutomaticComponents(current);if(!current.description_manual)rebuildDescription(current);current.description=normalizeDescriptionIndentation(current.description);
- $('assemblyBuilderTitle').textContent=type==='system'?'System':'Pumpset';if($('newAssemblyDraft'))$('newAssemblyDraft').style.display=type==='system'?'none':'inline-flex';if($('assemblyToSystem'))$('assemblyToSystem').style.display=type==='pumpset'?'inline-flex':'none';$('assemblyDescription').value=current.description||'';$('assemblyDescriptionLabel').textContent=type==='system'?'System Description':'Pumpset Description';$('assemblyCustomer').innerHTML='<option value="">No quotation customer selected</option>'+customers().map(c=>`<option value="${esc(c.id)}">${esc(c.company)}</option>`).join('');$('assemblyCustomer').value=current.customer_id||'';$('assemblyCustomer').disabled=true;if($('assemblyStatus'))$('assemblyStatus').value=current.status||'draft';$('assemblyNotice').textContent=qCustomer?'Customer is locked to the active Quotation selection. The Coupling, KeyPLC panel, Manifold and Tank are selected automatically from the Pump and Motor BOM, connection data and shut-off head.':'Select a customer in Dashboard or Quotation first. Assembly customer cannot be entered manually.';renderQuoteFields();renderList();renderItems();renderDescriptionPreview()
+ $('assemblyBuilderTitle').textContent=type==='system'?'System':'Pumpset';if($('newAssemblyDraft'))$('newAssemblyDraft').style.display=type==='system'?'none':'inline-flex';if($('assemblyToSystem'))$('assemblyToSystem').style.display=type==='pumpset'?'inline-flex':'none';$('assemblyDescription').value=current.description||'';$('assemblyDescriptionLabel').textContent=type==='system'?'System Description':'Pumpset Description';$('assemblyCustomer').innerHTML='<option value="">No quotation customer selected</option>'+customers().filter(c=>String(c.id)===String(current.customer_id)).map(c=>`<option value="${esc(c.id)}">${esc(c.company)}</option>`).join('');$('assemblyCustomer').value=current.customer_id||'';$('assemblyCustomer').disabled=true;if($('assemblyStatus'))$('assemblyStatus').value=current.status||'draft';$('assemblyNotice').textContent=qCustomer?'Customer is locked to the active Quotation selection. The Coupling, KeyPLC panel, Manifold and Tank are selected automatically from the Pump and Motor BOM, connection data and shut-off head.':'Select a customer in Dashboard or Quotation first. Assembly customer cannot be entered manually.';renderQuoteFields();renderList();renderItems();renderDescriptionPreview()
 }
 async function open(t){type=t;currentPinned=false;window.KeySuiteApp?.showPage?.('assemblyBuilder');if(!loaded)await load();if(!current||current.assembly_type!==type||current.quote_session_id!==quoteSessionId())current=currentSessionDrafts(type).find(x=>x.status==='draft')||currentSessionDrafts(type)[0]||blank(type);render()}
 function routeItem(item={}){const level=String(item.assemblyLevel||item.assembly_level||'').toUpperCase();const section=String(item.assemblySection||item.assembly_section||'').toLowerCase();if(level==='COMPLETE_PUMPSET'||section==='pumpset')return {type:'system',section:'pumpset'};if(['pump','motor','coupling','baseplate'].includes(section))return {type:'pumpset',section};if(['control_panel','manifold','tank'].includes(section))return {type:'system',section};const model=String(item.model||'');if(/^CHC\b/i.test(model))return {type:'system',section:'pumpset'};if(/^ES\b/i.test(model))return {type:'pumpset',section:'pump'};if(/tank|gws/i.test(model+' '+(item.description||'')))return {type:'system',section:'tank'};return null}
@@ -763,7 +764,7 @@ async function toQuotation(){
    manual_override:!!draft.quote_price_manual,carried_final_price:!reason,calculated_price:reason?null:unitPrice};
  const capacityValue=String(draft.capacity_value||'').trim(),headValue=String(draft.head_value||'').trim();
  const row=await window.KeySuiteManualPrice.quote({model:draft.model_item||draft.name||'',qty:Number(draft.quote_qty||1),
-   unitPrice,description,unit:'set',sourceType:type,brands:window.quoteItemBrands?.({items:draft.items})||[],pricingSource,
+   unitPrice,description,descriptionManuallyEdited:!!draft.description_manual||draft.items.some(item=>item.descriptionManuallyEdited),unit:'set',sourceType:type,brands:window.quoteItemBrands?.({items:draft.items})||[],pricingSource,
    displayCapacity:!!draft.display_capacity,capacityValue,capacityUnit:draft.capacity_unit||'m³/hr',headValue,headUnit:draft.head_unit||'Mtr'},
    reason,{customerId:draft.customer_id});
  if(!row)return;

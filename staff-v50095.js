@@ -3,6 +3,7 @@
   const pageId = 'staffManagement';
   const byId = id => document.getElementById(id);
   const permitted = key => window.KeySuitePermissions?.level?.(key) === 'full';
+  const canDelete = () => String(window.KEYSUITE_ACCESS?.role || '').toLowerCase() === 'owner' && permitted('delete_staff');
   const active = () => byId(pageId)?.classList.contains('active') && permitted('view_staff');
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -65,7 +66,7 @@
         const account = people.get(profile.user_id);
         return `<li><div><strong>${escape(profile.staff_name)}</strong><div class="muted">${escape(account?.email || 'Account unavailable')}</div></div><div>
           <button class="btn secondary" type="button" data-staff-edit="${escape(profile.id)}">${permitted('edit_staff') ? 'Edit' : 'View'}</button>
-          ${permitted('delete_staff') ? `<button class="btn secondary" type="button" data-staff-delete="${escape(profile.id)}">Delete</button>` : ''}
+          ${canDelete() ? `<button class="btn secondary" type="button" data-staff-delete="${escape(profile.id)}">Delete</button>` : ''}
         </div></li>`;
       }).join('')}</ul>` : '<p>No Staff profiles yet.</p>';
       byId('staffAdd').hidden = !permitted('add_staff');
@@ -135,22 +136,14 @@
     const token = generation;
     const submit = byId('staffProfileForm')?.querySelector('button[type=submit]');
     if (submit) submit.disabled = true;
-    status(action === 'delete' ? 'Deleting…' : 'Saving…');
+    status('Saving…');
     try {
       await request(action, profile, payload);
       if(window.KeySuiteStaffCustomerPricing)await window.KeySuiteStaffCustomerPricing.refresh();
       if (token === generation && active()) await load();
     } catch (error) {
       if (token === generation && active()) {
-        if (action === 'delete' && error.code === '23503' &&
-            /ks_customers_staff_pricing_profile_id_fkey/.test(error.message || '')) {
-          const linked = window.KeySuiteApp?.getCustomers?.().filter(customer => customer.staffProfileId === profile.id) || [];
-          const names = [...new Set(linked.map(customer => customer.company).filter(Boolean))];
-          const customerList = names.length ? ` Visible linked records include ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and others' : ''}.` : '';
-          status(`Cannot delete ${profile.staff_name} while customer pricing is linked to this Staff profile.${customerList}`);
-          return;
-        }
-        status(error.message || (action === 'delete' ? 'Unable to delete the Staff profile.' : 'Unable to save the Staff profile.'));
+        status(error.message || 'Unable to save the Staff profile.');
         if (error.code === '42501') {
           clear();
           status('Staff access denied.');
@@ -162,6 +155,56 @@
     }
   }
 
+  async function confirmDeletion(profile) {
+    if (!active() || !canDelete() || busy) return;
+    busy = true;
+    const token = generation;
+    const invoke = async confirmation => {
+      const client = window.KeySuiteAuth?.getClient?.();
+      if (!client) throw Error('Sign in to manage Staff profiles.');
+      const {data: result,error} = await client.rpc('keysuite_retire_staff_profile_v50103', {
+        p_id:profile.id,p_revision:profile.revision,p_confirmation:confirmation
+      });
+      if (['PGRST202','42883'].includes(error?.code)) throw Error('Staff deletion requires the V5.01.03 database migration.');
+      if (error) throw error;
+      return result;
+    };
+    const dialog = document.createElement('dialog');
+    try {
+      status('Checking linked customers…');
+      const preview = await invoke(null);
+      if (token !== generation || !active() || !canDelete()) return;
+      dialog.setAttribute('aria-labelledby','staffDeleteTitle');
+      dialog.style.maxWidth = 'min(620px, 92vw)';
+      dialog.innerHTML = `<form method="dialog">
+        <h2 id="staffDeleteTitle">Delete Staff pricing profile for ${escape(preview.name)}?</h2>
+        <p>${escape(preview.count)} linked customer record(s)</p>
+        ${preview.count ? `<ul style="max-height:35vh;overflow:auto">${preview.customers.map(customer =>
+          `<li>${escape(customer.name)} · ${escape(customer.mode)} · ${escape(customer.status)} <small>(${escape(customer.id)})</small></li>`).join('')}</ul>` : ''}
+        <p>Live customers will keep their current effective pricing as Fixed. Existing Fixed pricing will be retained. The login, customer assignments, contacts and quotations will be retained.</p>
+        <div class="actions"><button class="btn secondary" value="cancel" autofocus>Cancel</button>
+        <button class="btn danger" value="delete">Confirm Delete</button></div>
+      </form>`;
+      document.body.append(dialog);
+      status('');
+      const confirmed = await new Promise(resolve => {
+        dialog.addEventListener('close',() => resolve(dialog.returnValue === 'delete'),{once:true});
+        dialog.showModal();
+      });
+      if (!confirmed || token !== generation || !active() || !canDelete()) return;
+      status('Deleting Staff pricing profile…');
+      const result = await invoke(preview.confirmation);
+      if (result?.deleted !== true) throw Error('The database did not confirm Staff profile deletion.');
+      if (window.KeySuiteStaffCustomerPricing) await window.KeySuiteStaffCustomerPricing.refresh();
+      if (token === generation && active()) await load();
+    } catch (error) {
+      if (token === generation && active()) status(error.message || 'Unable to delete the Staff pricing profile.');
+    } finally {
+      dialog.remove();
+      if (token === generation) busy = false;
+    }
+  }
+
   byId('staffAdd').onclick = () => openEditor();
   byId('staffProfileList').onclick = event => {
     if (!active() || !data || busy) return;
@@ -169,7 +212,7 @@
     const profile = data.profiles.find(p => p.id === (button?.dataset.staffEdit || button?.dataset.staffDelete));
     if (!profile) return;
     if (button.dataset.staffEdit) openEditor(profile);
-    else if (permitted('delete_staff') && window.confirm(`Delete the Staff profile for ${profile.staff_name}?`)) mutate('delete', profile);
+    else void confirmDeletion(profile);
   };
   window.addEventListener('KEYSUITE_PAGE_CHANGED', event => {
     if (event.detail?.page === pageId) load();

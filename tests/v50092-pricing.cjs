@@ -28,7 +28,7 @@ const load=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.alert=message=>alerts.push(message);
-  for(const file of ['product-family-registry-v50047.js','component-prices-v50011.js','pricing.js','motor.js','commercial-identity.js','assembly.js','costing-audit-v50032.js','manual-price-v50011.js'])w.eval(load(file));
+  for(const file of ['customer-selection.js','quotation-description.js','product-family-registry-v50047.js','component-prices-v50011.js','pricing.js','motor.js','commercial-identity.js','assembly.js','costing-audit-v50032.js','manual-price-v50011.js'])w.eval(load(file));
   const pricing=w.KeySuitePricing;
   pricing.init(data,{role:'owner'});
   w.KeySuiteMotor.init(data,{role:'owner'});

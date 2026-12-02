@@ -56,6 +56,8 @@ async function run(){
         checkPriceAccess:async()=>window.fixturePriceAllowed!==false};
     },models);
     await script('product-family-registry-v50047.js');
+    await script('customer-selection.js');
+    await script('quotation-description.js');
     await script('pricing.js');
     await script('commercial-identity.js');
     await script('manual-price-v50011.js');

@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.01.02</title>
-  <script src="release-version.js?v=50102"></script>
+  <title>KeySuite V5.01.03</title>
+  <script src="release-version.js?v=50103"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -206,7 +206,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     }
     .pricing-category-select-row select{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
     .pricing-category-select-row .btn{max-width:100%;white-space:nowrap;box-sizing:border-box}
-    #pricingCompanySelect.pricing-customer-unassigned{border-color:#dc2626;background:#fff1f2;color:#991b1b;font-weight:700;box-shadow:0 0 0 3px rgba(220,38,38,.10)}
+    .customer-account-picker{display:grid;gap:8px}
+    select[hidden]{display:none!important}
+    .customer-account-picker .pricing-customer-unassigned{border-color:#dc2626;background:#fff1f2;color:#991b1b;font-weight:700;box-shadow:0 0 0 3px rgba(220,38,38,.10)}
     @media(max-width:560px){
       .pricing-category-select-row{grid-template-columns:1fr}
       .pricing-category-select-row .btn{width:100%}
@@ -678,7 +680,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.01.02</small></div>
+    <div class="auth-brand">KeySuite<small>V5.01.03</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -694,7 +696,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.02</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.03</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -720,7 +722,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.01.02</div>
+    <div class="suite-version">KeySuite V5.01.03</div>
   </aside>
 
   <main>
@@ -1045,7 +1047,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <div id="productBaseplateEsPanel" hidden>
         <div class="key-back-row"><button class="btn secondary" type="button" id="productBaseplateBack">← Baseplate</button></div>
         <div class="card">
-          <div class="page-title-row" style="margin-bottom:4px"><div><h2 id="productBaseplateFamilyTitle" style="margin:0">ES Baseplate</h2></div><div class="actions"><button class="btn action-assembly" type="button" id="productBaseplateAssembly">Assembly</button><button class="btn action-quote" type="button" id="productBaseplateQuote">Add to Quote</button></div></div>
+          <div class="page-title-row" style="margin-bottom:4px"><div><h2 id="productBaseplateFamilyTitle" style="margin:0">ES Baseplate</h2></div><div class="actions ks-unified-actions"><button class="btn action-assembly" type="button" id="productBaseplateAssembly">Assembly</button><button class="btn action-quote" type="button" id="productBaseplateQuote">Quote</button></div></div>
           <div class="muted" id="productBaseplateCalcHelp" style="margin-bottom:12px;font-size:12px">Select Pump Series / Pump Model / Motor HP / Pole. Baseplate Size / Length / Width fill automatically; manual changes are highlighted. ES fabrication quantities are fixed.</div>
           <div class="baseplate-es-reference-grid" aria-label="ES Baseplate reference selection">
             <div><label for="productBaseplateEsSeries">Pump Series</label><select id="productBaseplateEsSeries"><option value="">Select</option></select></div>
@@ -1286,7 +1288,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="customer-summary" id="customerSummary">Customer details</div>
         <div class="customer-card-body">
         <div class="form-grid">
-          <div><label>Customer</label><select id="qCustomer"></select></div>
+          <div><label for="qCompanyChoice">Customer</label><select id="qCompanyChoice"></select><select id="qCustomer" hidden></select></div>
           <div><label>Customer Name</label><select id="qContact"></select></div>
           <input id="qPrintedCompany" type="hidden">
           <input id="qPrintedContact" type="hidden">
@@ -2401,7 +2403,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="permissions.js?v=50095"></script>
 <script src="v40407-role-authority.js?v=50100"></script>
 <script src="applications.js?v=409"></script>
-<script src="assembly.js?v=50101"></script>
+<script src="assembly.js?v=50103"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2410,15 +2412,17 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="kv-price-data-v50017.js?v=50069"></script>
 <script src="pdf-optimization.js?v=50056"></script>
 <script src="payment-terms.js?v=50082"></script>
-<script src="commercial-identity.js?v=50102"></script>
+<script src="commercial-identity.js?v=50103"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="app.js?v=50102"></script>
+<script src="customer-selection.js?v=50103"></script>
+<script src="quotation-description.js?v=50103"></script>
+<script src="app.js?v=50103"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50095"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
 <script src="manual-price-v50011.js?v=50101"></script>
 <script src="product-family-registry-v50047.js?v=50100"></script>
-<script src="pricing.js?v=50101"></script>
+<script src="pricing.js?v=50103"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
 <script src="categories.js?v=50100"></script>
@@ -2450,11 +2454,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=50101"></script>
 <script src="roles.js?v=50101"></script>
-<script src="staff-v50095.js?v=50102"></script>
+<script src="staff-v50095.js?v=50103"></script>
 <script src="staff-customer-pricing-v50100.js?v=50101"></script>
-<script src="motor.js?v=50102"></script>
-<script src="coupling.js?v=50102"></script>
-<script src="baseplate.js?v=50102"></script>
+<script src="motor.js?v=50103"></script>
+<script src="coupling.js?v=50103"></script>
+<script src="baseplate.js?v=50103"></script>
 <script src="quotation-templates.js?v=409"></script>
 
 <dialog id="quotationTemplateDialog" class="ks-dialog template-dialog">
@@ -2510,9 +2514,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
   </div>
 </dialog>
 <script src="v394411-product-curve.js?v=50081" data-keysuite-loaded="1"></script>
-<script src="company-settings.js?v=50100"></script>
-<script src="keyai.js?v=50060"></script>
-<script src="keylab.js?v=41406"></script>
+<script src="company-settings.js?v=50103"></script>
+<script src="keyai.js?v=50103"></script>
+<script src="keylab.js?v=50103"></script>
 <script src="stock-source-v50088.js?v=50101"></script>
 <script src="auth.js?v=50100"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
@@ -2557,13 +2561,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50102"></script>
+<script src="v41200-bootstrap.js?v=50103"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
 <script src="v50051-version-lock.js?v=50071"></script>
 <link rel="stylesheet" href="keystock-v100.css?v=50097">
-<script src="keystock-v100.js?v=50097"></script>
+<script src="keystock-v100.js?v=50103"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{

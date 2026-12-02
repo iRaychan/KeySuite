@@ -1,0 +1,25 @@
+# V5.01.03 regression report
+
+Chrome tests used the release assets with isolated customer, Supabase and product fixtures. PostgreSQL tests used PGlite with the actual Staff migration chain and synthetic Auth records. Production access for investigation was read-only.
+
+| Ref | Expected behavior | Actual result | Status |
+| --- | --- | --- | --- |
+| 001a | One registered company and all authorized contacts | Dashboard, Customers and Quotation showed one company. Selecting another contact resolved its original customer ID in Quotation. Product pricing showed the same company index. Quick Selection evaluated the chosen customer’s price scope intersected with the role. Pumpset and System each followed that exact customer ID. Simulated Owner and Staff sessions received two and one account respectively with their corresponding contacts. | PASS in fixtures |
+| 001b | No implicit customer inserts during user setup or repeated loads | The invitation and profile creation paths contain no customer insert. Browser initialization completed three reads, including switching to a restricted session, with writes disabled. PostgreSQL rejected a normalized duplicate for the same registered company and assignee. A matching display name with a different registration stayed separate. | PASS for inspected and tested paths. Hosted Auth invitation/login NOT TESTED |
+| 001c | One identity while retaining distinct commercial data and contacts | Three production accounts share verified registration and tax fingerprints. The rehearsal retained three account IDs and one shared identity, adding two contacts only after the evidence checks. A second execution produced the same result. Account pricing and quotation references were preserved in the database and browser fixtures. | PASS in fixtures. After-state in production NOT TESTED |
+| 002a | Server confirmation lists every linked record and supports cancel | Local browser showed two backend records including an archived row, then canceled without submitting. Confirm submitted the reviewed token. The database rejected a stale token. | PASS |
+| 002b–d | Atomic, Owner-only retirement with selling-price parity | Deleted unlinked, Live-only, Fixed-only and mixed profiles. Direct legacy deletion, non-Owner and anon attempts were rejected. An injected failure during profile removal rolled back both customer links and pricing. Exact categories, rates, fuel, margins, preferences, contacts, assignments, Auth user count and quotation reference/text matched the pre-delete fixture. The pricing engine produced identical selling prices for each account before and after deletion. | PASS in isolated PostgreSQL |
+| 003 | Both Baseplate action rows and pricing remain correct | Chrome measured equal widths, heights, fonts and vertical positions for Cost, Assembly and Quote with distinct action colors. Both ES and ISO added a quote item. ES 80-26 at 50HP and 2 Pole retained the 1136 × 530 mm dimensions, RM1,030.50 fabrication cost and RM1,550.00 selling price under the supplied example inputs. ISO used its own populated fixture book. | PASS |
+| 004 | Generated wording, technical and manual content, historical rendering | ES and ISO Baseplate quote routing, FCL 180 coupling at 2Pole, 4Pole standalone B3 motor and VMS individual pump lines passed. The app preserved shaft data, model identifiers, original manual wording, serialized reopen, Clone and Copy/Paste. Quote print content verified 6Pole and 8Pole and unchanged manual 2P. Local assembly pricing, Pumpset handoff and System manual-price regressions passed. | PASS for tested paths. Exhaustive brand/series and catalogue rating coverage NOT TESTED |
+| PDF | Cover letter and item pages in both templates | Six browser layouts passed with header/duty variants. Rendered both two-page samples for visual inspection. Keylargo unit price and total, TESK amount-only columns, and the cover/item division remained intact. | PASS |
+| Existing behavior | Pricing, access and other unrelated features | BGJ automatic and manual prices, four drive descriptions, access denial, sticky price tables, VMS round/oval distinction, Staff inheritance and Owner Restore Live passed. Existing KeyStock reservation picker was routed through the shared selection UI. Full inventory and hosted quote-history lifecycle were outside the fixture run. | PASS for tested regressions. Hosted end-to-end NOT TESTED |
+
+Test entry points
+
+- `node tests/v50102-browser.cjs` with Playwright and Chrome
+- `node tests/v50100-browser.cjs` with Playwright and Chrome
+- `node tests/v50100-staff-db.cjs --v50103` with PGlite and jsdom
+- `node tests/v50092-pricing.cjs` with jsdom
+- `node tests/v50092-pdf.cjs --phase3` with Playwright and Chrome. Rendered representative pages using Poppler.
+
+No GitHub publication, hosted database migration or production Staff deletion took place. Hosted actions, Supabase advisors on the migrated staging schema and actual Keylargo contact reconciliation are pending approval and a shared staging run.

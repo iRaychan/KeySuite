@@ -293,7 +293,9 @@
     body.innerHTML=filtered.map(row=>{
       const assigned=!!row.assigned;
       const mode=String(row.response_mode||'nothing');
-      const options=['<option value="">— Not Assigned —</option>',...customers.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(row.customer_id||'')?'selected':''}>${esc(customerLabel(c))}</option>`)].join('');
+      const selection=window.KeySuiteCustomerSelection;
+      const options='<option value="">— Not Assigned —</option>'+selection.accountOptions(customers,row.customer_id,
+        c=>[selection.owner(c),categoryName(c)].filter(Boolean).join(' · '));
       const userOptions=['<option value="">— Not Linked —</option>',...users.map(u=>`<option value="${esc(String(u.email||'').toLowerCase())}" ${String(u.email||'').toLowerCase()===String(row.keysuite_user_email||'').toLowerCase()?'selected':''}>${esc(u.display_name||u.email)} · ${esc(String(u.role||'user'))}</option>`)].join('');
       const modeOptions=[
         `<option value="nothing" ${mode==='nothing'?'selected':''}>Nothing</option>`,

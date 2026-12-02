@@ -20,7 +20,7 @@ const phase3=process.argv.includes('--phase3');
    window.KEYSUITE_PROFILE={...KEYSUITE_ACCESS,display_name:'Test Signatory',signatory_name:'Test Signatory'};
    window.KEYSUITE_SECURE_DATA={categories:[],users:[]};
   },'data:image/png;base64,'+fs.readFileSync(path.join(root,'keylargo-logo.png')).toString('base64'));
-  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','app.js','quotation-templates.js','costing-audit-v50032.js','assembly.js',...(phase3?['pricing.js','manual-price-v50011.js']:[])])await page.addScriptTag({url:'/'+file});
+  for(const file of ['permissions.js','payment-terms.js','commercial-identity.js','customer-selection.js','quotation-description.js','app.js','quotation-templates.js','costing-audit-v50032.js','assembly.js',...(phase3?['pricing.js','manual-price-v50011.js']:[])])await page.addScriptTag({url:'/'+file});
   await page.evaluate(async()=>{
    const canvas=document.createElement('canvas');canvas.width=250;canvas.height=100;
    const label=canvas.getContext('2d');label.font='42px serif';label.fillText('TESK TEST',12,65);
@@ -67,6 +67,20 @@ const phase3=process.argv.includes('--phase3');
    assert.equal(result.item.commercialIdentity.brand,'O.K. Pump');
    assert(result.pdf.includes('2,469.12'));
    console.log('PASS shared selling-price dialog through actual quote row, cancel with existing item, JSON reopen and refresh preserve price/brand, TESK total and selected template.');
+  }
+  for(const template of ['standard:isolated','tesk-fixture']){
+   const result=await page.evaluate(template=>{
+    KeySuiteTemplates.selectForCustomer(template,{applyDefaults:true});
+    setQuoteItems([]);
+    KeySuiteApp.addExternalQuoteItem({model:'MODEL-2P',description:'c/w 30HP 6P Motor\nc/w 50HP 8P Motor',unitPrice:100});
+    KeySuiteApp.addExternalQuoteItem({model:'Manual',description:'50HP 2P manual wording',unitPrice:100,manualItem:true});
+    buildPrintQuotation();
+    return {model:getQuoteItems()[0].model,pdf:document.querySelector('#printQuotationDocument').textContent};
+   },template);
+   assert.equal(result.model,'MODEL-2P');
+   assert.match(result.pdf,/30HP 6Pole Motor/);
+   assert.match(result.pdf,/50HP 8Pole Motor/);
+   assert.match(result.pdf,/50HP 2P manual wording/);
   }
   for(const [template,key] of [['standard:isolated','Keylargo'],['tesk-fixture','TESK']]){
    for(const [name,count,pages] of [['short',1,2],['mixed',5,2],['long',27,null]]){
