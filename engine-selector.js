@@ -18,6 +18,18 @@ window.KeySuiteInstallEngineSelector = api => {
     currentSelection:api.currentSelection,esAlternativeList:api.esAlternativeList,buildReport:api.buildReport,
     sendCurrentSelection:api.sendCurrentSelection,exportPDF:api.exportPDF};
   const enabled=()=>toggle.checked&&!bare.checked;
+  const frequency=$('manualFrequency');
+  const frequencyField=frequency.closest('label');
+  const voltageField=$('voltage').closest('.field');
+  const speedField=document.createElement('label');
+  speedField.textContent='Engine Speed (RPM)';
+  const speed=document.createElement('input');
+  speed.type='text';
+  speed.readOnly=true;
+  speed.setAttribute('aria-label','Engine Speed (RPM)');
+  speedField.append(speed);
+  speedField.style.display='none';
+  frequencyField.after(speedField);
 
   function match(result) {
     if(!result)return result;
@@ -79,11 +91,12 @@ window.KeySuiteInstallEngineSelector = api => {
   };
   api.refreshManualSetting=function(){
     original.refreshManualSetting();
-    const hz=$('manualFrequency');
-    hz.disabled=enabled();
-    hz.closest('label')?.toggleAttribute('hidden',enabled());
-    const voltage=$('voltage');
-    voltage?.closest('label')?.toggleAttribute('hidden',enabled());
+    const engineMode=enabled();
+    frequency.disabled=engineMode;
+    frequencyField.style.display=engineMode?'none':'';
+    voltageField.style.display=engineMode?'none':'';
+    speedField.style.display=engineMode?'':'none';
+    speed.value=engineMode?api.current()?.engineDriver?.rpm??'':'';
   };
   api.renderSummary=function(){
     original.renderSummary();
@@ -116,6 +129,7 @@ window.KeySuiteInstallEngineSelector = api => {
     });
     summary.querySelectorAll('.motor-warning').forEach(node=>{if(/Selected motor/.test(node.textContent))node.remove();});
     if(r.engineDriver.hp+1e-9<r.engineRequiredHp){
+      input.classList.add('motor-hp-alert');
       const warn=document.createElement('div');
       warn.className='motor-warning';
       warn.textContent=`Selected Engine ${r.engineDriver.hp} HP is below the required ${r.engineRequiredHp.toFixed(1)} HP.`;

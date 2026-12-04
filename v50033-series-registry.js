@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const normalize=value=>window.KeySuiteProductFamilies?.normalize?.(value)||String(value||'').toUpperCase();
-  const excluded=new Set(['MOTOR','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS']);
+  const excluded=new Set(['MOTOR','ENGINE','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS']);
   function forBrand(brand){
     const api=window.KeySuiteV391;
     // brandFamilies is the configured commercial navigation catalogue, not hydraulic model names.

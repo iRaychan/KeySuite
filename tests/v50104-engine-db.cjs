@@ -26,6 +26,12 @@ async function run(){
       await db.exec(staff.slice(start,end+3));
     }
     for(const name of ['_v50098_b_bcp_','_v50100_bgj_catalogue','_v50104_engine_catalogue'])await db.exec(migration(name));
+    await db.exec("update ks_engine_prices set price=1470, rarity='fixed' where product_id='engine-bwc-3n25g' and currency='USD'");
+    await db.exec(migration('_v50105_engine_v11'));
+    await db.exec(migration('_v50105_engine_v11'));
+    assert.deepEqual((await db.query("select price,rarity from ks_engine_prices where product_id='engine-bwc-3n25g' and currency='USD'")).rows,
+      [{price:'1470.00',rarity:'fixed'}]);
+    await db.exec("update ks_engine_prices set price=1170, rarity='common' where product_id='engine-bwc-3n25g' and currency='USD'");
     assert((await db.query('select keysuite_staff.oem_price_groups() as groups')).rows[0].groups.includes('ENGINE'));
     const user=randomUUID(),brand=randomUUID();
     await db.query("insert into auth.users(id,email) values ($1,'qa@example.invalid')",[user]);
@@ -38,16 +44,21 @@ async function run(){
     const tenant='test-links';
     await as(db,'owner',tenant);
     const models=(await db.query('select * from ks_engine_catalogue order by source_row')).rows;
-    assert.deepEqual(models.map(r=>[r.id,r.model,+r.hp,r.rpm,r.cooling,r.length_mm,r.width_mm,r.weight_kg,r.shaft_mm,r.tank_size,r.source_row]),
+    assert.deepEqual(models.map(r=>[r.id,r.model,+r.hp,r.rpm,r.cooling,r.length_mm,r.width_mm,r.weight_kg,+r.shaft_mm,r.tank_size,r.source_row]),
       KeySuiteEngineCatalogue.models.map(r=>[r.id,r.model,r.hp,r.rpm,r.cooling,r.lengthMm,r.widthMm,r.weightKg,r.shaftMm,r.tankSize,r.sourceRow]));
     const prices=(await db.query('select * from ks_engine_prices')).rows;
     assert.equal(prices.filter(r=>r.price>0).length,31);
     assert.equal(prices.filter(r=>r.price===null).length,6);
     assert.equal((await db.query('select * from ks_baseplate_tank_prices where price is null')).rows.length,5);
     await db.exec("update ks_baseplate_tank_prices set price=350 where tank_size='S'");
+    await db.exec("update ks_baseplate_tank_prices set price=0 where tank_size='XL'");
+    assert.deepEqual((await db.query("select tank_size,price from ks_baseplate_tank_prices where tank_size in ('M','S','XL') order by tank_size")).rows,
+      [{tank_size:'M',price:null},{tank_size:'S',price:'350.00'},{tank_size:'XL',price:'0.00'}]);
     await db.exec("insert into ks_engine_prices values ('engine-bwc-3n25g','RMB',9000,'common')");
     await as(db,'admin',tenant,false);
     assert.equal((await db.query('select price from ks_engine_prices')).rows.length,0);
+    assert.equal((await db.query('select price from ks_baseplate_tank_prices')).rows.length,0);
+    assert.equal((await db.query("update ks_baseplate_tank_prices set price=1 where tank_size='S' returning price")).rows.length,0);
     await assert.rejects(db.exec("insert into ks_engine_prices values ('engine-bac-40','RMB',1,'many')"),/row-level security/);
     await as(db,'owner',tenant);
     const call=(action,p={})=>rpc(db,action,{config_client:'v104',ledger_client:'v102',stock_client:'v105',request_id:randomUUID(),...p});

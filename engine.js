@@ -15,6 +15,8 @@
   const client=()=>window.KeySuiteAuth?.getClient?.();
   const priceKey=(id,currency)=>id+':'+currency;
   let prices=new Map(), tanks=new Map(), specs=new Map(), loaded=false, request=0, loadError='', sessionData=null;
+  let tankEditing=false, tankSaving=false, tankHold;
+  const tankChanges=new Map();
 
   function model(id) {
     const row=catalogue.find(id);
@@ -73,7 +75,7 @@
       item?.pricingSource?.product_family||'').toUpperCase();
   }
 
-  function baseplateConfig(pump, engine, pricingMode='assembly') {
+  function baseplateConfig(pump, engine, {pricingMode='assembly',tankSizeOverride,customer}={}) {
     const family=pumpFamily(pump), p=pump.pumpData||{};
     const lookup=window.KeySuiteMotorBaseplateV40205;
     const technicalModel=p.base_model||p.model||p.quotation_model||pump.model;
@@ -81,18 +83,26 @@
       family==='ISO'?lookup?.lookupIsoPump?.(technicalModel):null;
     const result=catalogue.baseplate(engine,dims);
     if(result.error)return {...result,family};
-    const tankPrice=getTankPrice(engine.id);
-    const found=window.KeySuitePricing.findBaseplatePrice({...result,family,engineProductId:engine.id},
-      {pricingMode});
-    const error=tankPrice==null?'Engine tank mapping or tank price is missing.':
-      window.KeySuitePricing.quoteBlockReason(found?.calc);
-    return {...result,family,engineProductId:engine.id,found,error,
+    const config={...result,family,engineProductId:engine.id,
+      tankSizeOverride:engine.cooling==='Water Cooled'&&sizes.includes(tankSizeOverride)?tankSizeOverride:null};
+    const tankSize=engine.cooling==='Water Cooled'?config.tankSizeOverride||engine.tankSize:null;
+    const tankPrice=getTankPrice(engine.id,config.tankSizeOverride);
+    const fabrication=window.KeySuiteBaseplate.calculateCost(config);
+    const found=window.KeySuitePricing.findBaseplatePrice(config,{pricingMode,customer});
+    const tankIssue=tankPrice==null?(tankSize?`Configure the price for Tank ${tankSize}.`:'Select a Tank Size for this Engine.'):'';
+    const error=[fabrication.available?'':fabrication.message||'Baseplate fabrication costing is unavailable.',
+      tankIssue, found?window.KeySuitePricing.quoteBlockReason(found.calc):
+        fabrication.available?'Baseplate selling price is unavailable.':''].filter(Boolean).join(' ');
+    return {...config,tankSize,tankRequired:engine.cooling==='Water Cooled',tankPrice,
+      fabricationCost:fabrication.available?fabrication.total:null,found,error,
       estimatedWeightUnavailable:result.weightKg==null};
   }
 
-  function getTankPrice(id) {
-    if(sessionData!==window.KEYSUITE_SECURE_DATA)return null;
-    const size=model(id)?.tankSize, value=tanks.get(size);
+  function getTankPrice(id, override) {
+    const engine=model(id);
+    if(engine?.cooling==='Air Cooled')return 0;
+    if(!engine||!loaded||sessionData!==window.KEYSUITE_SECURE_DATA)return null;
+    const size=sizes.includes(override)?override:engine.tankSize, value=tanks.get(size);
     return size&&value!=null&&Number.isFinite(Number(value))?Number(value):null;
   }
 
@@ -142,8 +152,8 @@
     $('engineCost').hidden=!permission('view_costing_breakdown');
   }
 
-  function priceField(label, value, currency) {
-    const positive=Number(value)>0, disabled=!editable();
+  function priceField(label, value, currency, disabled=!editable()) {
+    const positive=Number(value)>0;
     return `<div class="currency-price-input ${positive?'ks-positive-price-wrap':''}"><span>${currency}</span>
       <input class="${positive?'ks-positive-price':''}" data-engine-price inputmode="decimal" aria-label="${escape(label)}"
         placeholder="Unavailable" value="${value==null?'':money.format(value)}" ${disabled?'readonly':''}></div>`;
@@ -208,23 +218,67 @@
   }
 
   function renderTanks() {
-    const body=$('engineTankPriceRows'),status=$('engineTankStatus');
+    const body=$('engineTankPriceRows'),unlock=$('engineTankUnlock'),saveButton=$('engineTankSave');
+    const unlocked=editable()&&tankEditing&&!tankSaving;
+    unlock.disabled=!editable()||tankEditing||tankSaving;
+    unlock.textContent=tankEditing?'Editing Enabled':'Hold 3s to Edit';
+    saveButton.disabled=!unlocked||!tankChanges.size;
     body.innerHTML=sizes.map(size=>`<tr data-size="${size}"><td>${size}</td>
-      <td>${priceField('Tank '+size,tanks.get(size),'RM')}</td><td class="pricelist-row-actions">${saveButton('Tank '+size)}</td></tr>`).join('');
+      <td>${priceField('Tank '+size,tanks.get(size),'RM',!unlocked)}</td></tr>`).join('');
     bindInputs(body);
-    for(const button of body.querySelectorAll('[data-engine-save]'))button.onclick=()=>{
-      const tr=button.closest('tr');
-      return save(button,status,'ks_baseplate_tank_prices',()=>({tank_size:tr.dataset.size,
-        price:parsePrice(tr.querySelector('input'))}),'tank_size',row=>{
-        tanks.set(row.tank_size,row.price);
-        window.dispatchEvent(new CustomEvent('keysuite-baseplate-costing-changed'));
-      });
-    };
+    for(const input of body.querySelectorAll('[data-engine-price]')){
+      const size=input.closest('tr').dataset.size, highlight=input.oninput;
+      if(tankChanges.has(size))input.value=tankChanges.get(size);
+      highlight();
+      input.oninput=()=>{
+        highlight();
+        tankChanges.set(size,input.value);
+        saveButton.disabled=!unlocked;
+      };
+    }
+  }
+  function stopTankHold(){
+    clearTimeout(tankHold);
+    $('engineTankUnlock').classList.remove('holding');
+  }
+  function startTankHold(event){
+    if(!editable()||tankEditing||tankSaving||event.repeat)return;
+    if(event.type==='pointerdown'&&event.button!==0)return;
+    if(event.type==='keydown'&&![' ','Enter'].includes(event.key))return;
+    event.preventDefault();
+    stopTankHold();
+    const unlock=$('engineTankUnlock');
+    if(event.type==='pointerdown')unlock.setPointerCapture?.(event.pointerId);
+    unlock.classList.add('holding');
+    tankHold=setTimeout(()=>{
+      stopTankHold();
+      tankEditing=editable();
+      renderTanks();
+    },3000);
+  }
+  async function saveTanks(){
+    if(!editable()||!tankEditing||tankSaving||!tankChanges.size)return;
+    const status=$('engineTankStatus'), generation=request;
+    try{
+      const rows=[...tankChanges].map(([tank_size,value])=>({tank_size,price:parsePrice({value})}));
+      tankSaving=true;
+      renderTanks();
+      const {error}=await client().from('ks_baseplate_tank_prices').upsert(rows,{onConflict:'tank_size'});
+      if(generation!==request)return;
+      if(error)throw error;
+      for(const row of rows)tanks.set(row.tank_size,row.price);
+      tankChanges.clear();
+      tankEditing=false;
+      status.textContent='Tank costing saved.';
+      window.dispatchEvent(new CustomEvent('keysuite-baseplate-costing-changed'));
+    }catch(error){if(generation===request)status.textContent=error.message;}
+    finally{if(generation===request){tankSaving=false;renderTanks();}}
   }
 
   async function load() {
     const db=client(), token=++request;
     prices.clear(); tanks.clear(); specs.clear(); loaded=false; loadError='';sessionData=null;
+    stopTankHold();tankChanges.clear();tankEditing=false;tankSaving=false;
     if(!db)return;
     const dataAtStart=window.KEYSUITE_SECURE_DATA;
     try {
@@ -234,12 +288,12 @@
       const failed=reads.find(result=>result.error);
       if(failed)throw failed.error;
       const [models,saved,tankPrices]=reads.map(result=>result.data||[]);
-      specs=new Map(models.map(row=>[row.id,{shaftMm:row.shaft_mm,weightKg:row.weight_kg}]));
+      specs=new Map(models.map(row=>[row.id,{shaftMm:row.shaft_mm??catalogue.find(row.id)?.shaftMm,weightKg:row.weight_kg}]));
       prices=new Map(saved.map(row=>[priceKey(row.product_id,row.currency),row]));
       tanks=new Map(tankPrices.map(row=>[row.tank_size,row.price]));
       loaded=true;sessionData=dataAtStart;
     } catch(error) {if(token===request)loadError='Engine pricing configuration unavailable. '+error.message;}
-    if(token===request){renderProduct();renderPrices();renderTanks();}
+    if(token===request){$('engineTankStatus').textContent=loadError;renderProduct();renderPrices();renderTanks();}
   }
 
   async function action(route) {
@@ -261,6 +315,10 @@
   $('engineProductModel').onchange=renderProduct;
   $('enginePriceCurrency').onchange=renderPrices;
   $('enginePriceCooling').onchange=renderPrices;
+  const tankUnlock=$('engineTankUnlock');
+  for(const event of ['pointerdown','keydown'])tankUnlock.addEventListener(event,startTankHold);
+  for(const event of ['pointerup','pointercancel','lostpointercapture','keyup','blur'])tankUnlock.addEventListener(event,stopTankHold);
+  $('engineTankSave').onclick=saveTanks;
   $('engineRateSave').onclick=async()=>{
     if(!editable())return;
     const currency=$('enginePriceCurrency').value,value=Number($('engineRateValue').value),status=$('enginePriceMessage');
@@ -277,7 +335,9 @@
   window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
     if(event.detail?.page==='productEngine')renderProduct();
     if(event.detail?.page==='enginePriceList')renderPrices();
+    stopTankHold();
     if(event.detail?.page==='baseplatePriceList')renderTanks();
+    else if(!tankSaving){tankEditing=false;tankChanges.clear();}
   });
-  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateConfig,getTankPrice,pumpFamily,routeSet,preview};
+  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateConfig,getTankPrice,pumpFamily,routeSet,preview,tankSizes:Object.freeze(sizes)};
 })();

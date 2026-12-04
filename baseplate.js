@@ -87,7 +87,7 @@
       #baseplatePriceList .baseplate-cost-table .currency-price-input input{width:92px;min-width:92px;max-width:92px}
       #baseplatePriceList .baseplate-channel-value{display:inline-block;min-width:112px;font-variant-numeric:tabular-nums;font-weight:700;color:#334155}
       #baseplatePriceList .baseplate-channel-editing .baseplate-adjustable{background:#fff2cc!important}
-      #baseplateUnlockChannels.holding,#baseplateUnlockGeneral.holding{background:#fff7ed;border-color:#f59e0b;color:#92400e}
+      #baseplateUnlockChannels.holding,#baseplateUnlockGeneral.holding,#engineTankUnlock.holding{background:#fff7ed;border-color:#f59e0b;color:#92400e}
       #baseplatePriceList .baseplate-calculator-grid,#productBaseplate .baseplate-calculator-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;align-items:end}
       #productBaseplate .baseplate-product-editable-grid{grid-template-columns:repeat(3,minmax(170px,240px));justify-content:start}
       #productBaseplate .baseplate-es-reference-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;align-items:end;margin-bottom:14px}
