@@ -81,10 +81,14 @@
     return {pumpModel:normalizePumpModel(pumpModel),pumpShaft:pumpShaft(pumpModel),motorHp:number(hp),motorPole:number(pole||2),motorFrame:motor?.frame||'',motorShaft:number(motor?.shaftSize),motorTorque:torqueForMotor(hp,pole),motorRpm:rpm,couplingQty:1,pumpCount:1,motorCount:1};
   }
   function normalizeContext(context={}){
+    if(context.driverType==='engine')return {...context,pumpModel:normalizePumpModel(context.pumpModel),
+      motorShaft:number(context.motorShaft),pumpShaft:number(context.pumpShaft),
+      motorRpm:number(context.motorRpm),motorTorque:number(context.motorTorque),
+      couplingQty:Math.max(1,number(context.couplingQty||1))};
     const base=contextForSelection(context.pumpModel,context.motorHp,context.motorPole||2);
     return {...base,...context,pumpModel:normalizePumpModel(context.pumpModel||base.pumpModel),pumpShaft:number(context.pumpShaft||base.pumpShaft),motorHp:number(context.motorHp||base.motorHp),motorPole:number(context.motorPole||base.motorPole||2),motorShaft:number(context.motorShaft||base.motorShaft),motorTorque:number(context.motorTorque||base.motorTorque),motorRpm:number(context.motorRpm||base.motorRpm),couplingQty:Math.max(1,number(context.couplingQty||1))};
   }
-  function missingContextReasons(context){const c=normalizeContext(context),reasons=[];if(!c.pumpModel)reasons.push('Pump model is not selected');if(!(c.pumpShaft>0))reasons.push('Missing pump-shaft data');if(!(c.motorShaft>0))reasons.push('Missing motor-shaft data');if(!(c.motorTorque>0))reasons.push('Missing motor torque');if(!(c.motorRpm>0))reasons.push('Missing motor speed');return reasons}
+  function missingContextReasons(context){const c=normalizeContext(context),reasons=[];if(!c.pumpModel)reasons.push('Pump model is not selected');if(!(c.pumpShaft>0))reasons.push('Missing pump-shaft data');if(!(c.motorShaft>0))reasons.push(c.driverType==='engine'?'Verified Engine shaft diameter is unavailable':'Missing motor-shaft data');if(!(c.motorTorque>0))reasons.push('Missing motor torque');if(!(c.motorRpm>0))reasons.push('Missing motor speed');return reasons}
   function pinEvaluation(product,context){
     const c=normalizeContext(context),reasons=missingContextReasons(c),spec=technicalSpec(PIN_SPECS,product),maxShaft=number(spec?.max_shaft_mm),torque=number(spec?.torque_nm),speed=effectiveMaxSpeed(product);
     reasons.push(...pumpTorqueLimitReasons(c));
@@ -149,6 +153,19 @@
   function shaftLimits(config={}){const type=normalizeType(config.type||config.resolvedType||(/^FCL\b/i.test(String(config.model||''))?'pin_bush':'tyre'));if(type==='tyre'){return {pumpMax:number(config.pumpBushMax||bushMax(config.pumpBush)),motorMax:number(config.motorBushMax||bushMax(config.motorBush)),pumpBush:config.pumpBush||'',motorBush:config.motorBush||''}}const spec=technicalSpec(PIN_SPECS,config),max=number(spec?.max_shaft_mm);return {pumpMax:max,motorMax:max}}
 
   function contextFromItems(items=[]){
+    const driver=items.find(item=>item.section==='motor'&&item.engineData);
+    if(driver){
+      const engine=window.KeySuiteEngine?.model(driver.engineData.id)||driver.engineData;
+      const pump=items.find(item=>item.section==='pump'),family=window.KeySuiteEngine?.pumpFamily(pump);
+      const technical=pump?.pumpData?.base_model||pump?.pumpData?.model||pump?.model||'';
+      const iso=family==='ISO'?window.KeySuiteMotorBaseplateV40205?.lookupIsoPump(technical):null;
+      const quantity=Math.max(1,number(driver.qty||1));
+      return normalizeContext({driverType:'engine',pumpModel:technical,
+        pumpShaft:number(pump?.pumpData?.shaft_mm||(family==='ISO'?iso?.shaft:family==='ES'?pumpShaft(technical):0)),
+        motorHp:engine.hp,motorRpm:engine.rpm,motorShaft:engine.shaftMm,
+        motorTorque:9550*engine.hp*.746/engine.rpm,couplingQty:quantity,
+        pumpCount:pump?number(pump.qty||1):0,motorCount:quantity});
+    }
     const pumps=(items||[]).filter(item=>item?.section==='pump'||String(item?.model||'').toUpperCase().startsWith('ES ')).map(item=>{const model=normalizePumpModel(item?.pumpData?.model||item?.pumpData?.quotation_model||item?.model||'');return {item,model,shaft:pumpShaft(model),qty:Math.max(0,number(item?.qty||1))}});
     const motors=(items||[]).filter(item=>item?.section==='motor'||item?.motorData).map(item=>{const parsed=window.KeySuiteMotor?.parseMotorModel?.(item?.motorData?.model||item?.model||'')||{},hp=number(item?.motorData?.hp??parsed.hp),pole=number(item?.motorData?.pole??parsed.pole??2),frame=frameFor(hp,pole);return {item,hp,pole,frame:frame?.frame||'',shaft:number(frame?.shaftSize),torque:torqueForMotor(hp,pole),rpm:speedForPole(pole),qty:Math.max(0,number(item?.qty||1))}});
     const largestPump=[...pumps].sort((a,b)=>b.shaft-a.shaft)[0]||{},largestShaftMotor=[...motors].sort((a,b)=>b.shaft-a.shaft)[0]||{},largestTorqueMotor=[...motors].sort((a,b)=>b.torque-a.torque)[0]||{};

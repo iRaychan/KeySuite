@@ -1,0 +1,76 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {randomUUID}=require('node:crypto');
+const {as,rpc}=require('./v50051-db.cjs');
+const {fixture}=require('./v50093-db.cjs');
+require('../engine-catalogue.js');
+const dir=path.join(__dirname,'../supabase/migrations');
+const migration=part=>fs.readFileSync(path.join(dir,fs.readdirSync(dir).find(f=>f.includes(part))),'utf8');
+
+async function run(){
+  const db=await fixture();
+  try{
+    await db.exec("reset role; create schema keysuite_g_private; create table ks_app_settings(id text primary key); insert into ks_app_settings values ('default'); grant usage on schema auth to authenticated;");
+    await db.exec(`create schema keysuite_staff;
+      create table auth.users(id uuid,email text,deleted_at timestamptz);
+      create table ks_user_selection_scope_v41706(company_id text,email text,selection_scope jsonb);
+      create table ks_user_access(email text,company_id text,active boolean,role text);
+      create table ks_oem_brands(id uuid,company_id text,active boolean,brand_type text,brand_name text);
+      create table ks_oem_brand_family_map(brand_id uuid,company_id text,master_family text,active boolean);`);
+    const staff=migration('_v50101_commercial_scope');
+    for(const signature of ['oem_price_groups','account_price_keys']){
+      const start=staff.indexOf('create function keysuite_staff.'+signature+'(');
+      const end=staff.indexOf('$$;',staff.indexOf('as $$',start)+5);
+      await db.exec(staff.slice(start,end+3));
+    }
+    for(const name of ['_v50098_b_bcp_','_v50100_bgj_catalogue','_v50104_engine_catalogue'])await db.exec(migration(name));
+    assert((await db.query('select keysuite_staff.oem_price_groups() as groups')).rows[0].groups.includes('ENGINE'));
+    const user=randomUUID(),brand=randomUUID();
+    await db.query("insert into auth.users(id,email) values ($1,'qa@example.invalid')",[user]);
+    await db.exec("insert into ks_user_access values ('qa@example.invalid','test-links',true,'user')");
+    await db.query("insert into ks_oem_brands values ($1,'test-links',true,'master','B.G.Reich')",[brand]);
+    await db.query("insert into ks_user_selection_scope_v41706 values ('test-links','qa@example.invalid',$1)",
+      [JSON.stringify({keys:[brand+'|ENGINE']})]);
+    const scope=(await db.query("select keysuite_staff.account_price_keys('test-links',$1) as keys",[user])).rows[0].keys;
+    assert.deepEqual(scope,[brand+'|ENGINE']);
+    const tenant='test-links';
+    await as(db,'owner',tenant);
+    const models=(await db.query('select * from ks_engine_catalogue order by source_row')).rows;
+    assert.deepEqual(models.map(r=>[r.id,r.model,+r.hp,r.rpm,r.cooling,r.length_mm,r.width_mm,r.weight_kg,r.shaft_mm,r.tank_size,r.source_row]),
+      KeySuiteEngineCatalogue.models.map(r=>[r.id,r.model,r.hp,r.rpm,r.cooling,r.lengthMm,r.widthMm,r.weightKg,r.shaftMm,r.tankSize,r.sourceRow]));
+    const prices=(await db.query('select * from ks_engine_prices')).rows;
+    assert.equal(prices.filter(r=>r.price>0).length,31);
+    assert.equal(prices.filter(r=>r.price===null).length,6);
+    assert.equal((await db.query('select * from ks_baseplate_tank_prices where price is null')).rows.length,5);
+    await db.exec("update ks_baseplate_tank_prices set price=350 where tank_size='S'");
+    await db.exec("insert into ks_engine_prices values ('engine-bwc-3n25g','RMB',9000,'common')");
+    await as(db,'admin',tenant,false);
+    assert.equal((await db.query('select price from ks_engine_prices')).rows.length,0);
+    await assert.rejects(db.exec("insert into ks_engine_prices values ('engine-bac-40','RMB',1,'many')"),/row-level security/);
+    await as(db,'owner',tenant);
+    const call=(action,p={})=>rpc(db,action,{config_client:'v104',ledger_client:'v102',stock_client:'v105',request_id:randomUUID(),...p});
+    const state=await call('state');
+    const item=state.catalog.find(row=>row.model==='BWC 3N25G');
+    assert.equal(state.catalog.filter(row=>row.family==='ENGINE').length,37);
+    assert.equal(item.key,'ENGINE:engine-bwc-3n25g');
+    const receive=(variant,price,date)=>call('ledger_receive',{family:'ENGINE',supplier_id:state.suppliers[0].id,date,
+      rows:[{item_key:item.key,location_id:state.locations[0].id,quantity:1,unit_cost_myr:price,variant,selections:{}}]});
+    await assert.rejects(receive('OTHER',2000,'2026-01-01'),/exact Engine model/);
+    await receive('SKU',2200,'2026-01-01');
+    await receive('SKU',1800,'2026-01-02');
+    const cost=async()=>(await db.query('select keysuite_quotation_costs_v50088() as costs')).rows[0].costs.find(row=>row.item_key===item.key);
+    assert.equal((await cost()).cost,2200);
+    assert.equal((await cost()).available,2);
+    const afterReceive=await call('state');
+    const position=afterReceive.ledger.positions.find(row=>afterReceive.ledger.lots.find(l=>l.id===row.lot_id)?.unit_cost_myr===2200);
+    assert(position);
+    await call('ledger_issue',{position_id:position.id,source_configuration:position.configuration_id,source_location:state.locations[0].id,
+      quantity:1,batch_method:'fifo',date:'2026-01-03',reason:'Engine test issue',reference:'QA'});
+    assert.equal((await cost()).cost,1800);
+    assert.equal((await cost()).available,1);
+    console.log('PASS migration on PGlite, independent USD and RMB prices, blank tank entries, Owner writes and Admin restrictions, exact Engine stock receipt, highest remaining cost and FIFO.');
+  }finally{await db.close();}
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

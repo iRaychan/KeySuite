@@ -178,7 +178,7 @@ document.querySelectorAll('[data-nav-toggle]').forEach(button=>button.addEventLi
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 const keyButton=document.getElementById('keyButton');
 if(keyButton){keyButton.addEventListener('click',()=>showPage('keyDashboard'));}
-const KEY_PAGE_PERMISSIONS={productBGJ:'use_product',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
+const KEY_PAGE_PERMISSIONS={productEngine:'use_product',enginePriceList:'manage_price_list',productBGJ:'use_product',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
 function permissionLevel(key){return window.KeySuitePermissions?.level?.(key,currentRole())||(currentRole()==='owner'?'full':'none')}
 function hasPermission(key){return permissionLevel(key)!=='none'}
 function syncOwnerKeyVisibility(){
@@ -1890,6 +1890,20 @@ async function routeEsSelection(p={},route='quotation'){
  const selectedBrand=brandApi?.brandContext?.(p.keysuite_brand_id||(brandApi.state.selectedFamily==='ES'?brandApi.state.selectedBrandId:brandApi.defaultPricingBrand?.('ES')),'ES','','ES');
  const sellingBrandId=selectedBrand?.id,sellingBrandName=selectedBrand?.name;
  const found=window.KeySuitePricing?.findEsPrice?.(id,material,{pricingMode,keysuite_brand_id:sellingBrandId,sealType:p.keysuite_seal_type,seal:p.keysuite_seal,elastomer:p.keysuite_elastomer});
+ if(p.driver_type==='engine'){
+   const capacity=esSelectionCapacity(p), product=found?.product||{model:p.quotation_model||p.model};
+   const commercialIdentity=p.commercialIdentity||window.KeySuiteCommercialIdentity.resolve(selectedBrand||{},product.model);
+   const description=window.KeySuiteCommercialIdentity.description(window.KeySuitePricing.esDescription(product,material,{
+     seal:p.keysuite_seal,elastomer:p.keysuite_elastomer,bareShaft:false,
+     impellerMm:p.impeller_mm,trimmed:p.impeller_trimmed===true
+   }),commercialIdentity);
+   const pricingSource={...(found?window.KeySuitePricing.sourceSnapshot(found):{
+     product_family:'ES',product_id:id,material,variant:material,seal_material:p.keysuite_seal,elastomer:p.keysuite_elastomer
+   }),...window.KeySuitePricing.assemblySellingBrand(selectedBrand,'ES')};
+   return window.KeySuiteEngine.routeSet({commercialIdentity,model:commercialIdentity.model||product.model,description,
+     qty:1,unitPrice:found?.calc?.finalPrice,pricingSource,pumpData:p,brandId:sellingBrandId,brand:sellingBrandName,
+     productFamily:'ES',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'pump',section:'pump',...(capacity||{})},p,target,capacity);
+ }
  if(!found||window.KeySuitePricing.quoteBlockReason(found.calc)){
    if(found?.calc?.brandMarginError){alert(found.calc.brandMarginError);return}
    const description=window.KeySuitePricing.esDescription({model:p.quotation_model||p.model},material,{seal:p.keysuite_seal,elastomer:p.keysuite_elastomer,bareShaft:bare,impellerMm:p.impeller_mm,trimmed:p.impeller_trimmed===true});

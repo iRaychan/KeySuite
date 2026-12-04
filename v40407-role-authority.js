@@ -128,7 +128,7 @@
       if(!can('use_selector')&&!quickBridge)return false;
       return !scopeEnforced()||allowedFamilies().includes(family);
     }
-    if(id==='productG'||id==='productGCurve'||id==='productB'||id==='productBCP'||id==='productBGJ'){
+    if(id==='productEngine'||id==='productG'||id==='productGCurve'||id==='productB'||id==='productBCP'||id==='productBGJ'){
       const quick=id==='productGCurve'&&window.KeySuiteG?.curveOrigin?.()==='dashboard'&&can('use_quick_selection');
       return (can('use_product')||quick)&&(brandApi()?.state?.brands||[]).some(brand=>
         brand.active!==false&&isMasterBrand(brand)&&brandApi()?.brandFamilies?.(brand).some(item=>item.page===(id==='productGCurve'?'productG':id)&&isBrandSeriesAllowed(brand.id,item.productGroup||item.family)));

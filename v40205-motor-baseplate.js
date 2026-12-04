@@ -313,6 +313,7 @@
     kwFromHp:kwFromHp,
     lookupMotor:lookupMotor,
     lookupEsPump:lookupEsPump,
+    lookupIsoPump:lookupIsoPump,
     selectBaseplate:selectBaseplate,
     calculateEsPumpset:calculateEsPumpset,
     enrichPayload:enrichPayload,

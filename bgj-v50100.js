@@ -99,6 +99,9 @@
       <p>${escape(fullMaterial(material))}</p>
       <label><input type="checkbox" checked disabled> Pump</label>
       <label><input type="checkbox" data-motor> Motor</label>
+      <label><input type="checkbox" data-engine> Engine</label>
+      <label>Engine model<select data-engine-model><option value="">Select Engine</option>
+        ${window.KeySuiteEngineCatalogue.models.map(row=>`<option value="${row.id}">${escape(row.model)} · ${row.hp} HP · ${row.rpm} rpm</option>`).join('')}</select></label>
       <label>Motor model<select data-motor-model><option value="">Select Motor</option>
         ${motorOptions.map((m,i)=>`<option value="${i}">${escape(m.model)}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-baseplate> Baseplate</label>
@@ -115,15 +118,27 @@
       missing=[];
       items=[base];
       if(engine.quoteBlockReason(found?.calc))problems.push('Pump source price is unavailable.');
-      const motorOn=control('motor').checked, driveOn=control('drive').checked, baseplate=control('baseplate').checked;
+      const motorOn=control('motor').checked,engineOn=control('engine').checked,
+        driveOn=control('drive').checked, baseplate=control('baseplate').checked;
       const driveType=control('drive-type').value, drive=driveOn?drives.find(([code])=>code===driveType)[1]:'';
       const couplingOn=driveOn&&driveType!=='pulley';
       control('drive-type').disabled=!driveOn;
       control('motor-model').disabled=!motorOn&&!couplingOn;
+      control('engine-model').disabled=!engineOn;
       const record=control('motor-model').value===''?null:motorOptions[Number(control('motor-model').value)];
       const motor=record&&window.KeySuiteMotor.parseMotorModel(record.model);
       const details=String(record?.description||motor?.description||'').match(/\((\d+)V\s*\/\s*(\dPh)\s*\/\s*(\d+)Hz\)/i);
       const supply=details?{voltage:Number(details[1]),phase:details[2],frequency:Number(details[3])}:{};
+      const driver=engineOn?window.KeySuiteEngine.makeItem(control('engine-model').value,{associated_pump_brand_id:context.id}):null;
+      if(engineOn){
+        if(driver){items.push(driver);selected.push(driver.model);}
+        if(!driver)problems.push('Select an Engine model.');
+        else{
+          if(driver.unitPrice==null)problems.push('Engine source price is unavailable.');
+          if(!driver.engineData.shaftMm)problems.push('Verified Engine shaft diameter is unavailable for Flexible Coupling.');
+          problems.push('Verified BGJ Engine baseplate dimensions and frame rules are unavailable.');
+        }
+      }
       if(motorOn&&motor) {
         const priced=window.KeySuiteMotor.findPrice(record.id,{pricingMode:'assembly',associated_pump_brand_id:context.id});
         const problem=engine.quoteBlockReason(priced?.calc);
@@ -147,17 +162,21 @@
           else items.push({...coupling,description:'c/w\t'+drive});
         }
       }
-      desc=window.KeySuiteCommercialIdentity.description(description(model,material,{motorLine:motorOn&&motor?window.KeySuiteMotor.assemblyMotorLine({...motor,...supply}):'',drive,baseplate}),base.commercialIdentity);
+      desc=window.KeySuiteCommercialIdentity.description(description(model,material,{motorLine:driver?.description||(motorOn&&motor?window.KeySuiteMotor.assemblyMotorLine({...motor,...supply}):''),drive,baseplate}),base.commercialIdentity);
       if(motorOn&&!motor&&!baseplate&&!drive)desc=desc.replace(/\n\(Bare shaft pump only\)$/,'');
       control('description').textContent=desc;
       control('bom').textContent='BOM · '+[model.model,...selected].join(' + ');
       result=problems.length?null:engine.priceAssemblyForQuotation(items,{customer:customer(),category:found?.category});
       quoteProblem=problems.join(' ')||result?.error||(!(result?.total>0)?engine.quoteBlockReason(null):'');
       control('status').textContent=quoteProblem||format.format(result.total)+' MYR';
-      control('add').disabled=!!quoteProblem;
-      control('quote').disabled=(motorOn||couplingOn)&&!motor;
+      control('add').disabled=engineOn?!driver:!!quoteProblem;
+      control('quote').disabled=engineOn||(motorOn||couplingOn)&&!motor;
     }
-    dialog.onchange=update;
+    dialog.onchange=event=>{
+      if(event.target===control('engine')&&control('engine').checked)control('motor').checked=false;
+      if(event.target===control('motor')&&control('motor').checked)control('engine').checked=false;
+      update();
+    };
     control('close').onclick=()=>dialog.close();
     control('quote').onclick=async()=>{
       if(control('quote').disabled)return;

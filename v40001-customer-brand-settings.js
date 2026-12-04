@@ -54,7 +54,7 @@
   const isMaster=b=>!!b&&(low(b.brand_type)==='master'||low(b.brand_key)==='b.g.reich'||low(b.brand_name)==='b.g.reich');
   const mappings=()=>((api()?.state?.mappings)||[]).filter(m=>m&&m.active!==false);
   const HYDRAULIC_FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','ISO'];
-  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSV','BSW','ES','ISO','MOTOR','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
+  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSV','BSW','ES','ISO','MOTOR','ENGINE','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
   const priceGroups=()=>{const found=new Set(PRICE_GROUPS);document.querySelectorAll('[data-category-product]').forEach(button=>found.add(normalizeGroup(button.dataset.categoryProduct)));(window.KEYSUITE_SECURE_DATA?.categories||[]).forEach(category=>Object.keys(category?.productRules||{}).forEach(group=>found.add(normalizeGroup(group))));found.delete('GENERAL');found.delete('KEYLAB');return [...found].filter(Boolean)};
   const FAMILIES=HYDRAULIC_FAMILIES;
   const normalizeGroup=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,'_');
@@ -136,6 +136,7 @@
         out.push({brand:b,priceGroup:'ES',family:'ES',selectionKey:keyOf(b.id,'ES'),key:priceKeyOf(b.id,'ES')});
         out.push({brand:b,priceGroup:'ISO',family:'ISO',selectionKey:keyOf(b.id,'ISO'),key:priceKeyOf(b.id,'ISO')});
         out.push({brand:b,priceGroup:'MOTOR',family:'MOTOR',selectionKey:'',key:priceKeyOf(b.id,'MOTOR'),label:'Motor'});
+        out.push({brand:b,priceGroup:'ENGINE',family:'ENGINE',selectionKey:'',key:priceKeyOf(b.id,'ENGINE'),label:'Engine'});
         return;
       }
       const groups=[...new Set(
@@ -146,7 +147,7 @@
       groups.forEach(g=>out.push({
         brand:b,
         priceGroup:g,
-        family:g==='ES'?'ES':g==='ISO'?'ISO':g==='BGF'?'BGF':g==='BFI'?'BFI':g==='KV'?'KV':g==='CR'?'CR':g==='MOTOR'?'MOTOR':'CHC',
+        family:g==='ES'?'ES':g==='ISO'?'ISO':g==='BGF'?'BGF':g==='BFI'?'BFI':g==='KV'?'KV':g==='CR'?'CR':g==='MOTOR'?'MOTOR':g==='ENGINE'?'ENGINE':'CHC',
         selectionKey:g==='CHC_G1'?keyOf(b.id,'CHC_G1'):g==='CHC_G2'?keyOf(b.id,'CHC'):g==='CR'?keyOf(b.id,'CR'):g==='KV'?keyOf(b.id,'KV'):g==='BFI'?keyOf(b.id,'BFI'):g==='ES'?keyOf(b.id,'ES'):g==='ISO'?keyOf(b.id,'ISO'):'',
         key:priceKeyOf(b.id,g),
         label:g==='MOTOR'?'Motor':''

@@ -26,7 +26,7 @@
      (options.stockProductId?r.item_key===code+':'+options.stockProductId:
        r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:!!options.stockConfigurationId))&&
      (!options.stockConfigurationId||options.stockConfigurationId===r.id)&&
-     (!['B','BCP','BGJ'].includes(code)||Number(r.available)>0&&(options.stockConfigurationId||r.variant_only)));
+     (!['B','BCP','BGJ','ENGINE'].includes(code)||Number(r.available)>0&&(options.stockConfigurationId||r.variant_only)));
    if(!matches.length||new Set(matches.map(row=>row.item_key)).size!==1)return null;
    const priced=matches.filter(row=>row.cost!=null);
    if(!priced.length)return null;

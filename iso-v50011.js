@@ -41,6 +41,11 @@
    ...options,motorLine:window.KeySuiteMotor.assemblyMotorLine(motorData),
    couplingLine:completeAssembly?window.KeySuiteCoupling.assemblyDescription(mode):''
   }))},reason);
+  if(payload.driver_type==='engine'){
+    item.description=withDuty(description(p,material,{sealType,bareShaft:false}));
+    if(found)Object.assign(item,{unitPrice:found.calc.finalPrice,pricingSource:window.KeySuitePricing.sourceSnapshot(found)});
+    return window.KeySuiteEngine.routeSet(item,payload,target,capacity);
+  }
   if(!found||window.KeySuitePricing.quoteBlockReason(found.calc))return offer(window.KeySuitePricing.quoteBlockReason(found?.calc));
   Object.assign(item,{unitPrice:found.calc.finalPrice,pricingSource:window.KeySuitePricing.sourceSnapshot(found)});
   let motor=null;

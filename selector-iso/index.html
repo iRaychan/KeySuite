@@ -157,6 +157,8 @@ html.macos-safari .grid2{width:100%;max-width:100%;grid-template-columns:minmax(
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
 <script src="../v40205-motor-baseplate.js?v=42605"></script>
 <script src="es-core.js?v=50084"></script>
+<script src="../engine-catalogue.js?v=50104"></script>
+<script src="../engine-selector.js?v=50104"></script>
 <script>
 (function(){
 'use strict';
@@ -174,7 +176,7 @@ function fmtMax1(v){var n=Number(v);if(!Number.isFinite(n))return '—';var roun
 function current(){return state.results[state.selectedIndex]||null}
 function dimsOf(r){return (r&&r.pump&&r.pump.dimensions)||{}}
 function dnOnly(v){var m=String(v||'').match(/DN\s*(\d+)/i);return m?'DN'+m[1]:String(v||'—')}
-function selectedModeText(r){if(!r)return '—';return 'Ø'+fmt(r.impellerMm,0)+' mm @ '+fmt(r.frequencyHz,1)+' Hz'}
+function selectedModeText(r){if(!r)return '—';return 'Ø'+fmt(r.impellerMm,0)+' mm @ '+(r.engineDriver?r.engineDriver.rpm+' rpm':fmt(r.frequencyHz,1)+' Hz')}
 function resultStatus(r){if(r.torqueExceeded)return 'Shaft torque exceeds limit';if(r.meetsAllDuties===false)return 'Manual setting below required head';return r.insidePreferredRange?'Within preferred BEP band':'One or more duties outside 82%–113% BEP band'}
 function toggleESSummary(){esSummaryCollapsed=!esSummaryCollapsed;try{sessionStorage.setItem('keyes-summary-collapsed',esSummaryCollapsed?'1':'0')}catch(e){}renderSummary()}
 var lastMechanicalSealMaterial='Carbon Ceramic';
@@ -279,7 +281,7 @@ function esAlternativeVisiblePool(){var pool=esAlternativePool();return pool.fil
 function esAlternativeList(){var currentR=current();return esAlternativeVisiblePool().filter(function(r){return !currentR||r.pump.id!==currentR.pump.id}).sort(function(a,b){return ESCore.catalogModelCompare(a,b)})}
 function renderAlternatives(){var box=$('alternatives');if(!state.results.length){box.innerHTML='';return}var eligible=esAlternativeList();
  if(!eligible.length){box.innerHTML='<div class="hint">No other model meets the Alternative Selection criteria.</div>';return}
- box.innerHTML=eligible.map(function(r){var avg=r.dutyPoints.reduce(function(sum,d){return sum+d.performance.efficiencyPct},0)/r.dutyPoints.length,warn=esTorqueReplacement(r);return '<button class="alt '+(r.torqueExceeded?'torque-invalid':'')+'" data-pump="'+esc(r.pump.id)+'"><b>ISO '+esc(r.pump.model)+'</b><span>'+r.pump.rpm+' rpm · '+esc(selectedModeText(r))+'</span><span>'+fmt(avg,1)+'% avg efficiency · '+fmt(r.motor.motorKw,2)+' kW motor</span><span>Max-flow endpoint '+fmt(r._keysuiteAltEndHead,1)+' m</span>'+(warn?'<span class="torque-text">'+esc(warn)+'</span>':'')+'</button>'}).join('');
+ box.innerHTML=eligible.map(function(r){var avg=r.dutyPoints.reduce(function(sum,d){return sum+d.performance.efficiencyPct},0)/r.dutyPoints.length,warn=esTorqueReplacement(r);return '<button class="alt '+(r.torqueExceeded?'torque-invalid':'')+'" data-pump="'+esc(r.pump.id)+'"><b>ISO '+esc(r.pump.model)+'</b><span>'+r.performance.rpm+' rpm · '+esc(selectedModeText(r))+'</span><span>'+fmt(avg,1)+'% avg efficiency · '+(r.engineDriver?r.engineDriver.hp+' HP Engine':fmt(r.motor.motorKw,2)+' kW motor')+'</span><span>Max-flow endpoint '+fmt(r._keysuiteAltEndHead,1)+' m</span>'+(warn?'<span class="torque-text">'+esc(warn)+'</span>':'')+'</button>'}).join('');
  box.querySelectorAll('.alt').forEach(function(btn){btn.onclick=function(){var r=eligible.find(function(x){return x.pump.id===btn.dataset.pump});if(!r)return;var idx=state.results.findIndex(function(x){return x.pump.id===r.pump.id});if(idx<0){state.results.push(r);idx=state.results.length-1}else state.results[idx]=r;state.selectedIndex=idx;renderAll()}})
 }
 function esDashboardAlternatives(){return esAlternativeList().map(function(r){var sm=motorChoice(r);return {model:'ISO '+r.pump.model,motor_kw:sm.kw,motor_hp:sm.hp,pole:r.pump.pole,efficiency:r.performance.efficiencyPct,speed_rpm:r.performance.rpm,frequency_hz:r.frequencyHz,torque_exceeded:!!r.torqueExceeded,warning:esTorqueReplacement(r)}})}
@@ -334,12 +336,12 @@ function afterOrificePlotSeries(r,n,ori,label){
 function chartBundle(r,screen,scope){scope=scope||'screen';var cfg=displayConfig(scope,r),headSeries=[],dutyPoints=[],intersections=[];
   // V4.25.04: ISO Impeller Curves remain governed by Display Setting after a manual impeller/frequency adjustment.
   // The configured impeller references stay at the model's 50 Hz base; an off-50 Hz manual operating curve is added separately.
-  var activeHz=Number(r.frequencyHz||50),activeAt50=Math.abs(activeHz-50)<1e-8;
-  cfg.impellers.forEach(function(d){var selected=Math.abs(d-r.impellerMm)<1e-8,primary=selected&&activeAt50,label='Ø'+fmt(d,d%1?1:0)+(selected&&cfg.showVariable?' · 50Hz':'');headSeries.push(headCurveSeries(r,d,1,{label:label,color:primary?'#1264a3':'#8aa5b7',width:primary?3.2:(selected?2.15:1.35),opacity:primary?1:(selected?.86:.66),selected:primary,variableBase:selected&&cfg.showVariable}))});
+  var activeHz=Number(r.frequencyHz||50),activeAt50=!!r.engineDriver||Math.abs(activeHz-50)<1e-8;
+  cfg.impellers.forEach(function(d){var selected=Math.abs(d-r.impellerMm)<1e-8,primary=selected&&activeAt50,label='Ø'+fmt(d,d%1?1:0)+(selected&&cfg.showVariable&&!r.engineDriver?' · 50Hz':'');headSeries.push(headCurveSeries(r,d,r.engineDriver?r.speedRatio:1,{label:label,color:primary?'#1264a3':'#8aa5b7',width:primary?3.2:(selected?2.15:1.35),opacity:primary?1:(selected?.86:.66),selected:primary,variableBase:selected&&cfg.showVariable}))});
   if(!activeAt50){headSeries.push(headCurveSeries(r,r.impellerMm,r.speedRatio,{label:'Ø'+fmt(r.impellerMm,r.impellerMm%1?1:0)+' · '+fmt(activeHz,1)+'Hz',color:'#1264a3',width:3.2,opacity:1,selected:true}));}
-  cfg.pumpCounts.forEach(function(n){var ratio=activeAt50?1:r.speedRatio,base=headCurveSeries(r,r.impellerMm,ratio,{});headSeries.push(Object.assign(base,{fn:function(q){var p=ESCore.performance(r.pump,r.impellerMm,q/3.6/n,ratio);return p&&Number.isFinite(p.headM)&&p.headM>0?p.headM:null},min:base.min*n,max:base.max*n,label:'Ø'+fmt(r.impellerMm,r.impellerMm%1?1:0)+' · '+n+'P'+(activeAt50?'':(' · '+fmt(activeHz,1)+'Hz')),color:'#1264a3',width:2.1,opacity:.82,dash:'7 4'}))});
+  cfg.pumpCounts.forEach(function(n){var ratio=r.engineDriver?r.speedRatio:activeAt50?1:r.speedRatio,base=headCurveSeries(r,r.impellerMm,ratio,{});headSeries.push(Object.assign(base,{fn:function(q){var p=ESCore.performance(r.pump,r.impellerMm,q/3.6/n,ratio);return p&&Number.isFinite(p.headM)&&p.headM>0?p.headM:null},min:base.min*n,max:base.max*n,label:'Ø'+fmt(r.impellerMm,r.impellerMm%1?1:0)+' · '+n+'P'+(activeAt50?'':(' · '+fmt(activeHz,1)+'Hz')),color:'#1264a3',width:2.1,opacity:.82,dash:'7 4'}))});
   if(cfg.showVariable){
-    var variableHz=[50,45,40,35,30,25];
+    var variableHz=r.engineDriver?[]:[50,45,40,35,30,25];
     variableHz.forEach(function(hz){
       if(Math.abs(hz-activeHz)<.05||hz===50)return;
       headSeries.push(headCurveSeries(r,r.impellerMm,hz/50,{label:hz+'Hz',color:'#5c7d91',width:1.65,opacity:.88,dash:'6 4',variableHz:hz}));
@@ -517,7 +519,22 @@ if(new URLSearchParams(location.search).get('product')==='1'){var productRun=$('
  // the visible page content keeps equal 8 mm margins on every side.
  var keySuiteEsBalancedMacSafariV42817=buildReport;
  buildReport=function(r){var html=keySuiteEsBalancedMacSafariV42817(r),ua=navigator.userAgent||'',isMacSafari=/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua);return isMacSafari?html.replace('</head>','<style>@media print{html,body{width:210mm!important;min-width:210mm!important;max-width:210mm!important;margin:0!important;padding:0!important}body{min-height:296mm!important}.report,.legacy-page,.tech-page,.dimension-page{width:210mm!important;max-width:210mm!important;height:296mm!important;min-height:296mm!important;margin:0!important;padding:8mm!important;overflow:hidden!important}.pdf-iso{right:calc(8mm + 2px)!important;bottom:9mm!important}.footerp{left:8mm!important;right:8mm!important;bottom:12mm!important}}</style></head>'):html};
+ window.KeySuiteInstallEngineSelector?.({$,esc,renderAll,syncTopOptionAlerts,ESCore,get state(){return state;},
+   get current(){return current;},set current(value){current=value;},
+   get motorChoice(){return motorChoice;},set motorChoice(value){motorChoice=value;},
+   get applyOperatingControls(){return applyOperatingControls;},set applyOperatingControls(value){applyOperatingControls=value;},
+   get esAlternativeList(){return esAlternativeList;},set esAlternativeList(value){esAlternativeList=value;},
+   get pumpsetDataV40205(){return pumpsetDataV40205;},set pumpsetDataV40205(value){pumpsetDataV40205=value;},
+   get refreshManualSetting(){return refreshManualSetting;},set refreshManualSetting(value){refreshManualSetting=value;},
+   get renderSummary(){return renderSummary;},set renderSummary(value){renderSummary=value;},
+   get renderDetails(){return renderDetails;},set renderDetails(value){renderDetails=value;},
+   get currentSelection(){return currentSelection;},set currentSelection(value){currentSelection=value;},
+   get buildReport(){return buildReport;},set buildReport(value){buildReport=value;},
+   get sendCurrentSelection(){return sendCurrentSelection;},set sendCurrentSelection(value){sendCurrentSelection=value;},
+   get exportPDF(){return exportPDF;},set exportPDF(value){exportPDF=value;}
+ });
  renderSummary();
 })();
 </script>
+<style>.es-top-options,html.macos-safari .es-top-options{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.es-top-options,html.macos-safari .es-top-options{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
 </body></html>

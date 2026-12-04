@@ -170,7 +170,7 @@
     return selectedPricingBrand(family,options)||window.KeySuiteV391?.defaultPricingBrand?.(family)||'';
   }
   function marginPricingBrand(family,options={}){
-    return normalizedFamily(family)==='MOTOR'&&options.associated_pump_brand_id!=null
+    return ['MOTOR','ENGINE'].includes(normalizedFamily(family))&&options.associated_pump_brand_id!=null
       ? options.associated_pump_brand_id : resolvePricingBrand(family,options);
   }
   function brandMarginStage(base,rate){
@@ -775,9 +775,11 @@
   function findBaseplatePrice(configuration={},options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer||!cat)return null;
     const config={...(configuration||{})},family=String(config.family||'ES').toUpperCase()==='ISO'?'ISO':'ES',raw=window.KeySuiteBaseplate?.calculateCost?.({...config,family});if(!raw?.available||!(Number(raw.total)>0))return null;
-    const calc=calculateManual(Number(raw.total),'MYR','many',cat,'BASEPLATE',{...options,customer,pricingMode:options.pricingMode||'quotation'});if(!calc)return null;
+    const tank=config.engineProductId?window.KeySuiteEngine?.getTankPrice(config.engineProductId):0;
+    if(tank==null)return null;
+    const calc=calculateManual(Number(raw.total)+tank,'MYR','many',cat,'BASEPLATE',{...options,customer,pricingMode:options.pricingMode||'quotation'});if(!calc)return null;
     const frame=config.frame??config.baseplateFrame??'',label=frame?`${family} Baseplate Frame ${frame}`:`${family} Baseplate`;
-    return {product:{id:`BASEPLATE-${family}`,model:label},material:'BASEPLATE',variant:family,calc,category:cat,customer,family:'BASEPLATE',sourceExtra:{configuration:{...config,family},raw_cost_myr:Number(raw.total),baseplate_frame:frame,source_price_book:`${family} Baseplate`}};
+    return {product:{id:`BASEPLATE-${family}`,model:label},material:'BASEPLATE',variant:family,calc,category:cat,customer,family:'BASEPLATE',sourceExtra:{configuration:{...config,family},raw_cost_myr:Number(raw.total)+tank,baseplate_frame:frame,source_price_book:`${family} Baseplate`}};
   }
 
   function sourceSnapshot(found){return {...(found.calc.stockCheck?{stock_check:found.calc.stockCheck}:{}),...(found.calc.stockAvailable!=null?{stock_available:found.calc.stockAvailable}:{}),fixed_price:!!found.calc.fixedPrice,pricing_brand_id:found.calc.pricingBrandId||'',...(found.calc.sellingBrandId?{v391_brand_id:found.calc.sellingBrandId}:{}),brand_margin:found.calc.brandMargin,brand_margin_error:found.calc.brandMarginError,adjusted_base_myr:found.calc.adjustedBase,after_brand_margin_price:found.calc.afterBrand,component_addon_myr:found.calc.componentAddon??null,component_details:found.calc.componentDetails||[],motor_details:found.calc.motorDetails||null,product_family:found.family||found.calc.family||'CHC',product_id:found.product.id,material:found.material,variant:typeof found.variant==='string'?found.variant:found.variant?.material||found.material,rarity:found.calc.rarity,pricing_mode:found.calc.pricingMode||'quotation',customer_id:found.customer?.id||'',category_id:found.category?.id||'',source_currency:found.calc.sourceCurrency,currency_multiplier:found.calc.multiplier,source_price:found.calc.sourcePrice,motor_source_adjustment:found.calc.motorSourceAdjustment||0,base_myr:found.calc.baseMyr,margin:found.calc.margin,normal:found.calc.normal,rare:found.calc.rare,trimming:found.calc.trimming||0,transport:found.calc.transport,commission:found.calc.commission,set_discount:found.calc.setDiscount,final_discount:found.calc.finalDiscount,include_final_discount:found.calc.includeFinalDiscount,include_commission:found.calc.includeCommission,include_set_discount:found.calc.includeSetDiscount,include_fuel_charge:found.calc.includeFuelCharge,margin_price:found.calc.marginPrice,after_normal:found.calc.afterNormal,after_rare:found.calc.afterRare,with_trimming:found.calc.withTrimming,with_transport:found.calc.withTransport,after_commission:found.calc.afterCommission,after_set_discount:found.calc.afterSetDiscount,before_fuel:found.calc.componentBaseBeforeFuel??found.calc.beforeFuel,distance_km:found.calc.distanceKm,fuel_price:found.calc.fuelPrice,fuel_base_price:found.calc.fuelBasePrice,fuel_efficiency:found.calc.fuelEfficiency,return_journey:found.calc.returnJourney,journey_multiplier:found.calc.journeyMultiplier,fuel_charge:found.calc.fuelCharge,unrounded_price:found.calc.unroundedPrice,calculated_price:found.calc.finalPrice,...(found.enclosure?{panel_type:found.enclosure,enclosure_surcharge:Number(found.calc.enclosureSurcharge||0)}:{}),...(found.sourceExtra||{})}}
@@ -819,6 +821,7 @@
       return findKeyplcPrice(source.product_id,qty,{...options,customer,category:cat,pricingMode,enclosure:source.panel_type||'indoor'});
     }
     if(family==='MANIFOLD')return window.KeySuiteManifold?.findConfiguredPrice?.(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;
+    if(family==='ENGINE')return window.KeySuiteEngine?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id,associated_pump_brand_id:source.associated_pump_brand_id})||null;
     if(family==='MOTOR')return window.KeySuiteMotor?.findPrice?.(source.product_id||source.model,{...options,customer,category:cat,pricingMode})||null;
     if(family==='COUPLING')return window.KeySuiteCoupling?.findConfiguredPrice?.(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;
     if(family==='BASEPLATE')return findBaseplatePrice(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;

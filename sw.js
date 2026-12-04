@@ -1,8 +1,9 @@
-/* KeySuite V5.01.03 Service Worker. */
-const CACHE='keysuite-v50103';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50103"></script>';
+/* KeySuite V5.01.04 Service Worker. */
+const CACHE='keysuite-v50104';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50104"></script>';
 const SHELL=[
- './customer-selection.js?v=50103','./quotation-description.js?v=50103',
+ './customer-selection.js?v=50104','./quotation-description.js?v=50104',
+ './engine-catalogue.js?v=50104','./engine.js?v=50104','./engine-selector.js?v=50104',
  './bc-pump-data-v50098.js?v=50098','./bc-pumps-v50098.js?v=50098','./release-v50098.css?v=50098',
  './quotation-description-guides-v50098.js?v=50098','./selector/motor-stool-v13.js?v=50098',
  './pump-motor-stool.js?v=50097','./pump-motor-stool.css?v=50097','./selector-g1/motor-stool-v15.js?v=50097','./selector-cr/motor-stool-v11.js?v=50097','./selector-es/es-core.js?v=50096',
