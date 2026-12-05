@@ -119,9 +119,11 @@
   function configureAssemblyItem(item,values={}){
     const hp=number(values.hp??item?.motorData?.hp),pole=number(values.pole??item?.motorData?.pole??2),efficiencyClass=String(values.efficiencyClass??item?.motorData?.efficiencyClass??'IE3');
     const product=findStandardProduct(hp,pole,efficiencyClass);if(!product)return {error:'The selected Motor combination is not available.'};
-    const found=findPrice(product.id,{pricingMode:'assembly'});const parsed=buildMotorModel(efficiencyClass,hp,pole);const description=parsed?.description||`${hpLabel(hp)}HP ${pole}Pole ${efficiencyClass} Motor (415V / 3Ph / 50Hz)`;
+    if(values.model&&values.model!==product.model)return {error:'The selected Motor record is not available for this configuration.'};
+    const pumpBrandId=values.associated_pump_brand_id??item?.pricingSource?.associated_pump_brand_id;
+    const found=findPrice(product.id,{pricingMode:'assembly',associated_pump_brand_id:pumpBrandId});const parsed=parseMotorModel(product.model);const description=parsed?.description||`${hpLabel(hp)}HP ${pole}Pole ${efficiencyClass} Motor (415V / 3Ph / 50Hz)`;
     const supply=item?.motorData?.supply;
-    item.model=parsed?.model||product.model;item.bomDescription=item.model;
+    item.model=product.model;item.bomDescription=item.model;
     item.description=supply?assemblyMotorLine({hp,pole,efficiencyClass,...supply}):`c/w\t${description}`;item.qty=Math.max(0,number(item.qty||1));
     const previous=item.motorData||{},defaults={
       defaultHp:Number(previous.defaultHp??previous.hp??hp),
@@ -131,6 +133,7 @@
     item.motorData={productId:product.id,model:item.model,efficiencyClass,hp,pole,...defaults,...(supply?{supply}:{})};
     if(found){item.unitPrice=number(found.calc.finalPrice);item.pricingSource=snapshot(found)}
     else{item.unitPrice=0;item.pricingSource={product_family:'MOTOR',product_id:product.id,pricing_mode:'assembly',motor_model:item.model}}
+    if(pumpBrandId!=null)item.pricingSource.associated_pump_brand_id=pumpBrandId;
     return {product,found,item};
   }
 

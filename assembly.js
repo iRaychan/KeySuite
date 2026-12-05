@@ -657,8 +657,7 @@ function motorOptions(item){
    const engine=item.engineData,pump=current?.items?.find(entry=>entry.section==='pump');
    const pole=Number(pump?.pumpData?.pole||0),catalogue=window.KeySuiteEngineCatalogue;
    const models=pole?catalogue.compatible(pole):catalogue.models;
-   const voltages=window.KeySuiteEngine.model(engine.id)?.startingVoltages||[];
-   const battery=`<label>Battery &amp; Cable<select class="assembly-engine-battery"><option value="0">None</option>${[12,24].map(v=>`<option value="${v}" ${voltages.includes(v)?'':'disabled'} ${engine.batteryVoltage===v?'selected':''}>${v}V</option>`).join('')}</select></label>`;
+   const battery=`<label>Battery &amp; Cable<select class="assembly-engine-battery"><option value="0">None</option>${[12,24].map(v=>`<option value="${v}" ${engine.batteryVoltage===v?'selected':''}>${v}V</option>`).join('')}</select></label>`;
    const values=(rows,key)=>[...new Set(rows.map(row=>row[key]))];
    const byType=models.filter(row=>row.cooling===engine.cooling);
    const byRpm=byType.filter(row=>row.rpm===engine.rpm);
@@ -822,7 +821,7 @@ function renderItems(){
    const selected=select.matches('.assembly-engine-model')?select.value:old.id;
    const id=candidates.find(row=>row.id===selected)?.id||candidates[0]?.id;
    const voltage=battery?Number(select.value):previous?.engineData?.batteryVoltage;
-   const validVoltage=window.KeySuiteEngine.model(id)?.startingVoltages?.includes(voltage)?voltage:0;
+   const validVoltage=[12,24].includes(voltage)?voltage:0;
    if(validVoltage&&window.KeySuiteEngine.getBatteryPrice(id,validVoltage)==null){alert('Configure the selected Battery & Cable price.');renderItems();return;}
    const next=window.KeySuiteEngine.makeItem(id,{batteryVoltage:validVoltage,associated_pump_brand_id:pump?.brandId||sourceObject(pump).v391_brand_id});
    if(next&&previous)next.qty=previous.qty;

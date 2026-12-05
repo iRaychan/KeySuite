@@ -7,6 +7,18 @@
   var D=g.KeySuiteMotorBaseplateDataV40205;
   if(!D){ console.error('[KeySuite V4.02.05] Motor/Baseplate master data is not loaded.'); return; }
 
+  g.KEYSUITE_MOTOR_RATINGS=function(input){
+    var table=normalizePole(input.pole)+' '+normalizeEfficiency(input.efficiencyClass);
+    // The source is the 50 Hz commercial catalogue. The selector may operate it at a different speed.
+    var commercial;
+    try{commercial=g.parent?.KEYSUITE_SECURE_DATA?.motorProducts||g.KEYSUITE_SECURE_DATA?.motorProducts;}
+    catch(_){commercial=g.KEYSUITE_SECURE_DATA?.motorProducts;}
+    var activeModels=commercial?.length?new Set(commercial.map(row=>row.model)):null;
+    return (D.motor.tables[table]||[]).map(function(row){
+      return {hp:Number(row.hp),kw:kwFromHp(row.hp),model:row.model};
+    }).filter(function(row){return row.kw>0&&row.hp>0&&row.model&&(!activeModels||activeModels.has(row.model));})
+      .sort(function(a,b){return a.kw-b.kw||a.hp-b.hp;});
+  };
   function str(v){ return v===null||v===undefined?'':String(v).trim(); }
   function num(v){
     if(typeof v==='number' && Number.isFinite(v)) return v;

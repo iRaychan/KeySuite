@@ -503,6 +503,17 @@
   function closeSelectionEsPanel(){
     const wasOpen=selectionEsOpen;selectionEsOpen=false;return wasOpen;
   }
+  // HSC uses the same embedded selector treatment as ES for Selection and Product.
+  const hscFrame=$('selectorHscFrame');
+  hscFrame?.addEventListener('load',()=>{
+    if(hscFrame.getAttribute('src')==='about:blank')return;
+    const doc=hscFrame.contentDocument;
+    if(!doc?.body)return;
+    doc.body.classList.add('product-frame','ks3963-product-es');
+    ensureFrameStyle(doc,'ES');
+    installPdfHooks(hscFrame,'HSC',{generic:true});
+  });
+
   function installSelectionEsProductPanel(){
     const frame=$('selectorEsFrame');if(!frame)return false;
     if(frame.dataset.ks42853ProductPanel!=='1'){frame.dataset.ks42853ProductPanel='1';frame.addEventListener('load',()=>setTimeout(()=>prepareSelectionEsFrame(frame),0))}

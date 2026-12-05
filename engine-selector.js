@@ -2,7 +2,7 @@
 window.KeySuiteDriverSafetyFactor = (hp, duties) => {
   const shaftHp=Math.max(0,...duties.map(duty=>Number(duty.performance?.bhp))
     .filter(value=>Number.isFinite(value)&&value>0));
-  const percent=shaftHp>0?(Number(hp)-shaftHp)/shaftHp*100:NaN;
+  const percent=shaftHp>0&&Number(hp)>0?(Number(hp)-shaftHp)/shaftHp*100:NaN;
   return Number.isFinite(percent)?` (${percent.toFixed(1)}% SF)`:'';
 };
 window.KeySuiteInstallEngineSelector = api => {
@@ -16,7 +16,7 @@ window.KeySuiteInstallEngineSelector = api => {
   bare.closest('label').after(option);
   const toggle=$('engineDriven');
   const selectionByPump=new Map();
-  let batteryVoltage=0, startingVoltages={};
+  let batteryVoltage=0;
   const batteryField=document.createElement('label');
   batteryField.className='bare-shaft-option';
   batteryField.dataset.engineBattery='';
@@ -27,19 +27,10 @@ window.KeySuiteInstallEngineSelector = api => {
   battery.onchange=()=>{batteryVoltage=Number(battery.value);renderAll();};
   function refreshBattery(){
     batteryField.hidden=!enabled();
-    const voltages=startingVoltages[api.current()?.engineDriver?.id]||[];
-    if(!enabled()||!voltages.includes(batteryVoltage))batteryVoltage=0;
-    for(const choice of battery.options)choice.disabled=choice.value!=='0'&&!voltages.includes(Number(choice.value));
+    if(!enabled())batteryVoltage=0;
     battery.value=String(batteryVoltage);
-    battery.title=voltages.length?'':'Verified starting-voltage data is unavailable for this Engine.';
   }
-  window.addEventListener('message',event=>{
-    if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==='KEYSUITE_ENGINE_ACCESSORIES'){
-      startingVoltages=event.data.compatibility||{};
-      refreshBattery();
-    }
-  });
-  window.parent.postMessage({type:'KEYSUITE_ENGINE_ACCESSORIES_REQUEST'},location.origin);
+  battery.title='Confirm the Engine starting voltage before selecting Battery & Cable.';
   const original={current:api.current,renderSummary:api.renderSummary,renderDetails:api.renderDetails,
     refreshManualSetting:api.refreshManualSetting,pumpsetDataV40205:api.pumpsetDataV40205,
     motorChoice:api.motorChoice,applyOperatingControls:api.applyOperatingControls,
@@ -114,7 +105,7 @@ window.KeySuiteInstallEngineSelector = api => {
     if(!r)return;
     if(!enabled()){
       for(const option of $('manualMotorHp')?.options||[]){
-        const hp=option.value==='auto'?r.motor.motorHp:Number(option.value);
+        const hp=option.value==='auto'?original.motorChoice(r)?.recommendedHp:Number(option.value);
         option.textContent+=window.KeySuiteDriverSafetyFactor(hp,r.dutyPoints);
       }
       return;
@@ -252,10 +243,11 @@ window.KeySuiteInstallEngineSelector = api => {
       },0);
     }
     const currentModel=original.current()?.pump?.model;
-    const requested=String(message.model||'').replace(/^(ES|ISO)\s+/i,'');
+    const requested=String(message.model||'').replace(/^(ES|ISO|HSC)\s+/i,'');
     if(message.type==='KEYSUITE_DASHBOARD_RESET'||
       (message.type==='KEYSUITE_PRODUCT_MODEL'&&requested&&requested!==currentModel)){
       toggle.checked=false;
+      batteryVoltage=0;
       selectionByPump.clear();
     }
   },true);

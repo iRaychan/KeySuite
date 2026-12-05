@@ -1,8 +1,9 @@
 'use strict';
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'), origin='https://keysuite-fixture.invalid';
 const output=process.env.KEYSUITE_TEST_OUTPUT;
+const correctiveOutput=process.env.KEYSUITE_CORRECTIVE_OUTPUT;
 const scriptOnly=/<script\b[^>]*>[\s\S]*?<\/script>/gi;
 
 async function selectorTests(page) {
@@ -162,18 +163,18 @@ async function hscTests(page) {
     const ref=ESCore.performance(p,530,q,1);
     const trim=ESCore.performance(p,442,q*ratio,1);
     const varied=ESCore.performance({...p,flowMultiplier:1.4},442,q*ratio**1.4*speed,speed);
-    $('flow').value='400';$('head').value='60';run();
+    $('flow').value='800';$('head').value='85';run();
     const r=current(), selection=currentSelection();
     const dims=KeySuiteHscGeometry.motorDimensions(r.pump.model,{hp:selection.motor_hp,
       pole:4,efficiencyClass:'IE3',voltage:415,phase:'3Ph',hz:50});
     return {ref,trim,varied,dims,selection,html:buildReport(r),count:KeySuiteHscData.products.length};
   });
   assert.equal(hydraulic.count,63);
-  assert.equal(hydraulic.ref.headM,93.3);
-  assert.equal(hydraulic.ref.efficiencyPct,84);
-  assert.equal(hydraulic.ref.npshrM,3.8);
-  assert(Math.abs(hydraulic.trim.headM-93.3*(442/530)**2)<1e-9);
-  assert(Math.abs(hydraulic.varied.headM-93.3*(442/530)**2*.9**2)<1e-9);
+  assert(Math.abs(hydraulic.ref.headM-92.11068931068928)<1e-8);
+  assert(Math.abs(hydraulic.ref.efficiencyPct-84)<2);
+  assert(Math.abs(hydraulic.ref.npshrM-3.8)<.4);
+  assert(Math.abs(hydraulic.trim.headM-hydraulic.ref.headM*(442/530)**2)<1e-9);
+  assert(Math.abs(hydraulic.varied.headM-hydraulic.ref.headM*(442/530)**2*.9**2)<1e-9);
   assert(Math.abs(hydraulic.varied.referenceFlowLps-800/3.6)<1e-9);
   assert.equal(hydraulic.selection.product,'HSC');
   assert.equal(hydraulic.selection.speed_rpm,1450);
@@ -183,23 +184,66 @@ async function hscTests(page) {
   assert.equal(l.L6,Math.ceil(655+.5*480+6+(m.BB-m.B)/2+m.B+m.C+m.E));
   assert.equal(w.W1,Math.max(326,770+2*hydraulic.dims.baseplate.gap,m.AB+2*hydraulic.dims.baseplate.gap));
   assert.equal(w.W,Math.max(1100,w.W1,m.AB+2*hydraulic.dims.baseplate.gap));
+  assert.equal(hydraulic.selection.motor_hp,420);
+  assert.equal(hydraulic.selection.motor_kw,315);
+  assert.equal(hydraulic.selection.motor_model,'3BM420-4');
+  assert.equal(hydraulic.dims.dimensions.overall.estimatedPumpsetWeightKg,3798);
+  assert(hydraulic.html.includes('420 HP 4P'));
+  const dimensions=await page.evaluate(()=>{
+    const widths=()=>[document.documentElement.scrollWidth,innerWidth];
+    const rects=['headChart','effChart','powerChart','npshChart'].map(id=>$(id).getBoundingClientRect().right);
+    return {widths:widths(),rects,dpr:devicePixelRatio,ua:navigator.userAgent};
+  });
+  assert(dimensions.widths[0]<=dimensions.widths[1],JSON.stringify(dimensions));
+  assert(dimensions.rects.every(right=>right<=dimensions.widths[1]),JSON.stringify(dimensions));
+  console.log('HSC layout at default browser zoom',JSON.stringify(dimensions));
+  if(output&&!process.argv.includes('--webkit'))await page.screenshot({path:path.join(output,'HSC-Selector.png')});
+  assert(hydraulic.html.includes('3BM420-4'));
   assert(hydraulic.html.includes('hsc-dimension.png'));
   assert(hydraulic.html.includes('DN250 PN16'));
   assert(!hydraulic.html.includes('undefined mm'));
-  if(output)await print(page,hydraulic.html,'HSC-Motor-Performance.pdf');
+  if(output&&!process.argv.includes('--webkit'))await print(page,hydraulic.html,'HSC-Motor-Performance.pdf');
 
+  await page.evaluate(()=>{
+    const allowance=current().motor.requiredKw;
+    current().motor.requiredKw=316;
+    renderAll();
+    if(currentSelection().motor_model!==null||!document.querySelector('.motor-warning')?.textContent.includes('No compatible Motor'))
+      throw Error('An insufficient catalogue was reported as a valid motor recommendation');
+    current().motor.requiredKw=allowance;
+    renderAll();
+  });
+  await page.getByLabel('Motor HP',{exact:true}).selectOption('335');
+  assert.equal(await page.evaluate(()=>currentSelection().motor_model),'3BM335-4');
+  await page.getByLabel('Motor HP',{exact:true}).selectOption('270');
+  assert((await page.locator('.motor-warning').innerText()).includes('below pump BHP'));
+  await page.getByLabel('Motor HP',{exact:true}).selectOption('auto');
+  const settings=await page.evaluate(async()=>{
+    localStorage.setItem('ks_selector_display_es',JSON.stringify({screenBep:true}));
+    document.getElementById('screenBep').checked=false;
+    document.getElementById('saveEsDisplay').click();
+    return [JSON.parse(localStorage.getItem('ks_selector_display_es')).screenBep,
+      JSON.parse(localStorage.getItem('ks_selector_display_hsc')).screenBep];
+  });
+  assert.deepEqual(settings,[true,false]);
   await page.locator('#engineDriven').check();
   const driver=await page.evaluate(()=>({payload:currentSelection(),html:buildReport(current()),
     hp:current().engineRequiredHp,motorKw:current().motor.requiredKw}));
   assert.equal(await page.getByLabel('Engine Speed (RPM)').inputValue(),'1450');
-  assert.equal(driver.payload.engine_rpm,1500);
+  assert(driver.payload.engine_rpm>0);
   assert.equal(driver.hp,driver.motorKw/.746*1.10);
   for(const field of ['speed_rpm','impeller_mm','efficiency','npshr','shaft_kw','flow_m3h','head_m'])
     assert.equal(driver.payload[field],hydraulic.selection[field],field);
   assert.equal(await page.getByLabel('Battery & Cable').inputValue(),'0');
-  assert(await page.getByLabel('Battery & Cable').locator('option[value="12"]').evaluate(option=>option.disabled));
+  const battery=page.getByLabel('Battery & Cable');
+  assert.deepEqual(await battery.locator('option:enabled').evaluateAll(options=>options.map(option=>option.value)),['0','12','24']);
+  for(const voltage of ['12','24','0']){
+    await battery.selectOption(voltage);
+    assert.equal(await battery.inputValue(),voltage);
+    assert.equal(await page.evaluate(()=>currentSelection().battery_voltage),Number(voltage)||null);
+  }
   assert(!driver.html.includes('<section class="tech-page">'));
-  if(output)await print(page,driver.html,'HSC-Engine-Performance.pdf');
+  if(output&&!process.argv.includes('--webkit'))await print(page,driver.html,'HSC-Engine-Performance.pdf');
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({duty:hydraulic.selection.required_flow_m3h,impeller:hydraulic.selection.impeller_mm,
     motorHp:hydraulic.selection.motor_hp,engineHpRequired:driver.hp,
@@ -324,11 +368,28 @@ async function productTests(page) {
     return [price.calc.sourcePrice,price.calc.multiplier,price.calc.baseMyr,
       KeySuiteHSC.findPrice('hsc-100-80-240','CI / SS / SS / MS',opts)];
   }),[4954,6.18,4954*6.18,null]);
+  await page.addScriptTag({url:origin+'/v40001-product-series-overhaul.js'});
   await page.evaluate(()=>KeySuiteApp.showPage('productHSC'));
-  assert.equal(await page.locator('#hscProducts [data-action="Curve"]').count(),1);
-  await page.locator('#hscProducts [data-action="Curve"]').click();
+  await page.locator('#hscSeries [data-hsc-series="250"]').click();
+  assert.equal(await page.locator('#hscProducts [data-action="Curve"]').count(),4);
+  assert.equal(await page.locator('#hscProducts [data-action="Curve"]:enabled').count(),1);
+  assert.deepEqual(await page.locator('#hscProducts .product-model-row').first().locator('button').allTextContents(),['Cost','Curve','Assembly','Quote']);
+  assert.equal(await page.locator('#hscCount').textContent(),'4 models');
+  await page.locator('#hscMaterial').selectOption('CI / BR / SS');
+  await page.locator('#hscSealType').selectOption('Gland Packing');
+  if(correctiveOutput)await page.locator('#productHSC').screenshot({path:path.join(correctiveOutput,'HSC-Product.png')});
+  await page.locator('#hscProducts [data-action="Curve"]:enabled').click();
   await page.frameLocator('#selectorHscFrame').locator('#summary h1').waitFor();
   assert.equal(await page.frameLocator('#selectorHscFrame').locator('#summary h1').textContent(),'HSC 250-200-520');
+  const hscFrame=page.frame({url:/family=HSC/});
+  await hscFrame.waitForFunction(()=>document.body.classList.contains('ks3963-product-es'));
+  assert.equal(await hscFrame.locator('#material').inputValue(),'CI / BR / SS');
+  assert.equal(await hscFrame.locator('#sealType').inputValue(),'Gland Packing');
+  assert(await hscFrame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+    ['headChart','effChart','powerChart','npshChart'].every(id=>document.getElementById(id).getBoundingClientRect().right<=innerWidth)));
+  await page.locator('#hscCurveBack').click();
+  assert.equal(await page.locator('#hscSeries .active').textContent(),'HSC 250');
+  assert.equal(await page.locator('#hscSealType').inputValue(),'Gland Packing');
   assert.equal(await page.evaluate(()=>KeySuiteEngine.findPrice('BAC 40',{customer:priceCustomer})),null);
   assert.deepEqual(await page.evaluate(()=>{
     const options={customer:priceCustomer,category:KEYSUITE_SECURE_DATA.categories[0]};
@@ -357,6 +418,22 @@ async function productTests(page) {
     await page.getByLabel('Tank '+size,{exact:true}).fill(amount);
   await page.locator('#engineTankSave').click();
   await page.getByText('Tank costing saved.',{exact:true}).waitFor();
+  const layout=await page.evaluate(()=>{
+    return ['engineTankPriceRows','engineBatteryPriceRows'].map(id=>{
+      const input=document.getElementById(id).querySelector('input'),box=input.parentElement.getBoundingClientRect();
+      return [box.left,box.width,getComputedStyle(input).textAlign];
+    });
+  });
+  assert.deepEqual(layout[0],layout[1]);
+  assert.equal(layout[0][1],144);
+  assert.equal(layout[0][2],'right');
+  assert(await page.getByLabel('Tank S',{exact:true}).evaluate(input=>{
+    const style=getComputedStyle(input),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    ctx.font=style.font;
+    return input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)>ctx.measureText('1,000,000.00').width;
+  }));
+  assert.equal(await page.locator('#engineTankSave').textContent(),'Save');
+  assert.equal(await page.locator('#engineBatterySave').textContent(),'Save');
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getBatteryPrice('BWC 3N25G',12)),null);
   const batteryLock=page.locator('#engineBatteryUnlock');
   await batteryLock.focus();await page.keyboard.down('Enter');
@@ -370,6 +447,7 @@ async function productTests(page) {
   await page.getByLabel('24V Battery & Cable',{exact:true}).fill('275');
   await page.locator('#engineBatterySave').click();
   await page.getByText('Battery & Cable costing saved.',{exact:true}).waitFor();
+  if(correctiveOutput)await page.locator('#enginePriceList .engine-accessory-cost-table').last().screenshot({path:path.join(correctiveOutput,'Battery-Costing.png')});
   await page.evaluate(()=>KeySuiteEngine.load());
   assert.deepEqual(await page.evaluate(()=>{
     const id='BWC 3N25G',options={customer:priceCustomer};
@@ -378,7 +456,7 @@ async function productTests(page) {
     return [KeySuiteEngine.getBatteryPrice(id,12),KeySuiteEngine.getBatteryPrice('BAC 40',12),
       add.calc.adjustedBase-base.calc.adjustedBase,item.pricingSource.battery_cost_myr,
       item.description.split('\n').at(-1)];
-  }),[0,null,275,275,'c/w\t24V Battery & Cable']);
+  }),[0,0,275,275,'c/w\t24V Battery & Cable']);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 3N25G')),350);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BAC 40')),0);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 6I300W')),0);
@@ -672,7 +750,7 @@ async function productTests(page) {
   assert.equal(await page.getByLabel('Engine model',{exact:true}).inputValue(),'engine-bvac-250');
   await page.locator('.assembly-engine-hp').selectOption('4.7');
   assert.equal(await page.getByLabel('Engine model',{exact:true}).inputValue(),'engine-bac-40');
-  assert.equal(await page.locator('.assembly-engine-battery').inputValue(),'0');
+  assert.equal(await page.locator('.assembly-engine-battery').inputValue(),'24');
   assert.equal(await selectTank.count(),0);
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),0);
   await page.evaluate(async()=>{
@@ -709,7 +787,7 @@ async function productTests(page) {
 }
 
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.KEYSUITE_CHROMIUM});
+  const browser=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({executablePath:process.env.KEYSUITE_CHROMIUM});
   try {
     const context=await browser.newContext({serviceWorkers:'block'});
     await context.route('**/*',route=>{

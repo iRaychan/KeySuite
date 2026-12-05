@@ -86,8 +86,9 @@
     }
     let motor=null;
     if(!bare){
+      if(!payload.motor_model)return alert('No compatible Motor meets the calculated duty requirement.');
       const supply={voltage:payload.motor_voltage,phase:payload.motor_phase,frequency:payload.frequency_hz};
-      const motorData={hp:payload.motor_hp,pole:payload.pole,efficiencyClass:payload.motor_efficiency_class,supply};
+      const motorData={model:payload.motor_model,hp:payload.motor_hp,pole:payload.pole,efficiencyClass:payload.motor_efficiency_class,supply};
       const configured=window.KeySuiteMotor.configureAssemblyItem({qty:1,section:'motor',assemblySection:'motor',
         assemblyLevel:'PUMPSET_COMPONENT',motorData}, {...motorData,...supply,associated_pump_brand_id:context.id});
       if(!configured?.item)return alert(configured?.error||'Motor price unavailable.');
@@ -100,11 +101,20 @@
       capacity:cap,pumpData:item.pumpData,couplingMode:'flexible',qty:1});
     return window.KeySuiteManualPrice.quote(item,'');
   }
+  const materialFamilies=[...new Set(data.materials.map(value=>value.slice(0,-5)))];
+  const productMaterial=()=>$('hscMaterial').value+($('hscSealType').value==='Gland Packing'?' / GP':' / MS');
+  const seriesSize=product=>Number(geometry.modelKey(product.model).split('-')[0]);
+  const series=[...new Set(data.products.map(seriesSize))].sort((a,b)=>a-b);
+  let selectedSeries=series[0];
+  const curveFor=product=>data.pumps.find(p=>geometry.modelKey(p.model)===geometry.modelKey(product.model)&&
+    p.flow_lps?.length>=3&&p.head_m?.length===p.flow_lps.length&&p.impellers?.length);
   function openCurve(product){
+    $('hscSelectorTitle').textContent='Product Curve · '+product.model;
+    $('hscCurveBack').hidden=false;
     const frame=$('selectorHscFrame');
     const send=()=>frame.contentWindow.postMessage({type:'KEYSUITE_PRODUCT_MODEL',model:product.model,
-      options:{pole:data.pumps.find(p=>geometry.modelKey(p.model)===geometry.modelKey(product.model))?.pole,
-      material:$('hscMaterial').value.slice(0,-5),sealType:$('hscMaterial').value.endsWith('GP')?'Gland Packing':'Mechanical Seal'}},location.origin);
+      options:{pole:curveFor(product).pole,
+      material:$('hscMaterial').value,sealType:$('hscSealType').value}},location.origin);
     const ready=typeof frame.contentWindow?.__KEYSUITE_CURRENT_SELECTION==='function';
     if(!ready)frame.addEventListener('load',send,{once:true});
     window.KeySuiteApp.showPage('selectorHsc');
@@ -113,18 +123,24 @@
     }else if(ready)send();
   }
   function renderProducts(){
-    const filter=$('hscSearch').value.trim().toUpperCase(),material=$('hscMaterial').value;
-    const host=$('hscProducts');
-    host.innerHTML=data.products.filter(p=>p.model.includes(filter)).map(p=>{
-      const curve=data.pumps.some(row=>row.model===geometry.modelKey(p.model));
-      return `<div class="product-model-row"><strong>${esc(p.model)}</strong>
-        <span>${esc(dn(p.dimensions.suction)+' x '+dn(p.dimensions.discharge))}</span>
-        <div class="actions">${(curve?['Curve']:[]).concat(['Cost','Assembly','Quote']).map(action=>
-          `<button type="button" class="btn secondary" data-action="${action}" data-id="${esc(p.id)}">${action}</button>`).join('')}</div></div>`;
-    }).join('');
+    const filter=$('hscSearch').value.trim().toUpperCase(),material=productMaterial();
+    const host=$('hscProducts'), list=$('hscSeries');
+    list.innerHTML=series.map(size=>`<button type="button" class="product-series-button ${size===selectedSeries?'active':''}" data-hsc-series="${size}">HSC ${size}</button>`).join('');
+    list.onclick=event=>{
+      const size=event.target.closest('[data-hsc-series]')?.dataset.hscSeries;
+      if(size){selectedSeries=Number(size);renderProducts();}
+    };
+    const rows=data.products.filter(p=>seriesSize(p)===selectedSeries&&p.model.includes(filter));
+    $('hscSeriesTitle').textContent='HSC '+selectedSeries;
+    $('hscCount').textContent=rows.length+' model'+(rows.length===1?'':'s');
+    const actions=[['Cost','keysuite-cost-button'],['Curve','secondary'],['Assembly','action-assembly'],['Quote','action-quote']];
+    host.innerHTML=rows.map(p=>`<div class="product-model-row"><h3>${esc(p.model)}</h3>
+      <div class="product-model-actions">${actions.map(([action,style])=>
+        `<button type="button" class="btn product-action-button ${style}" data-action="${action}" data-id="${esc(p.id)}" ${action==='Curve'&&!curveFor(p)?'disabled':''}>${action}</button>`).join('')}</div></div>`).join('')||
+      '<div class="product-empty">No matching HSC models.</div>';
     host.onclick=event=>{
       const button=event.target.closest('[data-action]');
-      if(!button)return;
+      if(!button||button.disabled)return;
       const product=geometry.pumpFor(button.dataset.id),action=button.dataset.action.toLowerCase();
       if(action==='curve')return openCurve(product);
       void route({hsc_product_id:product.id,keysuite_material:material,keysuite_bare_shaft:true},action==='quote'?'quotation':action);
@@ -175,24 +191,33 @@
     if(!settings.error)window.KeySuiteBaseplate.setHscCosting(settings.data?.costing);
     renderPrices();
   }
-  for(const id of ['hscMaterial','hscPriceMaterial']){
-    $(id).innerHTML=data.materials.map(m=>`<option>${esc(m)}</option>`).join('');
-    $(id).value=defaultMaterial;
-  }
-  $('hscSearch').oninput=$('hscMaterial').onchange=renderProducts;
+  $('hscMaterial').innerHTML=materialFamilies.map(m=>`<option>${esc(m)}</option>`).join('');
+  $('hscMaterial').value=defaultMaterial.slice(0,-5);
+  $('hscPriceMaterial').innerHTML=data.materials.map(m=>`<option>${esc(m)}</option>`).join('');
+  $('hscPriceMaterial').value=defaultMaterial;
+  $('hscSearch').oninput=$('hscMaterial').onchange=$('hscSealType').onchange=renderProducts;
   $('hscPriceSearch').oninput=$('hscPriceMaterial').onchange=$('hscCurrency').onchange=renderPrices;
   window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>void load().catch(error=>{$('hscPriceStatus').textContent=error.message;}));
   window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
-    if(event.detail?.page==='productHSC')renderProducts();
+    if(event.detail?.page==='productHSC'){
+      $('hscSelectorTitle').textContent='Selector · HSC';
+      $('hscCurveBack').hidden=true;
+      renderProducts();
+    }
     if(event.detail?.page==='hscPriceList')renderPrices();
-    if(event.detail?.page==='selectorHsc'&&$('selectorHscFrame').getAttribute('src')==='about:blank')
-      $('selectorHscFrame').src=$('selectorHscFrame').dataset.src;
+    if(event.detail?.page==='selectorHsc'){
+      const frame=$('selectorHscFrame');
+      if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+    }
   });
   window.addEventListener('message',event=>{
     const frame=$('selectorHscFrame');
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='KEYSUITE_ADD_SELECTION')void route(event.data.payload,event.data.route||'quotation');
-    if(event.data?.type==='KEYSUITE_SELECTOR_HEIGHT')frame.style.height=Math.ceil(Number(event.data.height)||1800)+'px';
+    if(event.data?.type==='KEYSUITE_SELECTOR_HEIGHT'){
+      const height=Math.max(1080,Math.min(6000,Math.ceil(Number(event.data.height)||2600)))+'px';
+      if(frame.style.height!==height)frame.style.height=height;
+    }
   });
   window.KeySuiteHSC={findPrice,makePump,route,description,load};
 })();

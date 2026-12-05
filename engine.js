@@ -130,7 +130,7 @@
   function getBatteryPrice(id,voltage){
     if(!voltage)return 0;
     const amount=batteryPrices.get(Number(voltage));
-    return sessionData===window.KEYSUITE_SECURE_DATA&&model(id)?.startingVoltages?.includes(Number(voltage))&&
+    return sessionData===window.KEYSUITE_SECURE_DATA&&model(id)&&[12,24].includes(Number(voltage))&&
       amount!=null&&Number.isFinite(Number(amount))?Number(amount):null;
   }
 
@@ -298,7 +298,7 @@
       status.textContent='Tank costing saved.';
       window.dispatchEvent(new CustomEvent('keysuite-baseplate-costing-changed'));
     }catch(error){if(generation===request)status.textContent=error.message;}
-    finally{if(generation===request){tankSaving=false;$('engineTankSave').textContent='Save Tank Costing';renderTanks();}}
+    finally{if(generation===request){tankSaving=false;$('engineTankSave').textContent='Save';renderTanks();}}
   }
 
   async function load() {
@@ -321,7 +321,7 @@
       specs=new Map(models.map(row=>[row.id,{shaftMm:row.shaft_mm??catalogue.find(row.id)?.shaftMm,weightKg:row.weight_kg,startingVoltages:row.starting_voltages||[]}]));
       prices=new Map(saved.map(row=>[priceKey(row.product_id,row.currency),row]));
       tanks=new Map(tankPrices.map(row=>[row.tank_size,row.price]));
-      loaded=true;sessionData=dataAtStart;publishAccessories();
+      loaded=true;sessionData=dataAtStart;
     } catch(error) {if(token===request)loadError='Engine pricing configuration unavailable. '+error.message;}
     if(token===request){$('engineTankStatus').textContent=loadError;renderProduct();renderPrices();renderTanks();renderBatteries();}
   }
@@ -384,19 +384,9 @@
       batteryChanges.clear();
       batteryEditing=false;
       status.textContent='Battery & Cable costing saved.';
-      publishAccessories();
     }catch(error){if(generation===request)status.textContent=error.message;}
-    finally{if(generation===request){batterySaving=false;button.textContent='Save Battery & Cable Costing';renderBatteries();}}
+    finally{if(generation===request){batterySaving=false;button.textContent='Save';renderBatteries();}}
   };
-  function publishAccessories(){
-    const compatibility=Object.fromEntries([...specs].map(([id,spec])=>[id,spec.startingVoltages||[]]));
-    for(const frame of document.querySelectorAll('iframe'))if(frame.src.startsWith(location.origin+'/'))
-      frame.contentWindow?.postMessage({type:'KEYSUITE_ENGINE_ACCESSORIES',compatibility},location.origin);
-  }
-  window.addEventListener('message',event=>{
-    if(event.origin===location.origin&&event.data?.type==='KEYSUITE_ENGINE_ACCESSORIES_REQUEST'&&
-      [...document.querySelectorAll('iframe')].some(frame=>frame.contentWindow===event.source))publishAccessories();
-  });
   $('engineRateSave').onclick=async()=>{
     if(!editable())return;
     const currency=$('enginePriceCurrency').value,value=Number($('engineRateValue').value),status=$('enginePriceMessage');

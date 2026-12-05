@@ -47,10 +47,14 @@
   const speedForPole=pole=>({2:2900,4:1450,6:960,8:720}[number(pole)]||2900);
   const torqueForMotor=(hp,pole)=>{const rpm=speedForPole(pole);return hp>0?number(hp)*.746*9550/rpm:0};
 
-  function frameFor(hp,pole){
-    const row=MOTOR_FRAMES.find(entry=>number(entry.hp)===number(hp));if(!row)return null;
-    const frame=String(row.frames?.[String(number(pole))]||'');if(!frame||frame.toLowerCase()==='x')return null;
-    const shaft=SHAFT_BY_FRAME[frame];return {frame,shaftSize:number(number(pole)===2?shaft?.['2']:shaft?.other)};
+  function frameFor(hp,pole,efficiencyClass='IE3'){
+    const record=window.KEYSUITE_MOTOR_LOOKUP?.({hp,pole,efficiencyClass});
+    const row=MOTOR_FRAMES.find(entry=>number(entry.hp)===number(hp));
+    const frame=record?.frame?.replace(/-\d+$/,'')||String(row?.frames?.[String(number(pole))]||'');
+    if(!frame||frame.toLowerCase()==='x')return null;
+    const shaft=SHAFT_BY_FRAME[frame];
+    return {frame,shaftSize:number(number(pole)===2?shaft?.['2']:shaft?.other),
+      ...(record?.available?{kw:record.kw,rpm:record.rpm}:{})};
   }
   function isoPumpModels(){
     const pumps=new Map();
@@ -62,6 +66,7 @@
   function isoPumpDimensions(model){return isoPumpModels().get(normalizePumpModel(model))}
   function pumpShaft(model){
     const key=normalizePumpModel(model);
+    if(key.startsWith('HSC '))return number(window.KeySuiteHscGeometry?.pumpFor(key)?.dimensions?.shaft_mm);
     return number(key.startsWith('ISO ')?isoPumpDimensions(key)?.shaft_mm:PUMP_SHAFTS[key]);
   }
   function pumpTorqueLimitReasons(c){
@@ -166,8 +171,8 @@
         motorTorque:9550*engine.hp*.746/engine.rpm,couplingQty:quantity,
         pumpCount:pump?number(pump.qty||1):0,motorCount:quantity});
     }
-    const pumps=(items||[]).filter(item=>item?.section==='pump'||String(item?.model||'').toUpperCase().startsWith('ES ')).map(item=>{const model=normalizePumpModel(item?.pumpData?.model||item?.pumpData?.quotation_model||item?.model||'');return {item,model,shaft:pumpShaft(model),qty:Math.max(0,number(item?.qty||1))}});
-    const motors=(items||[]).filter(item=>item?.section==='motor'||item?.motorData).map(item=>{const parsed=window.KeySuiteMotor?.parseMotorModel?.(item?.motorData?.model||item?.model||'')||{},hp=number(item?.motorData?.hp??parsed.hp),pole=number(item?.motorData?.pole??parsed.pole??2),frame=frameFor(hp,pole);return {item,hp,pole,frame:frame?.frame||'',shaft:number(frame?.shaftSize),torque:torqueForMotor(hp,pole),rpm:speedForPole(pole),qty:Math.max(0,number(item?.qty||1))}});
+    const pumps=(items||[]).filter(item=>item?.section==='pump'||String(item?.model||'').toUpperCase().startsWith('ES ')).map(item=>{const model=normalizePumpModel(item?.pumpData?.model||item?.pumpData?.quotation_model||item?.model||'');return {item,model,shaft:number(item?.pumpData?.shaft_mm)||pumpShaft(model),qty:Math.max(0,number(item?.qty||1))}});
+    const motors=(items||[]).filter(item=>item?.section==='motor'||item?.motorData).map(item=>{const parsed=window.KeySuiteMotor?.parseMotorModel?.(item?.motorData?.model||item?.model||'')||{},hp=number(item?.motorData?.hp??parsed.hp),pole=number(item?.motorData?.pole??parsed.pole??2),frame=frameFor(hp,pole,item?.motorData?.efficiencyClass||parsed.efficiencyClass),rpm=frame?.rpm||speedForPole(pole);return {item,hp,pole,frame:frame?.frame||'',shaft:number(frame?.shaftSize),torque:frame?.kw>0?9550*frame.kw/rpm:torqueForMotor(hp,pole),rpm,qty:Math.max(0,number(item?.qty||1))}});
     const largestPump=[...pumps].sort((a,b)=>b.shaft-a.shaft)[0]||{},largestShaftMotor=[...motors].sort((a,b)=>b.shaft-a.shaft)[0]||{},largestTorqueMotor=[...motors].sort((a,b)=>b.torque-a.torque)[0]||{};
     const pumpCount=pumps.reduce((sum,row)=>sum+row.qty,0),motorCount=motors.reduce((sum,row)=>sum+row.qty,0);
     return {pumpModel:largestPump.model||'',pumpShaft:number(largestPump.shaft),motorHp:number(largestTorqueMotor.hp),motorPole:number(largestTorqueMotor.pole||2),motorFrame:largestShaftMotor.frame||largestTorqueMotor.frame||'',motorShaft:Math.max(0,...motors.map(row=>row.shaft)),motorTorque:Math.max(0,...motors.map(row=>row.torque)),motorRpm:Math.max(0,...motors.map(row=>row.rpm)),couplingQty:Math.max(1,pumpCount,motorCount),pumpCount,motorCount,pumpItems:pumps,motorItems:motors};

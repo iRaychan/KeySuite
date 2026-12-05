@@ -126,17 +126,12 @@
     return finite(pump.flowMultiplier)?Math.pow(diameter/maxD,pump.flowMultiplier):diameter/maxD;
   }
 
-  function hydraulicValue(pump,ys,fit,q){
-    if(!finite(pump.flowMultiplier))return polyEval(fit,q,false);
-    return interpolate(pump.flow_lps,ys,q,false);
-  }
-
   function efficiencyAt(pump,diameter,qReference){
     var grouped={},fits=pumpFits(pump);
     (pump.impellers||[]).forEach(function(d,i){
       if(!finite(d))return;
       var label=String.fromCharCode(65+i);
-      var eta=hydraulicValue(pump,pump.efficiency[label],fits.efficiency[label],qReference);
+      var eta=polyEval(fits.efficiency[label],qReference,false);
       if(!finite(eta))return;
       eta=Math.max(0,Math.min(100,eta));
       if(!grouped[d])grouped[d]=[];
@@ -164,13 +159,13 @@
     var maxD=dmax(pump);
     var qRef=finite(pump.flowMultiplier)?flowLps/(diameterFlowRatio(pump,diameter,maxD)*speedRatio):flowLps*(maxD/diameter)/speedRatio;
     var fits=pumpFits(pump);
-    var hRef=hydraulicValue(pump,pump.head_m,fits.head,qRef);
+    var hRef=polyEval(fits.head,qRef,false);
     if(!finite(hRef))return null;
     hRef=Math.max(0,hRef);
     var exponent=finite(pump.multiplier)?pump.multiplier:2;
     var head=hRef*Math.pow(diameter/maxD,exponent)*Math.pow(speedRatio,2);
     var eta=efficiencyAt(pump,diameter,qRef);
-    var nRef=hydraulicValue(pump,pump.npsh_m,fits.npsh,qRef);
+    var nRef=polyEval(fits.npsh,qRef,false);
     var npsh=finite(nRef)?Math.max(0,nRef)*Math.pow(speedRatio,2):null;
     var shaftKw=(finite(eta)&&eta>0)?9.80665*(flowLps/1000)*head/(eta/100):null;
     return {
@@ -716,7 +711,7 @@
     polyFit:polyFit,
     polyEval:polyEval,
     pumpFits:pumpFits,
-    dmax:dmax,dmin:dmin,
+    dmax:dmax,dmin:dmin,diameterFlowRatio:diameterFlowRatio,
     efficiencyAt:efficiencyAt,
     performance:performance,
     shaftTorqueNm:shaftTorqueNm,

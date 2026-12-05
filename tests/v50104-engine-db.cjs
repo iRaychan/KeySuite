@@ -14,7 +14,7 @@ async function run(){
   try{
     await db.exec("reset role; create schema keysuite_g_private; create table ks_app_settings(id text primary key); insert into ks_app_settings values ('default'); grant usage on schema auth to authenticated;");
     await db.exec(`create schema keysuite_staff;
-      create table auth.users(id uuid,email text,deleted_at timestamptz);
+      create table auth.users(id uuid primary key,email text,deleted_at timestamptz);
       create table ks_user_selection_scope_v41706(company_id text,email text,selection_scope jsonb);
       create table ks_user_access(email text,company_id text,active boolean,role text);
       create table ks_oem_brands(id uuid,company_id text,active boolean,brand_type text,brand_name text);
@@ -112,6 +112,20 @@ async function run(){
     assert.equal((await db.query('select * from ks_engine_battery_prices')).rows.length,0);
     await assert.rejects(db.exec(`select keysuite_save_hsc_baseplate_panel_v50107('general','{}');`),/could not be saved/);
     console.log('PASS local V5.01.07 migration, 63 HSC Stock models, exact variant and highest remaining cost, blank/zero Battery prices, Tank preservation, independent HSC panel persistence and role checks.');
+    await db.exec('reset role');
+    await db.exec(migration('V41216_SELECTOR_DISPLAY_SETTINGS'));
+    await db.exec(migration('V41512_CHC_PRODUCT_DISPLAY_SETTINGS'));
+    await db.exec(migration('_v50108_hsc_display_settings'));
+    const prefsUser=randomUUID(),otherPrefsUser=randomUUID();
+    await db.query('insert into auth.users(id) values ($1),($2)',[prefsUser,otherPrefsUser]);
+    await db.exec('set role authenticated');
+    await db.query("select set_config('test.uid',$1,false)",[prefsUser]);
+    await db.query(`insert into ks_selector_display_settings(user_id,selector_family,settings) values
+      ($1,'ES','{"screenBep":true}'),($1,'HSC','{"screenBep":false}')`,[prefsUser]);
+    await assert.rejects(db.query("insert into ks_selector_display_settings(user_id,selector_family) values($1,'HSC')",[otherPrefsUser]),/row-level security/);
+    const prefs=(await db.query('select selector_family,settings from ks_selector_display_settings order by selector_family')).rows;
+    assert.deepEqual(prefs,[{selector_family:'ES',settings:{screenBep:true}},{selector_family:'HSC',settings:{screenBep:false}}]);
+    console.log('PASS V5.01.08 HSC settings migration, separate ES and HSC account rows, and RLS isolation.');
   }finally{await db.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
