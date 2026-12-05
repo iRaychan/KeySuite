@@ -490,17 +490,28 @@ function syncAutomaticBaseplate(d=current){
    const selectedPump=d.items.find(item=>item.section==='pump');
    if(!selectedPump){removeAutomaticBaseplate(d);return;}
    const engine=window.KeySuiteEngine.model(engineDriver.engineData.id)||engineDriver.engineData;
-   let item=d.items.find(entry=>entry.baseplateData?.autoSized);
+   const technicalModel=selectedPump.pumpData?.base_model||selectedPump.pumpData?.model||selectedPump.model;
+   const sameModel=(left,right)=>String(left||'').replace(/^(ES|ISO)\s+/i,'').toUpperCase()===
+     String(right||'').replace(/^(ES|ISO)\s+/i,'').toUpperCase();
+   const manual=d.items.find(entry=>entry.section==='baseplate'&&!entry.baseplateData?.autoSized&&
+     entry.baseplateData?.engineProductId===engine.id&&
+     entry.baseplateData.family===window.KeySuiteEngine.pumpFamily(selectedPump)&&
+     sameModel(entry.baseplateData.sourcePumpModel,technicalModel));
+   let item=manual||d.items.find(entry=>entry.baseplateData?.autoSized);
    const previous=item?.baseplateData;
    const customer=customers().find(row=>String(row.id)===String(d.customer_id));
+   const overrides={};
+   if(manual)for(const key of ['frame','cChannel','L3','W1','l3Members','w1Members','drillingQty','boltNutQty'])
+     overrides[key]=previous[key];
    const {found,error,...config}=window.KeySuiteEngine.baseplateConfig(selectedPump,engine,{
-     customer,tankSizeOverride:previous?.engineProductId===engine.id?previous.tankSizeOverride:null});
+     customer,overrides,tankSizeOverride:previous?.engineProductId===engine.id?previous.tankSizeOverride:null});
    if(!config.frame){removeAutomaticBaseplate(d);return;}
+   if(manual)removeAutomaticBaseplate(d);
    const model=found?.product?.model||`${config.family} Baseplate Frame ${config.frame}`;
    const pricingSource={...(found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BASEPLATE'}),
-     auto_sized_baseplate:true,configuration:config};
+     auto_sized_baseplate:!manual,configuration:config};
    const value={section:'baseplate',model,bomDescription:model,description:'',qty:Math.max(1,Number(selectedPump.qty)||1),
-     unitPrice:found?.calc?.finalPrice??0,pricingSource,baseplateData:{...config,pricingIssue:error,autoSized:true}};
+     unitPrice:found?.calc?.finalPrice??0,pricingSource,baseplateData:{...config,sourcePumpModel:technicalModel,pricingIssue:error,autoSized:!manual}};
    if(item)Object.assign(item,value);
    else d.items.push({...value,id:uid()});
    return;
@@ -519,6 +530,12 @@ function syncAutomaticBaseplate(d=current){
 }
 function engineAssemblyProblem(d){
  const check=items=>{
+   const unpricedTank=items.find(item=>{
+     const config=sourceObject(item).configuration||item.baseplateData;
+     return item.section==='baseplate'&&config?.engineProductId&&
+       window.KeySuiteEngine.getTankPrice(config.engineProductId,config.tankSizeOverride)==null;
+   });
+   if(unpricedTank)return 'Configure the selected Engine tank price before quoting or transferring this Baseplate.';
    const engine=items.find(item=>item.section==='motor'&&item.engineData);
    const pump=items.find(item=>item.section==='pump');
    if(!engine||!pump)return '';
@@ -526,12 +543,13 @@ function engineAssemblyProblem(d){
    const configured=items.find(item=>item.section==='baseplate'&&item.baseplateData?.engineProductId===currentEngine.id);
    const customer=customers().find(row=>String(row.id)===String(d.customer_id));
    const baseplate=window.KeySuiteEngine.baseplateConfig(pump,currentEngine,{
-     customer,tankSizeOverride:configured?.baseplateData?.tankSizeOverride});
+     customer,overrides:configured?.baseplateData,tankSizeOverride:configured?.baseplateData?.tankSizeOverride});
    const coupling=items.find(item=>item.section==='coupling'&&item.couplingData?.managedByPumpset);
    if(!(engine.unitPrice>0))return 'No enabled costing source is available for this Engine.';
    if(!currentEngine.shaftMm)return ['Verified Engine shaft diameter is unavailable for Flexible Coupling.',baseplate.error].filter(Boolean).join(' ');
    const couplingIssue=!coupling?.pricingSource?.product_id||!(coupling.unitPrice>0)?'No verified priced Flexible Coupling is available.':'';
-   if(baseplate.error||couplingIssue)return [couplingIssue,baseplate.error].filter(Boolean).join(' ');
+   const baseplateIssue=baseplate.error||configured?.baseplateData?.pricingIssue;
+   if(baseplateIssue||couplingIssue)return [couplingIssue,baseplateIssue].filter(Boolean).join(' ');
    if(!(configured?.unitPrice>0))
      return 'A priced Engine Baseplate is required.';
    return '';
@@ -901,9 +919,13 @@ async function toQuotation(){
    assembly_items:draft.items,missing_bom_prices:missing,bom_cost_status:missing.length?'incomplete':'priced',
    manual_override:!!draft.quote_price_manual,carried_final_price:!reason,calculated_price:reason?null:unitPrice};
  const capacityValue=String(draft.capacity_value||'').trim(),headValue=String(draft.head_value||'').trim();
+ const driver=draft.assembly_type==='pumpset'?draft.items.find(item=>item.section==='motor')?.engineData:null;
+ const hydraulic=driver&&draft.items.find(item=>item.section==='pump')?.pumpData;
+ const pumpData=hydraulic?.export_state?{...hydraulic,driver_type:'engine',engine_id:driver.id,engine_rpm:driver.rpm,
+   export_state:{...hydraulic.export_state,engineId:driver.id,bareShaft:false}}:null;
  const row=await window.KeySuiteManualPrice.quote({model:draft.model_item||draft.name||'',qty:Number(draft.quote_qty||1),
    unitPrice,description,descriptionManuallyEdited:!!draft.description_manual||draft.items.some(item=>item.descriptionManuallyEdited),unit:'set',sourceType:type,brands:window.quoteItemBrands?.({items:draft.items})||[],pricingSource,
-   displayCapacity:!!draft.display_capacity,capacityValue,capacityUnit:draft.capacity_unit||'m³/hr',headValue,headUnit:draft.head_unit||'Mtr'},
+   ...(pumpData?{pumpData}:{}),displayCapacity:!!draft.display_capacity,capacityValue,capacityUnit:draft.capacity_unit||'m³/hr',headValue,headUnit:draft.head_unit||'Mtr'},
    reason,{customerId:draft.customer_id});
  if(!row)return;
  draft.status='quoted';dirtyDraftIds.delete(draft.id);try{await persist(draft)}catch(e){alert(`Assembly quotation was created, but the assembly status could not be saved: ${e.message||e}`)}

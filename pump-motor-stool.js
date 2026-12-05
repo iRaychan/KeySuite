@@ -25,12 +25,16 @@
     }
     return {version,options,configuration};
   }
-  function hpControl(id,{available,motor,reason,undersized}){
+  function hpControl(id,{available,motor,reason,undersized,requiredBhp,originalHp}){
     const label=Number.isFinite(motor.hp)?motor.hp.toFixed(2)+' HP':'—';
     if(!available.length)return '<span title="'+reason+'">'+label+'</span>';
     const title=undersized?'Selected motor is undersized at the active duty points':'Select Motor HP';
     return '<select id="'+id+'" class="pump-motor-hp'+(undersized?' motor-hp-alert':'')+'" aria-label="Motor HP" title="'+title+'">'+
-      available.map(row=>'<option value="'+row.hp+'"'+(row.hp===motor.hp?' selected':'')+'>'+row.hp.toFixed(2)+' HP</option>').join('')+'</select>';
+      available.map(row=>{
+        const sf=Number.isFinite(requiredBhp)&&requiredBhp>0?((row.hp-requiredBhp)/requiredBhp*100).toFixed(1):null;
+        const label=(row.hp===originalHp?'Recommended · ':'')+row.hp.toFixed(2)+' HP'+(sf===null?'':' ('+sf+'% SF)');
+        return '<option value="'+row.hp+'"'+(row.hp===motor.hp?' selected':'')+'>'+label+'</option>';
+      }).join('')+'</select>';
   }
   function specifications(tables,{hp,kw,pole,efficiency,phase,voltage,hz}){
     const motorClass=efficiency==='IE'?'IE1':efficiency;

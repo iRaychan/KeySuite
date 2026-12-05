@@ -1,10 +1,10 @@
 {
-  "version": "5.01.05",
-  "baseline": "5.01.04",
-  "upgrade_supported_from": "5.01.04",
+  "version": "5.01.06",
+  "baseline": "5.01.05",
+  "upgrade_supported_from": "5.01.05",
   "release_status": "local_review",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,10 +20,11 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Exclude driver components from Quick Pump Selection and retain commercial Engine access.",
-    "Display Engine RPM and share Motor undersize styling in ES and ISO selectors.",
-    "Import verified V1.1 shaft diameters and expose shared Tank Size costing.",
-    "Retain fabrication costing on incomplete BOMs and persist per-assembly Tank Size overrides."
+    "Resolve Engine quote authorization using the Engine commercial price group in each BOM.",
+    "Recommend Engine HP from the unrounded Motor requirement times 1.10.",
+    "Preserve pump hydraulics and record Engine rated RPM separately.",
+    "Display duty-based safety factors in pump driver selectors.",
+    "Configure standalone ES and ISO Engine baseplates with independent fabrication inputs."
   ],
   "known_issues": [
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
@@ -34,5 +35,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50105"
+  "asset_revision": "50106"
 }

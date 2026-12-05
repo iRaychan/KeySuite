@@ -27,7 +27,12 @@
     const api=window.KeySuiteV40001||window.KeySuiteV391;
     const master=api?.state?.brands?.find(row=>/^b\.g\.reich$/i.test(row.brand_name));
     const id=api?.state?.selectedFamily==='ENGINE'?api.state.selectedBrandId:master?.id;
-    return id?api.brandContext(id,'ENGINE','','ENGINE'):null;
+    return id?api.brandContext?.(id,'ENGINE','','ENGINE'):null;
+  }
+
+  function catalogueBrandId() {
+    const api=window.KeySuiteV40001||window.KeySuiteV391;
+    return api?.state?.brands?.find(row=>/^b\.g\.reich$/i.test(row.brand_name))?.id||'';
   }
 
   function findPrice(id,options={}) {
@@ -54,7 +59,8 @@
     const context=brandContext(), identity=standalone&&context?
       window.KeySuiteCommercialIdentity?.resolve(context,engine.model):null;
     const name=identity?.brand??'B.G.Reich';
-    const found=findPrice(id,{customer:c,category,v391_brand_id,associated_pump_brand_id,
+    const sellingBrandId=v391_brand_id||identity?.brandId||catalogueBrandId();
+    const found=findPrice(id,{customer:c,category,v391_brand_id:sellingBrandId,associated_pump_brand_id,
       pricingMode:standalone?'quotation':'assembly'});
     const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
     return {
@@ -64,6 +70,7 @@
       productFamily:'ENGINE',assemblySection:'motor',assemblyLevel:'PUMPSET_COMPONENT',section:'motor',
       engineData:{...engine},pricingSource:{
         ...(found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'ENGINE',product_id:engine.id}),
+        ...(sellingBrandId?{v391_brand_id:sellingBrandId}:{}),
         ...(associated_pump_brand_id?{associated_pump_brand_id}:{}),
         engine_model:engine.model,engine_rpm:engine.rpm,engine_hp:engine.hp
       }
@@ -75,15 +82,21 @@
       item?.pricingSource?.product_family||'').toUpperCase();
   }
 
-  function baseplateConfig(pump, engine, {pricingMode='assembly',tankSizeOverride,customer}={}) {
+  function baseplateGeometry(pump, engine) {
     const family=pumpFamily(pump), p=pump.pumpData||{};
     const lookup=window.KeySuiteMotorBaseplateV40205;
     const technicalModel=p.base_model||p.model||p.quotation_model||pump.model;
     const dims=family==='ES'?lookup?.lookupEsPump?.(technicalModel):
       family==='ISO'?lookup?.lookupIsoPump?.(technicalModel):null;
-    const result=catalogue.baseplate(engine,dims);
+    return {...catalogue.baseplate(engine,dims),family};
+  }
+
+  function baseplateConfig(pump, engine, {pricingMode='assembly',overrides={},tankSizeOverride,customer}={}) {
+    const result=baseplateGeometry(pump,engine),family=result.family;
     if(result.error)return {...result,family};
-    const config={...result,family,engineProductId:engine.id,
+    const manual=Object.fromEntries(['frame','cChannel','L3','W1','l3Members','w1Members','drillingQty','boltNutQty']
+      .filter(key=>overrides[key]!=null).map(key=>[key,overrides[key]]));
+    const config={...result,...manual,family,engineProductId:engine.id,
       tankSizeOverride:engine.cooling==='Water Cooled'&&sizes.includes(tankSizeOverride)?tankSizeOverride:null};
     const tankSize=engine.cooling==='Water Cooled'?config.tankSizeOverride||engine.tankSize:null;
     const tankPrice=getTankPrice(engine.id,config.tankSizeOverride);
@@ -303,7 +316,7 @@
       await pref.loadPreference(c.id,{force:true});
       if(!await pref.checkPriceAccess(ctx.id,'ENGINE',c.id))return alert('Engine pricing is unavailable for this customer.');
     }
-    const item=makeItem(engine.id,{standalone:route!=='assembly'});
+    const item=makeItem(engine.id,{standalone:route!=='assembly',v391_brand_id:ctx?.id});
     if(route==='cost'&&permission('view_costing_breakdown'))return window.KeySuiteCostingAudit?.open(item,engine.model+' Costing Audit');
     if(item.unitPrice==null)return alert('No enabled costing source is available for this Engine.');
     if(route==='assembly')return window.KeySuiteAssembly.addItem(item,{type:'pumpset',section:'motor'});
@@ -339,5 +352,5 @@
     if(event.detail?.page==='baseplatePriceList')renderTanks();
     else if(!tankSaving){tankEditing=false;tankChanges.clear();}
   });
-  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateConfig,getTankPrice,pumpFamily,routeSet,preview,tankSizes:Object.freeze(sizes)};
+  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateGeometry,baseplateConfig,getTankPrice,pumpFamily,routeSet,preview,catalogueBrandId,tankSizes:Object.freeze(sizes)};
 })();

@@ -14,7 +14,8 @@ async function selectorTests(page) {
   });
   const before=await page.evaluate(()=>({payload:currentSelection(),report:buildReport(current())}));
   const motor=page.getByLabel('Motor HP',{exact:true});
-  await motor.selectOption({label:'0.75 HP'});
+  await motor.selectOption('0.75');
+  assert.match(await motor.locator('option:checked').textContent(),/\(-[\d.]+% SF\)/);
   const style=node=>{const css=getComputedStyle(node);return [css.color,css.backgroundColor,css.borderColor,css.backgroundImage]};
   const red=await motor.evaluate(style);
   assert(await motor.evaluate(node=>node.classList.contains('motor-hp-alert')));
@@ -25,16 +26,18 @@ async function selectorTests(page) {
   const air=await page.evaluate(()=>({payload:currentSelection(),report:buildReport(current())}));
   assert.equal(air.payload.driver_type,'engine');
   assert.equal(air.payload.speed_rpm,2900);
-  assert.equal(air.payload.engine_id,'engine-bac-75');
+  assert(air.payload.engine_id);
   const rpm=page.getByLabel('Engine Speed (RPM)',{exact:true});
-  assert.equal(await rpm.inputValue(),'2900');
+  assert.equal(await rpm.inputValue(),String(air.payload.engine_rpm));
   assert(await rpm.evaluate(node=>node.readOnly));
   assert(!await page.locator('#manualFrequency').isVisible());
   assert(!await page.locator('#voltage').isVisible());
   await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bwc-3n25g');
   const water=await page.evaluate(()=>({payload:currentSelection(),report:buildReport(current()),head:current().performance.headM}));
-  assert.equal(water.payload.speed_rpm,3000);
-  assert.notEqual(water.head,before.payload.head_m);
+  assert.equal(water.payload.speed_rpm,2900);
+  assert.equal(water.payload.engine_rpm,3000);
+  assert.equal(water.head,before.payload.head_m);
+  assert.deepEqual(water.payload.duty_points,before.payload.duty_points);
   assert.equal(water.payload.motor_hp,undefined);
   assert.equal(await rpm.inputValue(),'3000');
   assert(!await page.getByLabel('Engine model',{exact:true}).evaluate(node=>node.classList.contains('motor-hp-alert')));
@@ -61,9 +64,9 @@ async function selectorTests(page) {
     $('engineDriven').checked=true;renderAll();
     return {payload:currentSelection(),report:buildReport(current())};
   });
-  assert.equal(low.payload.speed_rpm,1500);
+  assert.equal(low.payload.speed_rpm,1450);
   assert.equal(await rpm.inputValue(),'1500');
-  for(const [name,r,header] of [['air',air,'2900rpm'],['water-3000',water,'3000rpm'],['water-1500',low,'1500rpm']]){
+  for(const [name,r,header] of [['automatic',air,air.payload.engine_rpm+'rpm'],['water-3000',water,'3000rpm'],['water-1500',low,'1500rpm']]){
     assert.equal((r.report.match(/<section /g)||[]).length,1);
     assert(r.report.includes('<div>'+header+'</div>'));
     assert(!r.report.includes('<section class="tech-page">'));
@@ -78,10 +81,52 @@ async function selectorTests(page) {
   await page.evaluate(()=>{$('flow').value='80';$('head').value='90';run();});
   await page.locator('#engineDriven').check();
   await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bwc-3n25g');
-  assert.equal(await page.evaluate(()=>current().engineRequiredHp.toFixed(1)),'56.8');
+  assert.equal(await page.evaluate(()=>current().engineRequiredHp),await page.evaluate(()=>current().motor.requiredKw/.746*1.10));
   assert.equal(await rpm.inputValue(),'3000');
   assert(await page.getByLabel('Engine model',{exact:true}).evaluate(node=>node.classList.contains('motor-hp-alert')));
   if(output)await page.screenshot({path:path.join(output,'ES-65-26-undersized.png')});
+  const switchTest=await page.evaluate(()=>{
+    const driver=$('engineDriven');
+    const change=checked=>{driver.checked=checked;driver.dispatchEvent(new Event('change'));};
+    change(false);
+    $('flow').value='80';$('head').value='80';run();
+    const pump=ES_SELECTOR_DB.pumps.find(row=>row.model==='65-26'&&row.rpm===2900);
+    const result=ESCore.buildMultiResult(pump,'trim',state.duties,{});
+    if(!result)throw Error('ES 65-26 fixture could not solve the required duty');
+    state.results=[result];state.selectedIndex=0;renderAll();
+    const snapshot=()=>{
+      const r=current(),p=r.performance;
+      const html=new DOMParser().parseFromString(buildReport(r),'text/html');
+      return {model:r.pump.model,impeller:r.impellerMm,speed:p.rpm,head:p.headM,
+        efficiency:p.efficiencyPct,shaft:p.bhp,npshr:p.npshrM,frequency:r.frequencyHz,
+        charts:[...html.querySelectorAll('.chart')].map(x=>x.innerHTML)};
+    };
+    const original=snapshot(),autoHp=current().motor.motorHp,required=current().motor.requiredKw/.746*1.10;
+    change(true);
+    const pick=$('summary').querySelector('[aria-label="Engine model"]');
+    pick.value='';pick.dispatchEvent(new Event('change'));
+    const engine=snapshot(),rated=currentSelection().engine_rpm,engineHp=current().engineDriver.hp;
+    const payload=currentSelection();
+    change(false);change(true);change(false);
+    const repeated=snapshot();
+    const repeatHp=current().motor.motorHp;
+    const format=window.KeySuiteDriverSafetyFactor;
+    const sf=[format(50,[{pumps:2,performance:{bhp:36.6}},{pumps:3,performance:{bhp:40}}]),
+      format(30,[{performance:{bhp:40}}]),format(50,[{performance:{bhp:0}}])];
+    return {original,engine,repeated,autoHp,repeatHp,required,engineHp,rated,payload,sf};
+  });
+  assert.deepEqual(switchTest.original,switchTest.engine);
+  assert.deepEqual(switchTest.original,switchTest.repeated);
+  assert.equal(switchTest.original.model,'65-26');
+  assert.equal(switchTest.original.impeller,245);
+  assert.equal(switchTest.original.speed,2900);
+  assert.equal(switchTest.autoHp,switchTest.repeatHp);
+  assert.equal(switchTest.rated,3000);
+  assert.equal(switchTest.engineHp,55);
+  assert.deepEqual(switchTest.sf,[' (25.0% SF)',' (-25.0% SF)','']);
+  const {charts,...hydraulic}=switchTest.original;
+  console.log('ES 80/80 hydraulic fixture',JSON.stringify({...hydraulic,motorHp:switchTest.autoHp,
+    requiredEngineHp:switchTest.required,engineHp:switchTest.engineHp,engineRatedRpm:switchTest.rated}));
   await page.goto(origin+'/selector-iso/index.html');
   const iso=await page.evaluate(()=>{
     const pump=ISO_SELECTOR_DB.pumps.find(row=>row.pole===2&&row.flow_lps.some(value=>value>0));
@@ -176,9 +221,14 @@ async function productTests(page) {
         {product_id:'engine-bwc-3n25g',currency:'MYR',price:6150,rarity:'common'}]
     };
     window.assemblyFixture=[];
+    window.baseplateFixture={};
     window.KeySuiteAuth={getClient:()=>({rpc:async(name,args)=>{
       if(name==='keysuite_list_assemblies_v218')return {data:assemblyFixture};
       if(name==='keysuite_save_assembly_v218'){assemblyFixture=[args.p_assembly];return {data:assemblyFixture};}
+      if(name.startsWith('keysuite_save_')&&name.includes('baseplate_costing')){
+        baseplateFixture[args.p_costing.family]=structuredClone(args.p_costing);
+        return {data:structuredClone(args.p_costing)};
+      }
       return {data:null};
     },from:table=>({
       select:async()=>({data:window.enginePriceFixture[table]||[]}),
@@ -194,7 +244,7 @@ async function productTests(page) {
     await KeySuiteEngine.load();
     window.priceCustomer=c;
   });
-  for(const file of ['v40205-motor-baseplate-data.js','v40205-motor-baseplate.js'])
+  for(const file of ['iso-products-v50011.js','v40205-motor-baseplate-data.js','v40205-motor-baseplate.js'])
     await page.addScriptTag({url:origin+'/'+file});
   assert.equal(await page.evaluate(()=>KeySuiteEngine.findPrice('BAC 40',{customer:priceCustomer})),null);
   assert.deepEqual(await page.evaluate(()=>{
@@ -228,9 +278,88 @@ async function productTests(page) {
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 3N25G')),350);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BAC 40')),0);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 6I300W')),0);
+  const hold=async id=>{
+    await page.locator('#'+id).scrollIntoViewIfNeeded();
+    const rect=await page.locator('#'+id).boundingBox();
+    await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+    await page.mouse.down();
+    await page.waitForTimeout(3100);
+    await page.mouse.up();
+  };
+  const references=await page.evaluate(()=>{
+    KeySuiteBaseplate.init(KEYSUITE_SECURE_DATA,KEYSUITE_ACCESS);
+    const base={family:'ES',L3:1706,W1:730,cChannel:'2½" x 5"'};
+    return [base,KeySuiteBaseplate.calculateCost(base).total];
+  });
+  assert.equal(await page.locator('#bp_engine_paintPrice').evaluate(input=>input.readOnly),true);
+  await hold('baseplateUnlockEngineGeneral');
+  await page.locator('#bp_engine_paintPrice').fill('200');
+  await page.locator('#saveEngineBaseplatePricing').click();
+  await page.waitForFunction(()=>baseplateFixture.ES?.engineGeneral.paintPrice===200);
+  assert.deepEqual(await page.evaluate(([base,before])=>{
+    KeySuiteBaseplate.init({baseplateCosting:baseplateFixture.ES},KEYSUITE_ACCESS);
+    return [KeySuiteBaseplate.calculateCost(base).total===before,
+      KeySuiteBaseplate.calculateCost({...base,engineProductId:'engine-bwc-4n60e'}).total-before];
+  },references),[true,5]);
+  await hold('baseplateUnlockEngineGeneral');
+  await page.locator('#bp_engine_paintPrice').fill('150');
+  await page.locator('#saveEngineBaseplatePricing').click();
+  await page.waitForFunction(()=>baseplateFixture.ES?.engineGeneral.paintPrice===150);
+  await page.evaluate(()=>{KeySuiteApp.showPage('productBaseplate');KeySuiteBaseplate.pageShown('productBaseplate');});
+  await page.locator('#productBaseplateEsButton').click();
+  await page.locator('#productBaseplateEsSeries').selectOption('65');
+  await page.locator('#productBaseplateEsModel').selectOption('65-26');
+  assert.equal(await page.locator('#productBaseplateEngine').isChecked(),false);
+  await page.locator('#productBaseplateEngine').check();
+  await page.locator('#productBaseplateEngineHp').selectOption('60');
+  assert.equal(await page.locator('#productBaseplateEngineModel').inputValue(),'engine-bwc-4n60e');
+  assert.equal(await page.locator('#productBaseplateCalcL3').inputValue(),'1706');
+  await page.locator('#productBaseplateCalcLengthQty').fill('3');
+  await page.locator('#productBaseplateEngineTank').selectOption('XL');
+  assert.equal(await page.evaluate(()=>KeySuiteBaseplate.getProductConfiguration().tankSizeOverride),'XL');
+  await page.locator('#productBaseplateEngine').uncheck();
+  assert(await page.locator('#productBaseplateCalcLengthQty').evaluate(input=>input.readOnly));
+  await page.locator('#productBaseplateEngine').check();
+  assert.equal(await page.locator('#productBaseplateCalcLengthQty').inputValue(),'3');
+  assert.equal(await page.locator('#productBaseplateEngineTank').inputValue(),'XL');
+  await page.evaluate(()=>{
+    const real=KeySuiteAssembly.addItem;
+    KeySuiteAssembly.addItem=item=>{window.manualBaseplateFixture=item;return true;};
+    try{document.getElementById('productBaseplateAssembly').click();}
+    finally{KeySuiteAssembly.addItem=real;}
+  });
+  assert.equal(await page.evaluate(()=>manualBaseplateFixture.pricingSource.configuration.l3Members),3);
+  assert.equal(await page.evaluate(()=>manualBaseplateFixture.pricingSource.configuration.tankSizeOverride),'XL');
+  assert.doesNotMatch(await page.evaluate(()=>manualBaseplateFixture.description),/Tank|XL/);
+  await page.locator('#productBaseplateEngineType').selectOption('Air Cooled');
+  assert(!await page.locator('#productBaseplateEngineTank').isVisible());
+  await page.evaluate(()=>{
+    const es=KeySuiteBaseplate.getSettings('ES');
+    const iso={...structuredClone(es),family:'ISO',general:{...es.general,paintPrice:190},
+      engineGeneral:{...es.engineGeneral,paintPrice:180}};
+    KeySuiteBaseplate.init({baseplateCosting:es,isoBaseplateCosting:iso},KEYSUITE_ACCESS);
+  });
+  await page.locator('#productBaseplateBack').click();
+  await page.locator('#productBaseplateIsoButton').click();
+  const model=await page.evaluate(()=>KEYSUITE_ISO_PRODUCTS.find(row=>KeySuiteMotorBaseplateV40205.lookupIsoPump(row.model).available).model);
+  await page.locator('#productBaseplateEsSeries').selectOption(model.split('-')[1]);
+  await page.locator('#productBaseplateEsModel').selectOption(model);
+  await page.locator('#productBaseplateEngine').check();
+  await page.locator('#productBaseplateEngineHp').selectOption('60');
+  const isoConfig=await page.evaluate(()=>KeySuiteBaseplate.getProductConfiguration());
+  assert.equal(isoConfig.engineProductId,'engine-bwc-4n60e');
+  assert.equal(isoConfig.family,'ISO');
+  assert(isoConfig.L3>0&&isoConfig.W1>0);
+  assert.notEqual(await page.locator('#productBaseplateCalcTotal').textContent(),'—');
+  assert.deepEqual(await page.evaluate(()=>[KeySuiteBaseplate.getSettings('ISO').engineGeneral.paintPrice,
+    KeySuiteBaseplate.getSettings('ES').engineGeneral.paintPrice]),[180,150]);
+  console.log('PASS ES Baseplate Engine settings, local reload, geometry, quantities, and Water/Air controls.');
   for(const [size,amount] of Object.entries({S:'350.00',M:'400.00',L:'525.00',XL:'0.00',XXL:'1,250.00'}))
     assert.equal(await page.getByLabel('Tank '+size,{exact:true}).inputValue(),amount);
-  if(output)await page.locator('#engineTankPriceRows').locator('xpath=../../../..').screenshot({path:path.join(output,'Shared-tank-prices.png')});
+  if(output){
+    await page.evaluate(()=>KeySuiteApp.showPage('baseplatePriceList'));
+    await page.locator('#engineTankPriceRows').locator('xpath=../../../..').screenshot({path:path.join(output,'Shared-tank-prices.png')});
+  }
   await page.evaluate(async()=>{
     if(!KeySuiteEngineCatalogue.recommend(2,()=>25)?.model.includes('3N25'))throw Error('25 HP water priority');
     for(const pole of [3,5,6])if(KeySuiteEngineCatalogue.compatible(pole).length)throw Error('Unsupported pole accepted');
@@ -331,15 +460,41 @@ async function productTests(page) {
   });
   const routes=await page.evaluate(async()=>{
     const pump=engineTestPump('ES 80-26'),driver=KeySuiteEngine.makeItem('BWC 4N60E',{customer:priceCustomer});
-    const manual=KeySuiteManualPrice.quote;
+    const manual=KeySuiteManualPrice.quote,originAlert=window.alert;
+    const oldScope=window.KeySuiteV40001CustomerBrandSettings,oldBrand=window.KeySuiteV40001;
+    window.KeySuiteV40001={state:{brands:[{id:'BGR',brand_name:'B.G.Reich'}]}};
+    const keys=new Set(['BGR:ENGINE','BGR:ES','KEYLARGO:BASEPLATE','KEYLARGO:COUPLING']);
+    pump.brandId='BGR';
+    const accessRequests=[];
+    window.KeySuiteV40001CustomerBrandSettings={checkPriceAccess:async(brand,group,id)=>{
+      accessRequests.push(brand+':'+group);
+      return id===priceCustomer.id&&keys.has(brand+':'+group);
+    }};
     const captured=[];
-    KeySuiteManualPrice.quote=(item,reason)=>{captured.push({item,reason});return item;};
+    KeySuiteManualPrice.quote=async(item,reason,options)=>{
+      if(!await KeySuiteManualPrice.check(item,options.customerId))return null;
+      captured.push({item,reason});
+      return item;
+    };
     try {
       const preview=KeySuiteAssembly.previewEngineSet(pump,driver);
       const price=KeySuiteAssembly.auditBomPricing(preview).total;
       const direct=await KeySuiteAssembly.quotePumpsetSelection([pump,driver]);
       if(!direct||captured.at(-1)?.reason||captured.at(-1)?.item.unitPrice!==price)
         throw Error('Direct Quote and Cost differ: '+JSON.stringify({price,quote:captured.at(-1)?.item.unitPrice,reason:captured.at(-1)?.reason}));
+      const directKeys=accessRequests.splice(0);
+      await KeySuiteAssembly.addItem(pump,{type:'pumpset',section:'pump',replacePumpset:true,components:[driver]});
+      await KeySuiteAssembly.toQuotation();
+      if(captured.length!==2||captured.at(-1)?.item.unitPrice!==price||
+        JSON.stringify(accessRequests.splice(0).sort())!==JSON.stringify(directKeys.sort()))
+        throw Error('Product Assembly quote did not check the same keys and price as Direct Quote');
+      keys.delete('BGR:ENGINE');
+      window.alert=()=>{};
+      if(await KeySuiteAssembly.quotePumpsetSelection([pump,driver])||captured.length!==2)
+        throw Error('Unauthorized Engine was accepted');
+      await KeySuiteAssembly.toQuotation();
+      if(captured.length!==2)throw Error('Unauthorized Assembly Engine was accepted');
+      keys.add('BGR:ENGINE');
       const current=KeySuiteAssembly.getCurrentDraft();
       if(KeySuiteAssembly.auditBomPricing(current).total!==price)throw Error('Pumpset and Cost differ');
       await KeySuiteAssembly.toSystem();
@@ -353,10 +508,11 @@ async function productTests(page) {
       if(/Tank M|Tank Size/.test(captured.at(-1).item.description))throw Error('Internal tank selection leaked to quote');
       await KeySuiteAssembly.open('pumpset');
       return {price,systemPumpsetUnitPrice:transferred.unitPrice,systemQuoteUnitPrice:captured.at(-1).item.unitPrice};
-    }finally{KeySuiteManualPrice.quote=manual;}
+    }finally{KeySuiteManualPrice.quote=manual;window.alert=originAlert;
+      window.KeySuiteV40001CustomerBrandSettings=oldScope;window.KeySuiteV40001=oldBrand;}
   });
   console.log('ES pricing routes',JSON.stringify(routes));
-  const selectTank=page.getByLabel('Tank Size',{exact:true});
+  const selectTank=page.locator('#assemblyBuilder').getByLabel('Tank Size',{exact:true});
   assert.equal(await selectTank.inputValue(),'M');
   await selectTank.selectOption('L');
   const getBase=()=>KeySuiteAssembly.getCurrentDraft().items.find(row=>row.section==='baseplate').baseplateData;
@@ -367,6 +523,16 @@ async function productTests(page) {
   if(output)await page.locator('.assembly-section-baseplate').screenshot({path:path.join(output,'Engine-BOM-tank-override.png')});
   await selectTank.selectOption('XL');
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),0);
+  await page.evaluate(async()=>{
+    const pump=engineTestPump('ES 65-26'),driver=KeySuiteEngine.makeItem('BWC 4N60E',{customer:priceCustomer});
+    await KeySuiteAssembly.addItem(pump,{type:'pumpset',section:'pump',replacePumpset:true,components:[driver]});
+    await KeySuiteAssembly.addItem(manualBaseplateFixture,{type:'pumpset',section:'baseplate'});
+    const bases=KeySuiteAssembly.getCurrentDraft().items.filter(item=>item.section==='baseplate');
+    if(bases.length!==1||bases[0].baseplateData.l3Members!==3||
+      bases[0].baseplateData.tankPrice!==0||bases[0].baseplateData.fabricationCost!==
+      KeySuiteBaseplate.calculateCost(manualBaseplateFixture.pricingSource.configuration).total)
+      throw Error('Manual standalone overrides were not carried into a single Engine Baseplate BOM row');
+  });
   await selectTank.selectOption('S');
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),350);
   await selectTank.selectOption('XXL');

@@ -13,6 +13,11 @@
       (family===String(active?.selectedFamily||'').toUpperCase()?active.selectedBrandId:'');
     if(['BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(group))brand='KEYLARGO';
     if(group==='GWS')brand='GWS';
+    if(String(s.product_family||item.productFamily||family).toUpperCase()==='ENGINE'){
+      group='ENGINE';
+      // The BOM slot and associated pump brand are not the Engine's price-access identity.
+      brand=s.v391_brand_id||item.commercialIdentity?.brandId||window.KeySuiteEngine?.catalogueBrandId?.();
+    }
     return {brand,group};
   }
   async function authorized(item,customerId){
