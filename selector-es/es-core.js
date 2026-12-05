@@ -122,12 +122,21 @@
   function dmax(pump){return Math.max.apply(null,uniqueNumbers(pump.impellers));}
   function dmin(pump){return Math.min.apply(null,uniqueNumbers(pump.impellers));}
 
+  function diameterFlowRatio(pump,diameter,maxD){
+    return finite(pump.flowMultiplier)?Math.pow(diameter/maxD,pump.flowMultiplier):diameter/maxD;
+  }
+
+  function hydraulicValue(pump,ys,fit,q){
+    if(!finite(pump.flowMultiplier))return polyEval(fit,q,false);
+    return interpolate(pump.flow_lps,ys,q,false);
+  }
+
   function efficiencyAt(pump,diameter,qReference){
     var grouped={},fits=pumpFits(pump);
     (pump.impellers||[]).forEach(function(d,i){
       if(!finite(d))return;
       var label=String.fromCharCode(65+i);
-      var eta=polyEval(fits.efficiency[label],qReference,false);
+      var eta=hydraulicValue(pump,pump.efficiency[label],fits.efficiency[label],qReference);
       if(!finite(eta))return;
       eta=Math.max(0,Math.min(100,eta));
       if(!grouped[d])grouped[d]=[];
@@ -153,15 +162,15 @@
     speedRatio=finite(speedRatio)?speedRatio:1;
     if(!pump||!finite(diameter)||!finite(flowLps)||diameter<=0||speedRatio<=0)return null;
     var maxD=dmax(pump);
-    var qRef=flowLps*(maxD/diameter)/speedRatio;
+    var qRef=finite(pump.flowMultiplier)?flowLps/(diameterFlowRatio(pump,diameter,maxD)*speedRatio):flowLps*(maxD/diameter)/speedRatio;
     var fits=pumpFits(pump);
-    var hRef=polyEval(fits.head,qRef,false);
+    var hRef=hydraulicValue(pump,pump.head_m,fits.head,qRef);
     if(!finite(hRef))return null;
     hRef=Math.max(0,hRef);
     var exponent=finite(pump.multiplier)?pump.multiplier:2;
     var head=hRef*Math.pow(diameter/maxD,exponent)*Math.pow(speedRatio,2);
     var eta=efficiencyAt(pump,diameter,qRef);
-    var nRef=polyEval(fits.npsh,qRef,false);
+    var nRef=hydraulicValue(pump,pump.npsh_m,fits.npsh,qRef);
     var npsh=finite(nRef)?Math.max(0,nRef)*Math.pow(speedRatio,2):null;
     var shaftKw=(finite(eta)&&eta>0)?9.80665*(flowLps/1000)*head/(eta/100):null;
     return {
@@ -243,14 +252,14 @@
       var count=Math.max(2,Number(samples)||181);
       for(var i=0;i<count;i++){
         var qRef=minQ+(maxQ-minQ)*(i/(count-1));
-        var actualQ=qRef*(diameter/maxD)*speedRatio;
+        var actualQ=qRef*diameterFlowRatio(pump,diameter,maxD)*speedRatio;
         var p=performance(pump,diameter,actualQ,speedRatio);
         if(p){p.referenceFlowLps=qRef;out.push(p);}
       }
       return out;
     }
     return uniqueNumbers(pump.flow_lps).map(function(qRef){
-      var actualQ=qRef*(diameter/maxD)*speedRatio;
+      var actualQ=qRef*diameterFlowRatio(pump,diameter,maxD)*speedRatio;
       var p=performance(pump,diameter,actualQ,speedRatio);
       if(!p)return null;
       p.referenceFlowLps=qRef;
@@ -671,7 +680,7 @@
     pumpCount=Math.max(1,Math.min(6,Math.round(Number(pumpCount)||1)));
     if(typeof headFn!=='function')return null;
     var maxD=dmax(pump),fits=pumpFits(pump);
-    var maxPer=(fits.head?fits.head.max:Math.max.apply(null,uniqueNumbers(pump.flow_lps)))*(diameter/maxD)*speedRatio;
+    var maxPer=(fits.head?fits.head.max:Math.max.apply(null,uniqueNumbers(pump.flow_lps)))*diameterFlowRatio(pump,diameter,maxD)*speedRatio;
     var maxTotal=maxPer*pumpCount;
     function diff(qTotal){
       var p=performance(pump,diameter,qTotal/pumpCount,speedRatio),hs=headFn(qTotal);

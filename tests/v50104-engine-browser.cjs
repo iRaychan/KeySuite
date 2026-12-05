@@ -28,7 +28,7 @@ async function selectorTests(page) {
   assert.equal(air.payload.speed_rpm,2900);
   assert(air.payload.engine_id);
   const rpm=page.getByLabel('Engine Speed (RPM)',{exact:true});
-  assert.equal(await rpm.inputValue(),String(air.payload.engine_rpm));
+  assert.equal(await rpm.inputValue(),String(air.payload.speed_rpm));
   assert(await rpm.evaluate(node=>node.readOnly));
   assert(!await page.locator('#manualFrequency').isVisible());
   assert(!await page.locator('#voltage').isVisible());
@@ -39,7 +39,7 @@ async function selectorTests(page) {
   assert.equal(water.head,before.payload.head_m);
   assert.deepEqual(water.payload.duty_points,before.payload.duty_points);
   assert.equal(water.payload.motor_hp,undefined);
-  assert.equal(await rpm.inputValue(),'3000');
+  assert.equal(await rpm.inputValue(),'2900');
   assert(!await page.getByLabel('Engine model',{exact:true}).evaluate(node=>node.classList.contains('motor-hp-alert')));
   await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bac-40');
   assert(await page.getByText(/Selected Engine 4.7 HP is below/).isVisible());
@@ -65,7 +65,7 @@ async function selectorTests(page) {
     return {payload:currentSelection(),report:buildReport(current())};
   });
   assert.equal(low.payload.speed_rpm,1450);
-  assert.equal(await rpm.inputValue(),'1500');
+  assert.equal(await rpm.inputValue(),'1450');
   for(const [name,r,header] of [['automatic',air,air.payload.engine_rpm+'rpm'],['water-3000',water,'3000rpm'],['water-1500',low,'1500rpm']]){
     assert.equal((r.report.match(/<section /g)||[]).length,1);
     assert(r.report.includes('<div>'+header+'</div>'));
@@ -82,7 +82,7 @@ async function selectorTests(page) {
   await page.locator('#engineDriven').check();
   await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bwc-3n25g');
   assert.equal(await page.evaluate(()=>current().engineRequiredHp),await page.evaluate(()=>current().motor.requiredKw/.746*1.10));
-  assert.equal(await rpm.inputValue(),'3000');
+  assert.equal(await rpm.inputValue(),'2900');
   assert(await page.getByLabel('Engine model',{exact:true}).evaluate(node=>node.classList.contains('motor-hp-alert')));
   if(output)await page.screenshot({path:path.join(output,'ES-65-26-undersized.png')});
   const switchTest=await page.evaluate(()=>{
@@ -152,6 +152,60 @@ async function print(page,html,name) {
   }finally{await report.close();}
 }
 
+async function hscTests(page) {
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/selector-es/index.html?family=HSC');
+  const hydraulic=await page.evaluate(()=>{
+    const p=KeySuiteHscData.pumps[0], q=800/3.6;
+    const ratio=442/530, speed=.9;
+    const ref=ESCore.performance(p,530,q,1);
+    const trim=ESCore.performance(p,442,q*ratio,1);
+    const varied=ESCore.performance({...p,flowMultiplier:1.4},442,q*ratio**1.4*speed,speed);
+    $('flow').value='400';$('head').value='60';run();
+    const r=current(), selection=currentSelection();
+    const dims=KeySuiteHscGeometry.motorDimensions(r.pump.model,{hp:selection.motor_hp,
+      pole:4,efficiencyClass:'IE3',voltage:415,phase:'3Ph',hz:50});
+    return {ref,trim,varied,dims,selection,html:buildReport(r),count:KeySuiteHscData.products.length};
+  });
+  assert.equal(hydraulic.count,63);
+  assert.equal(hydraulic.ref.headM,93.3);
+  assert.equal(hydraulic.ref.efficiencyPct,84);
+  assert.equal(hydraulic.ref.npshrM,3.8);
+  assert(Math.abs(hydraulic.trim.headM-93.3*(442/530)**2)<1e-9);
+  assert(Math.abs(hydraulic.varied.headM-93.3*(442/530)**2*.9**2)<1e-9);
+  assert(Math.abs(hydraulic.varied.referenceFlowLps-800/3.6)<1e-9);
+  assert.equal(hydraulic.selection.product,'HSC');
+  assert.equal(hydraulic.selection.speed_rpm,1450);
+  assert.equal(hydraulic.selection.model,'HSC 250-200-520');
+  assert(hydraulic.dims.available,JSON.stringify(hydraulic.dims));
+  const {longitudinal:l,width:w}=hydraulic.dims.dimensions, m=hydraulic.dims.motor.dimension;
+  assert.equal(l.L6,Math.ceil(655+.5*480+6+(m.BB-m.B)/2+m.B+m.C+m.E));
+  assert.equal(w.W1,Math.max(326,770+2*hydraulic.dims.baseplate.gap,m.AB+2*hydraulic.dims.baseplate.gap));
+  assert.equal(w.W,Math.max(1100,w.W1,m.AB+2*hydraulic.dims.baseplate.gap));
+  assert(hydraulic.html.includes('hsc-dimension.png'));
+  assert(hydraulic.html.includes('DN250 PN16'));
+  assert(!hydraulic.html.includes('undefined mm'));
+  if(output)await print(page,hydraulic.html,'HSC-Motor-Performance.pdf');
+
+  await page.locator('#engineDriven').check();
+  const driver=await page.evaluate(()=>({payload:currentSelection(),html:buildReport(current()),
+    hp:current().engineRequiredHp,motorKw:current().motor.requiredKw}));
+  assert.equal(await page.getByLabel('Engine Speed (RPM)').inputValue(),'1450');
+  assert.equal(driver.payload.engine_rpm,1500);
+  assert.equal(driver.hp,driver.motorKw/.746*1.10);
+  for(const field of ['speed_rpm','impeller_mm','efficiency','npshr','shaft_kw','flow_m3h','head_m'])
+    assert.equal(driver.payload[field],hydraulic.selection[field],field);
+  assert.equal(await page.getByLabel('Battery & Cable').inputValue(),'0');
+  assert(await page.getByLabel('Battery & Cable').locator('option[value="12"]').evaluate(option=>option.disabled));
+  assert(!driver.html.includes('<section class="tech-page">'));
+  if(output)await print(page,driver.html,'HSC-Engine-Performance.pdf');
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({duty:hydraulic.selection.required_flow_m3h,impeller:hydraulic.selection.impeller_mm,
+    motorHp:hydraulic.selection.motor_hp,engineHpRequired:driver.hp,
+    dims:hydraulic.dims.dimensions,rev:driver.payload.engine_rpm},null,2));
+}
+
 async function quickSelectionTests(page){
   await page.goto(origin+'/index.html');
   await page.evaluate(()=>{
@@ -160,7 +214,7 @@ async function quickSelectionTests(page){
     document.getElementById('dashboard').classList.add('active');
     const brand={id:'bgr',brand_name:'B.G.Reich',brand_type:'master'};
     window.KeySuiteV391={state:{coreReady:true,brands:[brand]},
-      brandFamilies:()=>[{family:'ES',label:'ES'},{family:'ISO',label:'ISO'},
+      brandFamilies:()=>[{family:'ES',label:'ES'},{family:'HSC',label:'HSC'},{family:'ISO',label:'ISO'},
         {family:'ENGINE',label:'Engine'},{family:'MOTOR',label:'Motor'}]};
     window.KeySuiteAuthority={state:{loaded:true,access:{role:'owner'}},isBrandSeriesAllowed:()=>true};
     localStorage.setItem('keysuite-v39442-quick-pref-local',JSON.stringify({keys:['bgr|ENGINE','bgr|MOTOR','bgr|ES']}));
@@ -173,15 +227,22 @@ async function quickSelectionTests(page){
   assert.equal(await grid.locator('[data-pref-key="bgr|ENGINE"],[data-pref-key="bgr|MOTOR"]').count(),0);
   await page.getByRole('button',{name:'Select All Allowed',exact:true}).click();
   await page.getByRole('button',{name:'Save Preference',exact:true}).click();
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('keysuite-v39442-quick-pref-local')).keys),['bgr|ES','bgr|ISO']);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('keysuite-v39442-quick-pref-local')).keys),['bgr|ES','bgr|HSC','bgr|ISO']);
   if(output)await grid.screenshot({path:path.join(output,'Quick-Pump-eligible-series.png')});
   await grid.locator('[data-pref-key="bgr|ISO"]').uncheck();
+  await grid.locator('[data-pref-key="bgr|HSC"]').uncheck();
   await page.locator('#ksDashFlow').fill('30');
   await page.locator('#ksDashHead').fill('30');
   await page.locator('#ks42704IncludeCold').check();
   await page.locator('#ksDashSelect').click();
   await page.locator('#ksV39442Results .ks39442-model').first().waitFor({timeout:15000});
   assert(!(await page.locator('#ksV39442Results').innerText()).includes('Engine'));
+  await grid.locator('[data-pref-key="bgr|ES"]').uncheck();
+  await grid.locator('[data-pref-key="bgr|HSC"]').check();
+  await page.locator('#ksDashFlow').fill('400');
+  await page.locator('#ksDashHead').fill('60');
+  await page.locator('#ksDashSelect').click();
+  await page.locator('#ksV39442Results .ks39442-model').filter({hasText:'HSC 250-200-520'}).waitFor({timeout:15000});
   console.log('PASS Quick Pump Selection preferences. Old Engine and Motor keys are dropped, and Select All and Save retain the pump series.');
 }
 
@@ -197,11 +258,11 @@ async function productTests(page) {
     document.getElementById('loginView').classList.add('hidden');
     window.KEYSUITE_SECURE_DATA={categories:[],users:[]};
   });
-  for(const file of ['release-version.js','permissions.js','payment-terms.js','commercial-identity.js','customer-selection.js','quotation-description.js','app.js','manual-price-v50011.js','product-family-registry-v50047.js','pricing.js','motor.js','coupling.js','baseplate.js','assembly.js','engine-catalogue.js','engine.js','quotation-templates.js'])
+  for(const file of ['release-version.js','permissions.js','payment-terms.js','commercial-identity.js','customer-selection.js','quotation-description.js','app.js','manual-price-v50011.js','product-family-registry-v50047.js','pricing.js','motor.js','coupling.js','hsc-data.js','hsc-geometry.js','costing-hold.js','baseplate.js','assembly.js','engine-catalogue.js','engine.js','quotation-templates.js'])
     await page.addScriptTag({url:origin+'/'+file});
   await page.addScriptTag({url:origin+'/component-prices-v50011.js'});
   await page.evaluate(async()=>{
-    const category={id:'category',productRules:{ENGINE:{currencies:['USD','RMB','MYR','STOCK'],margin:.2,useFuelCharge:false},
+    const category={id:'category',productRules:{HSC:{currencies:['USD','STOCK'],margin:.2,useFuelCharge:false},ENGINE:{currencies:['USD','RMB','MYR','STOCK'],margin:.2,useFuelCharge:false},
       BASEPLATE:{currencies:['MYR'],margin:.2,useFuelCharge:false},
       ES:{currencies:['MYR'],margin:.2,useFuelCharge:false},
       COUPLING:{currencies:['MYR'],margin:.2,useFuelCharge:false}}};
@@ -214,7 +275,7 @@ async function productTests(page) {
     KeySuitePricing.init(KEYSUITE_SECURE_DATA,KEYSUITE_ACCESS);
     KeySuiteCoupling.init({categories:[category],couplingProducts:[{id:'fcl200',model:'FCL 200',componentType:'pin_bush',priceMyr:330}]},KEYSUITE_ACCESS);
     window.enginePriceFixture={
-      ks_engine_catalogue:[],ks_baseplate_tank_prices:[{tank_size:'S',price:null}],
+      ks_engine_catalogue:[{id:'engine-bwc-3n25g',starting_voltages:[12,24]}],ks_engine_battery_prices:[{voltage:12,price:null},{voltage:24,price:null}],ks_baseplate_tank_prices:[{tank_size:'S',price:null}],
       ks_engine_prices:[{product_id:'engine-bwc-3n25g',currency:'USD',price:1170,rarity:'common'},
         {product_id:'engine-bwc-4n60e',currency:'USD',price:1494,rarity:'common'},
         {product_id:'engine-bwc-3n25g',currency:'RMB',price:9000,rarity:'common'},
@@ -222,21 +283,27 @@ async function productTests(page) {
     };
     window.assemblyFixture=[];
     window.baseplateFixture={};
+    window.baseplateSaveControl={count:0,delay:0,fail:false};
     window.KeySuiteAuth={getClient:()=>({rpc:async(name,args)=>{
       if(name==='keysuite_list_assemblies_v218')return {data:assemblyFixture};
       if(name==='keysuite_save_assembly_v218'){assemblyFixture=[args.p_assembly];return {data:assemblyFixture};}
       if(name.startsWith('keysuite_save_')&&name.includes('baseplate_costing')){
+        baseplateSaveControl.count++;
+        if(baseplateSaveControl.delay)await new Promise(resolve=>setTimeout(resolve,baseplateSaveControl.delay));
+        if(baseplateSaveControl.fail)return {error:{message:'Fixture write rejected'}};
         baseplateFixture[args.p_costing.family]=structuredClone(args.p_costing);
         return {data:structuredClone(args.p_costing)};
       }
       return {data:null};
     },from:table=>({
-      select:async()=>({data:window.enginePriceFixture[table]||[]}),
+      select:()=>table==='ks_hsc_baseplate_costing'
+        ?{eq:()=>({maybeSingle:async()=>({data:null})})}
+        :Promise.resolve({data:window.enginePriceFixture[table]||[]}),
       upsert:async payload=>{
         const rows=enginePriceFixture[table];
         for(const row of Array.isArray(payload)?payload:[payload]){
           const i=rows.findIndex(existing=>row.tank_size?existing.tank_size===row.tank_size:
-            existing.product_id===row.product_id&&existing.currency===row.currency);
+            row.voltage?existing.voltage===row.voltage:existing.product_id===row.product_id&&existing.currency===row.currency);
           if(i<0)rows.push(row);else rows[i]=row;
         }
         return {};
@@ -246,6 +313,22 @@ async function productTests(page) {
   });
   for(const file of ['iso-products-v50011.js','v40205-motor-baseplate-data.js','v40205-motor-baseplate.js'])
     await page.addScriptTag({url:origin+'/'+file});
+  await page.addScriptTag({url:origin+'/hsc.js'});
+  await page.evaluate(async()=>{
+    window.KeySuiteV40001={defaultPricingBrand:()=> 'bgr',brandContext:()=>({id:'bgr',name:'B.G.Reich'})};
+    await KeySuiteHSC.load();
+  });
+  assert.deepEqual(await page.evaluate(()=>{
+    const opts={customer:priceCustomer};
+    const price=KeySuiteHSC.findPrice('hsc-250-200-520','CI / SS / SS / MS',opts);
+    return [price.calc.sourcePrice,price.calc.multiplier,price.calc.baseMyr,
+      KeySuiteHSC.findPrice('hsc-100-80-240','CI / SS / SS / MS',opts)];
+  }),[4954,6.18,4954*6.18,null]);
+  await page.evaluate(()=>KeySuiteApp.showPage('productHSC'));
+  assert.equal(await page.locator('#hscProducts [data-action="Curve"]').count(),1);
+  await page.locator('#hscProducts [data-action="Curve"]').click();
+  await page.frameLocator('#selectorHscFrame').locator('#summary h1').waitFor();
+  assert.equal(await page.frameLocator('#selectorHscFrame').locator('#summary h1').textContent(),'HSC 250-200-520');
   assert.equal(await page.evaluate(()=>KeySuiteEngine.findPrice('BAC 40',{customer:priceCustomer})),null);
   assert.deepEqual(await page.evaluate(()=>{
     const options={customer:priceCustomer,category:KEYSUITE_SECURE_DATA.categories[0]};
@@ -262,7 +345,7 @@ async function productTests(page) {
   await page.evaluate(()=>KeySuiteEngine.load());
   assert.equal(await price.inputValue(),'1,250.00');
   assert.equal(await page.evaluate(()=>KeySuiteEngine.findPrice('BAC 40',{customer:priceCustomer})?.calc.baseMyr),6250);
-  await page.evaluate(()=>KeySuiteApp.showPage('baseplatePriceList'));
+  await page.evaluate(()=>KeySuiteApp.showPage('enginePriceList'));
   const unlock=page.locator('#engineTankUnlock'),tankS=page.getByLabel('Tank S',{exact:true});
   assert(await tankS.evaluate(node=>node.readOnly));
   await unlock.click();
@@ -274,10 +357,32 @@ async function productTests(page) {
     await page.getByLabel('Tank '+size,{exact:true}).fill(amount);
   await page.locator('#engineTankSave').click();
   await page.getByText('Tank costing saved.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>KeySuiteEngine.getBatteryPrice('BWC 3N25G',12)),null);
+  const batteryLock=page.locator('#engineBatteryUnlock');
+  await batteryLock.focus();await page.keyboard.down('Enter');
+  await page.waitForFunction(()=>/^Edit in /.test(document.getElementById('engineBatteryUnlock').textContent));
+  await page.keyboard.up('Enter');
+  assert.equal(await page.getByLabel('12V Battery & Cable',{exact:true}).evaluate(e=>e.readOnly),true);
+  await batteryLock.focus();await page.keyboard.down('Enter');
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="12V Battery & Cable"]').readOnly);
+  await page.keyboard.up('Enter');
+  await page.getByLabel('12V Battery & Cable',{exact:true}).fill('0');
+  await page.getByLabel('24V Battery & Cable',{exact:true}).fill('275');
+  await page.locator('#engineBatterySave').click();
+  await page.getByText('Battery & Cable costing saved.',{exact:true}).waitFor();
   await page.evaluate(()=>KeySuiteEngine.load());
+  assert.deepEqual(await page.evaluate(()=>{
+    const id='BWC 3N25G',options={customer:priceCustomer};
+    const base=KeySuiteEngine.findPrice(id,options),add=KeySuiteEngine.findPrice(id,{...options,batteryVoltage:24});
+    const item=KeySuiteEngine.makeItem(id,{...options,batteryVoltage:24});
+    return [KeySuiteEngine.getBatteryPrice(id,12),KeySuiteEngine.getBatteryPrice('BAC 40',12),
+      add.calc.adjustedBase-base.calc.adjustedBase,item.pricingSource.battery_cost_myr,
+      item.description.split('\n').at(-1)];
+  }),[0,null,275,275,'c/w\t24V Battery & Cable']);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 3N25G')),350);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BAC 40')),0);
   assert.equal(await page.evaluate(()=>KeySuiteEngine.getTankPrice('BWC 6I300W')),0);
+  await page.evaluate(()=>KeySuiteApp.showPage('baseplatePriceList'));
   const hold=async id=>{
     await page.locator('#'+id).scrollIntoViewIfNeeded();
     const rect=await page.locator('#'+id).boundingBox();
@@ -294,6 +399,14 @@ async function productTests(page) {
   assert.equal(await page.locator('#bp_engine_paintPrice').evaluate(input=>input.readOnly),true);
   await hold('baseplateUnlockEngineGeneral');
   await page.locator('#bp_engine_paintPrice').fill('200');
+  await page.evaluate(()=>Object.assign(baseplateSaveControl,{delay:300,fail:true}));
+  await page.locator('#saveEngineBaseplatePricing').click();
+  assert.equal(await page.locator('#saveEngineBaseplatePricing').textContent(),'Saving…');
+  await page.evaluate(()=>document.getElementById('saveEngineBaseplatePricing').click());
+  await page.getByText(/Fixture write rejected/).waitFor();
+  assert.equal(await page.locator('#bp_engine_paintPrice').inputValue(),'200');
+  assert.equal(await page.evaluate(()=>baseplateSaveControl.count),1);
+  await page.evaluate(()=>Object.assign(baseplateSaveControl,{delay:0,fail:false}));
   await page.locator('#saveEngineBaseplatePricing').click();
   await page.waitForFunction(()=>baseplateFixture.ES?.engineGeneral.paintPrice===200);
   assert.deepEqual(await page.evaluate(([base,before])=>{
@@ -311,6 +424,7 @@ async function productTests(page) {
   await page.locator('#productBaseplateEsModel').selectOption('65-26');
   assert.equal(await page.locator('#productBaseplateEngine').isChecked(),false);
   await page.locator('#productBaseplateEngine').check();
+  await page.locator('#productBaseplateEngineRpm').selectOption('3000');
   await page.locator('#productBaseplateEngineHp').selectOption('60');
   assert.equal(await page.locator('#productBaseplateEngineModel').inputValue(),'engine-bwc-4n60e');
   assert.equal(await page.locator('#productBaseplateCalcL3').inputValue(),'1706');
@@ -345,6 +459,7 @@ async function productTests(page) {
   await page.locator('#productBaseplateEsSeries').selectOption(model.split('-')[1]);
   await page.locator('#productBaseplateEsModel').selectOption(model);
   await page.locator('#productBaseplateEngine').check();
+  await page.locator('#productBaseplateEngineRpm').selectOption('3000');
   await page.locator('#productBaseplateEngineHp').selectOption('60');
   const isoConfig=await page.evaluate(()=>KeySuiteBaseplate.getProductConfiguration());
   assert.equal(isoConfig.engineProductId,'engine-bwc-4n60e');
@@ -354,10 +469,11 @@ async function productTests(page) {
   assert.deepEqual(await page.evaluate(()=>[KeySuiteBaseplate.getSettings('ISO').engineGeneral.paintPrice,
     KeySuiteBaseplate.getSettings('ES').engineGeneral.paintPrice]),[180,150]);
   console.log('PASS ES Baseplate Engine settings, local reload, geometry, quantities, and Water/Air controls.');
+  await page.evaluate(()=>KeySuiteApp.showPage('enginePriceList'));
   for(const [size,amount] of Object.entries({S:'350.00',M:'400.00',L:'525.00',XL:'0.00',XXL:'1,250.00'}))
     assert.equal(await page.getByLabel('Tank '+size,{exact:true}).inputValue(),amount);
   if(output){
-    await page.evaluate(()=>KeySuiteApp.showPage('baseplatePriceList'));
+    await page.evaluate(()=>KeySuiteApp.showPage('enginePriceList'));
     await page.locator('#engineTankPriceRows').locator('xpath=../../../..').screenshot({path:path.join(output,'Shared-tank-prices.png')});
   }
   await page.evaluate(async()=>{
@@ -541,9 +657,22 @@ async function productTests(page) {
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),400);
   await selectTank.selectOption('L');
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),525);
-  await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bwc-3n25g');
+  await page.locator('.assembly-engine-hp').selectOption('25');
+  assert.equal(await page.getByLabel('Engine model',{exact:true}).inputValue(),'engine-bwc-3n25g');
   assert.equal(await selectTank.inputValue(),'S');
-  await page.getByLabel('Engine model',{exact:true}).selectOption('engine-bac-40');
+  await page.locator('.assembly-engine-battery').selectOption('24');
+  await page.waitForFunction(()=>KeySuiteAssembly.getCurrentDraft().items.some(item=>item.engineData?.batteryVoltage===24));
+  const batteryBom=await page.evaluate(()=>KeySuiteAssembly.getCurrentDraft());
+  assert.equal(batteryBom.items.filter(item=>item.section==='motor').length,1);
+  assert.equal(batteryBom.items.find(item=>item.engineData).pricingSource.battery_cost_myr,275);
+  assert.equal(batteryBom.items.find(item=>item.section==='baseplate').baseplateData.tankPrice,350);
+  assert.match(batteryBom.description,/24V Battery & Cable/);
+  await page.locator('.assembly-engine-type').selectOption('Air Cooled');
+  await page.waitForFunction(()=>KeySuiteAssembly.getCurrentDraft().items.some(item=>item.engineData?.cooling==='Air Cooled'));
+  assert.equal(await page.getByLabel('Engine model',{exact:true}).inputValue(),'engine-bvac-250');
+  await page.locator('.assembly-engine-hp').selectOption('4.7');
+  assert.equal(await page.getByLabel('Engine model',{exact:true}).inputValue(),'engine-bac-40');
+  assert.equal(await page.locator('.assembly-engine-battery').inputValue(),'0');
   assert.equal(await selectTank.count(),0);
   assert.equal(await page.evaluate(getBase).then(base=>base.tankPrice),0);
   await page.evaluate(async()=>{
@@ -597,6 +726,7 @@ async function productTests(page) {
       }
       return uri.pathname==='/index.html'?route.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8').replace(scriptOnly,'')}):route.fulfill({path:file});
     });
+    if(process.argv.includes('--hsc')){await hscTests(await context.newPage());return;}
     await selectorTests(await context.newPage());
     await quickSelectionTests(await context.newPage());
     await productTests(await context.newPage());

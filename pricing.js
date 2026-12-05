@@ -73,7 +73,7 @@
     const raw=normalizedFamily(family),code=raw==='CHC'?'CHC_G2':raw;
     const book=secureData.productMultipliers||{};
     const rates=book[code]||(code==='CHC_G2'?book.CHC:null)||{};
-    return {USD:Number(rates.USD??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
+    return {USD:Number(rates.USD??(code==='HSC'?window.KeySuiteHscData?.usdMultiplier:null)??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
   }
 
   const normalizePricingMode=value=>String(value||'quotation').toLowerCase()==='assembly'?'assembly':'quotation';
@@ -774,7 +774,7 @@
 
   function findBaseplatePrice(configuration={},options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer||!cat)return null;
-    const config={...(configuration||{})},family=String(config.family||'ES').toUpperCase()==='ISO'?'ISO':'ES',raw=window.KeySuiteBaseplate?.calculateCost?.({...config,family});if(!raw?.available||!(Number(raw.total)>0))return null;
+    const config={...(configuration||{})},family=['ISO','HSC'].includes(String(config.family).toUpperCase())?String(config.family).toUpperCase():'ES',raw=window.KeySuiteBaseplate?.calculateCost?.({...config,family});if(!raw?.available||!(Number(raw.total)>0))return null;
     const tank=config.engineProductId?window.KeySuiteEngine?.getTankPrice(config.engineProductId,config.tankSizeOverride):0;
     const total=Number(raw.total)+(tank??0);
     const calc=calculateManual(total,'MYR','many',cat,'BASEPLATE',{...options,customer,pricingMode:options.pricingMode||'quotation'});if(!calc)return null;
@@ -810,6 +810,7 @@
     if(family==='BSV')return window.KeySuiteBSV?.findPrice(source.technical_model||source.product_id,source.variant,{...options,customer,category:cat,pricingMode});
     if(family==='BSW')return window.KeySuiteBSW?.findPrice?.(source.technical_model||source.model||source.product_id,{...options,customer,category:cat,pricingMode,variant:source.variant||source.material});
     if(family==='BGJ')return window.KeySuiteBGJ?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
+    if(family==='HSC')return window.KeySuiteHSC?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode});
     if(family==='ISO')return window.KeySuiteISO?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
     if(family==='BGF')return findBgfPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
@@ -822,7 +823,7 @@
       return findKeyplcPrice(source.product_id,qty,{...options,customer,category:cat,pricingMode,enclosure:source.panel_type||'indoor'});
     }
     if(family==='MANIFOLD')return window.KeySuiteManifold?.findConfiguredPrice?.(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;
-    if(family==='ENGINE')return window.KeySuiteEngine?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id,associated_pump_brand_id:source.associated_pump_brand_id})||null;
+    if(family==='ENGINE')return window.KeySuiteEngine?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id,associated_pump_brand_id:source.associated_pump_brand_id,batteryVoltage:source.battery_voltage})||null;
     if(family==='MOTOR')return window.KeySuiteMotor?.findPrice?.(source.product_id||source.model,{...options,customer,category:cat,pricingMode})||null;
     if(family==='COUPLING')return window.KeySuiteCoupling?.findConfiguredPrice?.(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;
     if(family==='BASEPLATE')return findBaseplatePrice(source.configuration||{}, {...options,customer,category:cat,pricingMode})||null;

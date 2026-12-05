@@ -82,6 +82,36 @@ async function run(){
     assert.equal((await cost()).cost,1800);
     assert.equal((await cost()).available,1);
     console.log('PASS migration on PGlite, independent USD and RMB prices, blank tank entries, Owner writes and Admin restrictions, exact Engine stock receipt, highest remaining cost and FIFO.');
+    await db.exec('reset role');
+    await db.exec(migration('_v50107_hsc_and_battery_costing'));
+    assert.equal((await db.query('select * from ks_hsc_catalogue')).rows.length,63);
+    assert.equal((await db.query('select * from ks_engine_catalogue where starting_voltages is not null')).rows.length,0);
+    assert((await db.query('select keysuite_staff.oem_price_groups() as groups')).rows[0].groups.includes('HSC'));
+    await as(db,'owner',tenant);
+    assert.deepEqual((await db.query('select * from ks_engine_battery_prices order by voltage')).rows,
+      [{voltage:12,price:null},{voltage:24,price:null}]);
+    await db.exec('update ks_engine_battery_prices set price=0 where voltage=12');
+    assert.equal((await db.query('select price from ks_engine_battery_prices where voltage=12')).rows[0].price,'0.00');
+    assert.equal((await db.query("select price from ks_baseplate_tank_prices where tank_size='S'")).rows[0].price,'350.00');
+    await db.exec(`select keysuite_save_hsc_baseplate_panel_v50107('general','{"paintPrice":125}');
+      select keysuite_save_hsc_baseplate_panel_v50107('engineGeneral','{"paintPrice":150}');`);
+    assert.deepEqual((await db.query('select costing from ks_hsc_baseplate_costing')).rows[0].costing,
+      {family:'HSC',general:{paintPrice:125},engineGeneral:{paintPrice:150}});
+    const afterHsc=await call('state');
+    assert.equal(afterHsc.catalog.filter(row=>row.family==='HSC').length,63);
+    const hsc=afterHsc.catalog.find(row=>row.model==='HSC 250-200-520');
+    const receiveHsc=(variant,price)=>call('ledger_receive',{family:'HSC',supplier_id:afterHsc.suppliers[0].id,date:'2026-01-03',
+      rows:[{item_key:hsc.key,location_id:afterHsc.locations[0].id,quantity:1,unit_cost_myr:price,variant,selections:{}}]});
+    await assert.rejects(receiveHsc('OTHER',1000),/exact HSC material/);
+    await receiveHsc('CI / SS / SS / MS',3000);
+    await receiveHsc('CI / SS / SS / MS',4000);
+    const hscCost=(await db.query('select keysuite_quotation_costs_v50088() as costs')).rows[0].costs.find(row=>row.item_key===hsc.key);
+    assert.equal(hscCost.cost,4000);
+    assert.equal(hscCost.available,2);
+    await as(db,'admin',tenant,false);
+    assert.equal((await db.query('select * from ks_engine_battery_prices')).rows.length,0);
+    await assert.rejects(db.exec(`select keysuite_save_hsc_baseplate_panel_v50107('general','{}');`),/could not be saved/);
+    console.log('PASS local V5.01.07 migration, 63 HSC Stock models, exact variant and highest remaining cost, blank/zero Battery prices, Tank preservation, independent HSC panel persistence and role checks.');
   }finally{await db.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

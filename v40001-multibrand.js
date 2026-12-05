@@ -164,7 +164,7 @@
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
   function sourceFamily(source,row=null){return String(source?.product_family||source?.family||source?.productFamily||row?.dataset?.productFamily||'').toUpperCase()}
   function inferFamilyFromPage(page=''){
-    const map={productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
+    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
     return map[page]||'';
   }
   function inferSeries(model,source={}){
@@ -920,6 +920,7 @@
       {label:'ES',family:'ES',page:'productEs'},
       {label:'Engine',family:'ENGINE',page:'productEngine'},
       {label:'G',family:'G',productGroup:'G',page:'productG'},
+      {label:'HSC',family:'HSC',productGroup:'HSC',page:'productHSC'},
       {label:'ISO',family:'ISO',page:'productIso'},
       {label:'Motor',family:'MOTOR',page:'productMotor'}
     ],
@@ -932,7 +933,7 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
     if(built)return built.map(f=>{
@@ -1042,7 +1043,7 @@
     document.addEventListener('input',event=>{if(event.target?.tagName==='SELECT')applyMaterial(event)},true);
   }
 
-  function selectorFrameForPage(page){return $(page==='selectorIso'?'selectorIsoFrame':page==='selectorEs'?'selectorEsFrame':page==='selectorBgf'?'selectorBgfFrame':page==='selectorBfi'?'selectorBfiFrame':page==='selectorKv'?'selectorKvFrame':page==='selectorCr'?'selectorCrFrame':'selectorFrame')}
+  function selectorFrameForPage(page){return $(page==='selectorHsc'?'selectorHscFrame':page==='selectorIso'?'selectorIsoFrame':page==='selectorEs'?'selectorEsFrame':page==='selectorBgf'?'selectorBgfFrame':page==='selectorBfi'?'selectorBfiFrame':page==='selectorKv'?'selectorKvFrame':page==='selectorCr'?'selectorCrFrame':'selectorFrame')}
   function clearSelectorPresentationContext(page='selector'){
     const frame=selectorFrameForPage(page);
     try{if(frame?.contentWindow){delete frame.contentWindow.__KEYSUITE_MODEL_PRESENTATION_CONTEXT;delete frame.contentWindow.__KEYSUITE_HIDE_INNER_ACTIONS;}}catch(_){}
@@ -1127,7 +1128,7 @@
     const canUse=authority()?.can?.('use_selector')||permission('use_selector')!=='none';
     if(!canUse){tree.innerHTML='';showFallback(false);return}
 
-    const route=(family)=>{const f=String(family||'').toUpperCase();return f==='ISO'?'selectorIso':f==='ES'?'selectorEs':f==='BSW'?'selectorBsw':f==='BGF'?'selectorBgf':f==='BFI'?'selectorBfi':f==='KV'?'selectorKv':f==='CR'?'selectorCr':'selector'};
+    const route=(family)=>{const f=String(family||'').toUpperCase();return f==='HSC'?'selectorHsc':f==='ISO'?'selectorIso':f==='ES'?'selectorEs':f==='BSW'?'selectorBsw':f==='BGF'?'selectorBgf':f==='BFI'?'selectorBfi':f==='KV'?'selectorKv':f==='CR'?'selectorCr':'selector'};
     const pumpFamilies=(brand)=>brandFamilies(brand)
       .filter(f=>{
         const family=String(f.family||'').toUpperCase();

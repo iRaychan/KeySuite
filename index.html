@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.01.06</title>
-  <script src="release-version.js?v=50106"></script>
+  <title>KeySuite V5.01.07</title>
+  <script src="release-version.js?v=50107"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -677,13 +677,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
   </style>
 <link rel="stylesheet" href="g-performance-v50072.css?v=50074">
 <link rel="stylesheet" href="bfi-curve-layout.css?v=50074">
-<script src="v50033-series-registry.js?v=50106"></script>
+<script src="v50033-series-registry.js?v=50107"></script>
 <link rel="stylesheet" href="release-v50089.css?v=50099">
 </head>
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.01.06</small></div>
+    <div class="auth-brand">KeySuite<small>V5.01.07</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -699,13 +699,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.06</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.01.07</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
       <div class="nav-group" data-nav-group="selectorMenu">
         <button type="button" class="nav-toggle" data-nav-toggle="selectorMenu"><span>Selection</span><span class="nav-chevron">⌄</span></button>
-        <div class="nav-submenu"><button data-page="selector" data-generation="G2">CHC C6</button><button data-page="selectorCr">CR</button><button data-page="selectorKv">KV</button><button data-page="selectorBfi">BFI</button><button data-page="selectorBgf">BGF</button><button data-page="selectorBsw">BSW</button><button data-page="selectorEs">ES</button><button data-page="selectorIso">ISO</button></div>
+        <div class="nav-submenu"><button data-page="selector" data-generation="G2">CHC C6</button><button data-page="selectorCr">CR</button><button data-page="selectorKv">KV</button><button data-page="selectorBfi">BFI</button><button data-page="selectorBgf">BGF</button><button data-page="selectorBsw">BSW</button><button data-page="selectorEs">ES</button><button data-page="selectorHsc">HSC</button><button data-page="selectorIso">ISO</button></div>
       </div>
       <div class="nav-group" data-nav-group="productMenu">
         <button type="button" class="nav-toggle" data-nav-toggle="productMenu"><span>Product</span><span class="nav-chevron">⌄</span></button>
@@ -725,7 +725,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.01.06</div>
+    <div class="suite-version">KeySuite V5.01.07</div>
   </aside>
 
   <main>
@@ -914,7 +914,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     <section id="selectorEs" class="page">
       <button id="quickSelectionReturnEs" class="btn secondary quick-selection-return" type="button" hidden title="Return to Quick Selection" aria-label="Return to Quick Selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5"></path><path d="M4 12h10a6 6 0 0 1 6 6"></path></svg></button>
       <div class="product-curve-selector-head">Selector · ES</div>
-      <iframe id="selectorEsFrame" src="selector-es/index.html?v=50106" data-src="selector-es/index.html?v=50106" title="KeyES End Suction Selector V1.7"></iframe>
+      <iframe id="selectorEsFrame" src="selector-es/index.html?v=50107" data-src="selector-es/index.html?v=50107" title="KeyES End Suction Selector V1.7"></iframe>
     </section>
 
     <section id="selectorCr" class="page">
@@ -1042,6 +1042,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" id="productBaseplateEsButton">
           <span class="module-icon">ES</span><h2>ES</h2><p>Baseplate for B.G.Reich End Suction pumpset.</p><span class="module-order">SELECT ES BASEPLATE</span>
         </button>
+        <button type="button" class="key-module-card" id="productBaseplateHscButton">
+          <span class="module-icon">HSC</span><h2>HSC</h2><p>Horizontal Split Case baseplate.</p><span class="module-order">SELECT HSC BASEPLATE</span>
+        </button>
         <button type="button" class="key-module-card" id="productBaseplateIsoButton">
           <span class="module-icon">ISO</span><h2>ISO</h2><p>Enter verified ISO dimensions and use the independent ISO baseplate costing.</p><span class="module-order">SELECT ISO BASEPLATE</span>
         </button>
@@ -1061,8 +1064,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <label class="checkline" style="margin:12px 0"><input type="checkbox" id="productBaseplateEngine"> Engine</label>
           <div id="productBaseplateEngineFields" class="baseplate-es-reference-grid" hidden>
             <div><label for="productBaseplateEngineType">Engine Type</label><select id="productBaseplateEngineType"><option>Water Cooled</option><option>Air Cooled</option></select></div>
-            <div><label for="productBaseplateEngineHp">Engine HP</label><select id="productBaseplateEngineHp"></select></div>
             <div><label for="productBaseplateEngineRpm">Engine RPM</label><select id="productBaseplateEngineRpm"></select></div>
+            <div><label for="productBaseplateEngineHp">Engine HP</label><select id="productBaseplateEngineHp"></select></div>
             <div><label for="productBaseplateEngineModel">Engine Model</label><select id="productBaseplateEngineModel"></select></div>
             <div id="productBaseplateEngineTankField"><label for="productBaseplateEngineTank">Tank Size</label><select id="productBaseplateEngineTank" data-product-bp-calculator></select></div>
           </div>
@@ -1118,14 +1121,34 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     </section>
 
 
+    <section id="productHSC" class="page">
+      <h1>Product · HSC</h1>
+      <div class="card product-toolbar"><label>Material / Seal<select id="hscMaterial"></select></label>
+        <label>Search Model<input id="hscSearch" type="search"></label></div>
+      <div class="card"><div id="hscProducts" class="product-model-grid"></div></div>
+    </section>
+    <section id="selectorHsc" class="page">
+      <h1>Selector · HSC</h1>
+      <iframe id="selectorHscFrame" src="about:blank" data-src="selector-es/index.html?family=HSC&amp;v=50107" title="HSC Selector" style="width:100%;height:1800px;border:0"></iframe>
+    </section>
+    <section id="hscPriceList" class="page">
+      <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
+      <h1>HSC Price List</h1>
+      <div class="card product-toolbar"><label>Currency<select id="hscCurrency"><option>USD</option><option>RMB</option><option>MYR</option><option value="STOCK">Stock</option></select></label>
+        <label>Material / Seal<select id="hscPriceMaterial"></select></label><label>Search Model<input id="hscPriceSearch" type="search"></label></div>
+      <p id="hscPriceStatus" role="status"></p>
+      <div class="card"><div class="table-wrap"><table class="pricelist-table">
+        <thead><tr><th>Model</th><th>Price</th><th>Rarity</th><th>Save</th></tr></thead><tbody id="hscPriceRows"></tbody>
+      </table></div></div>
+    </section>
     <section id="productIso" class="page">
       <div class="page-title-row"><div><h1>Product · ISO</h1><div class="muted">B.G.Reich ISO bare-shaft pump products.</div></div></div>
       <div class="card es-product-toolbar iso-product-toolbar"><div><label>Material</label><select id="isoMaterial"></select></div><div><label>Seal Type</label><select id="isoSealType"><option>Mechanical Seal</option><option>Gland Packing</option></select></div><div><label>Seal Material</label><select id="isoSeal"><option value="Carbon Ceramic">Carbon Ceramic</option><option value="Silicon Carbide">Silicon Carbide</option><option value="Tungsten">Tungsten</option><option value="Graphite">Graphite</option></select></div><div><label>Elastomer</label><select id="isoElastomer"><option>Viton</option><option>EPDM</option><option>NBR</option></select></div></div>
       <div class="page-title-row" style="margin:16px 0 0"><div><h2 style="margin:0">ISO Models</h2></div><div class="price-list-search"><label>Search Model</label><input id="isoSearch" placeholder="Example: ISO 50-32-160"></div></div>
       <div class="product-layout es-product-layout iso-product-layout"><div class="card"><h2>ISO Series</h2><div id="isoProductSeriesList" class="product-series-list"></div></div><div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="isoProductSeriesTitle" style="margin:0">ISO Models</h2><div id="isoProductCount" class="muted"></div></div></div><div id="isoProducts" class="product-model-grid"></div></div></div>
-      <iframe id="productIsoSelectorFrame" src="about:blank" data-src="selector-iso/index.html?product=1&amp;v=50106" title="ISO Product Curve" style="display:none"></iframe>
+      <iframe id="productIsoSelectorFrame" src="about:blank" data-src="selector-iso/index.html?product=1&amp;v=50107" title="ISO Product Curve" style="display:none"></iframe>
     </section>
-    <section id="selectorIso" class="page"><h1>ISO Selection</h1><iframe id="selectorIsoFrame" src="selector-iso/index.html?v=50106" title="ISO Selection" style="width:100%;height:2600px;border:0;display:block"></iframe></section>
+    <section id="selectorIso" class="page"><h1>ISO Selection</h1><iframe id="selectorIsoFrame" src="selector-iso/index.html?v=50107" title="ISO Selection" style="width:100%;height:2600px;border:0;display:block"></iframe></section>
     <section id="isoPriceList" class="page">
       <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
       <div class="page-title-row"><div><h1>ISO Price List</h1><div class="muted">Maintain independent ISO source prices by material, selected currency and rarity.</div></div></div>
@@ -1155,7 +1178,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       </div>
       <div class="page-title-row" style="margin:16px 0 0"><div><h2 style="margin:0">ES Models</h2></div><div class="price-list-search"><label>Search Model</label><input id="esProductSearch" placeholder="Example: ES 65-32"></div></div>
       <div class="product-layout es-product-layout"><div class="card"><h2>ES Series</h2><div id="esProductSeriesList" class="product-series-list"></div></div><div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="esProductSeriesTitle" style="margin:0">ES Models</h2><div id="esProductCount" class="muted"></div></div></div><div id="esProductModelGrid" class="product-model-grid"></div></div></div>
-      <iframe id="productEsSelectorFrame" src="about:blank" data-src="selector-es/index.html?product=1&v=50106" title="ES Product Curve" style="display:none"></iframe>
+      <iframe id="productEsSelectorFrame" src="about:blank" data-src="selector-es/index.html?product=1&v=50107" title="ES Product Curve" style="display:none"></iframe>
     </section>
     <section id="productKeyplc" class="page">
       <div class="page-title-row"><div><h1>Product · KeyPLC Panel</h1><div class="muted">Choose a motor rating and number of pumps, then route the priced control panel to Assembly or Quotation.</div></div></div>
@@ -1249,6 +1272,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="motor-selector-grid">
           <div><label for="engineCooling">Cooling</label><select id="engineCooling"><option>Air Cooled</option><option>Water Cooled</option></select></div>
           <div><label for="engineRpm">Speed</label><select id="engineRpm"></select></div>
+          <div><label for="engineProductHp">Engine HP</label><select id="engineProductHp"></select></div>
           <div><label for="engineProductModel">Model</label><select id="engineProductModel"></select></div>
         </div>
       </div>
@@ -1675,6 +1699,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" data-go="motorPriceList">
           <span class="module-icon">MTR</span><h2>Motor</h2><p>Maintain IE1, IE2, IE3, IE4 and IE5 source prices by HP and pole.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
+        <button type="button" class="key-module-card" data-go="hscPriceList">
+          <span class="module-icon">HSC</span><h2>HSC Series</h2><p>Maintain HSC price and rarity by configuration.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
         <button type="button" class="key-module-card" data-go="enginePriceList">
           <span class="module-icon">ENG</span><h2>Engine</h2><p>Maintain Air Cooled and Water Cooled Engine prices.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -1697,6 +1724,28 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <thead><tr><th>Model</th><th>Description</th><th>L × W (mm)</th><th>Weight (kg)</th><th>Tank</th><th>Rarity</th><th>Price</th><th>Save</th></tr></thead>
         <tbody id="enginePriceRows"></tbody>
       </table></div></div>
+      <div class="card" style="margin-top:16px">
+        <div class="page-title-row baseplate-channel-title" style="margin-bottom:12px">
+          <div><h2 style="margin:0">Tank Size Costing</h2><div class="muted">Shared across Engine baseplates. Hold 3 seconds to edit.</div></div>
+          <div class="actions"><button class="btn secondary" id="engineTankUnlock" type="button" disabled>Hold 3s to Edit</button><button class="btn" id="engineTankSave" type="button" disabled>Save Tank Costing</button></div>
+        </div>
+        <div id="engineTankStatus" role="status"></div>
+        <div class="table-wrap"><table class="pricelist-table baseplate-cost-table">
+          <thead><tr><th>Tank Size</th><th>Price</th></tr></thead>
+          <tbody id="engineTankPriceRows"></tbody>
+        </table></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="page-title-row baseplate-channel-title" style="margin-bottom:12px">
+          <div><h2 style="margin:0">Battery &amp; Cable Costing</h2><div class="muted">Blank prices are unconfigured. Hold 3 seconds to edit.</div></div>
+          <div class="actions"><button class="btn secondary" id="engineBatteryUnlock" type="button" disabled>Hold 3s to Edit</button><button class="btn" id="engineBatterySave" type="button" disabled>Save Battery &amp; Cable Costing</button></div>
+        </div>
+        <div id="engineBatteryStatus" role="status"></div>
+        <div class="table-wrap"><table class="pricelist-table baseplate-cost-table">
+          <thead><tr><th>Battery &amp; Cable</th><th>Price</th></tr></thead>
+          <tbody id="engineBatteryPriceRows"></tbody>
+        </table></div>
+      </div>
     </section>
 
     <section id="motorPriceList" class="page">
@@ -2128,6 +2177,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" data-go="baseplatePriceList" data-baseplate-family="ES">
           <span class="module-icon">ES</span><h2>ES</h2><p>Maintain End Suction baseplate C-channel, labour, fabrication and consumable costing.</p><span class="module-order">OPEN BASEPLATE PRICE LIST</span>
         </button>
+        <button type="button" class="key-module-card" data-go="baseplatePriceList" data-baseplate-family="HSC">
+          <span class="module-icon">HSC</span><h2>HSC</h2><p>Maintain independent HSC fabrication costing.</p><span class="module-order">OPEN BASEPLATE PRICE LIST</span>
+        </button>
         <button type="button" class="key-module-card" data-go="baseplatePriceList" data-baseplate-family="ISO">
           <span class="module-icon">ISO</span><h2>ISO</h2><p>Maintain independent ISO baseplate C-channel, labour, fabrication and consumable costing.</p><span class="module-order">OPEN BASEPLATE PRICE LIST</span>
         </button>
@@ -2152,17 +2204,6 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <div class="actions"><button class="btn secondary" id="baseplateUnlockEngineGeneral" type="button">Hold 3s to Edit</button><button class="btn" id="saveEngineBaseplatePricing" data-baseplate-save type="button">Save Baseplate Costing</button></div>
         </div>
         <div id="baseplateEngineGeneralInputs" class="baseplate-input-grid"></div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <div class="page-title-row baseplate-channel-title" style="margin-bottom:12px">
-          <div><h2 style="margin:0">Tank Size Costing</h2><div class="muted">Shared across Engine baseplates. Hold 3 seconds to edit.</div></div>
-          <div class="actions"><button class="btn secondary" id="engineTankUnlock" type="button" disabled>Hold 3s to Edit</button><button class="btn" id="engineTankSave" type="button" disabled>Save Baseplate Costing</button></div>
-        </div>
-        <div id="engineTankStatus" role="status"></div>
-        <div class="table-wrap"><table class="pricelist-table baseplate-cost-table">
-          <thead><tr><th>Tank Size</th><th>Price</th></tr></thead>
-          <tbody id="engineTankPriceRows"></tbody>
-        </table></div>
       </div>
       <div class="card" id="baseplateCalculatorCard" style="margin-top:16px">
         <div class="page-title-row" style="margin-bottom:12px"><div><h2 style="margin:0">Live Baseplate Cost Calculator</h2><div class="muted" id="baseplateCalcHelp">Select an ES pump first. The calculator inputs will populate from the selected ES pumpset.</div></div><div class="baseplate-total" id="baseplateCalcTotal">—</div></div>
@@ -2470,9 +2511,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50095"></script>
-<script src="v40407-role-authority.js?v=50106"></script>
+<script src="v40407-role-authority.js?v=50107"></script>
 <script src="applications.js?v=409"></script>
-<script src="assembly.js?v=50106"></script>
+<script src="assembly.js?v=50107"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2481,20 +2522,20 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="kv-price-data-v50017.js?v=50069"></script>
 <script src="pdf-optimization.js?v=50056"></script>
 <script src="payment-terms.js?v=50082"></script>
-<script src="commercial-identity.js?v=50106"></script>
+<script src="commercial-identity.js?v=50107"></script>
 <script src="quotation-history-v50087.js?v=50087"></script>
-<script src="customer-selection.js?v=50106"></script>
-<script src="quotation-description.js?v=50106"></script>
-<script src="app.js?v=50106"></script>
-<script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50106"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
+<script src="customer-selection.js?v=50107"></script>
+<script src="quotation-description.js?v=50107"></script>
+<script src="app.js?v=50107"></script>
+<script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50107"></script><script src="iso-family-labels-v50027.js?v=50027-startup2"></script>
 <script src="selector-es/es-data.js"></script>
 <script src="component-prices-v50011.js?v=50078"></script>
-<script src="manual-price-v50011.js?v=50106"></script>
-<script src="product-family-registry-v50047.js?v=50106"></script>
-<script src="pricing.js?v=50106"></script>
+<script src="manual-price-v50011.js?v=50107"></script>
+<script src="product-family-registry-v50047.js?v=50107"></script>
+<script src="pricing.js?v=50107"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50106"></script>
+<script src="categories.js?v=50107"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
 <script src="pricelist.js?v=50100"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
@@ -2515,7 +2556,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="g-series-v50068.js?v=50098"></script>
 <script src="bc-pump-data-v50098.js?v=50098"></script>
 <script src="bc-pumps-v50098.js?v=50101"></script>
-<script src="bgj-v50100.js?v=50106"></script>
+<script src="bgj-v50100.js?v=50107"></script>
 <script src="quotation-description-guides-v50098.js?v=50098"></script>
 <link rel="stylesheet" href="release-v50098.css?v=50098">
 <link rel="stylesheet" href="price-list-tables-v50100.css">
@@ -2523,19 +2564,23 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=50101"></script>
 <script src="roles.js?v=50101"></script>
-<script src="staff-v50095.js?v=50106"></script>
+<script src="staff-v50095.js?v=50107"></script>
 <script src="staff-customer-pricing-v50100.js?v=50101"></script>
-<script src="motor.js?v=50106"></script>
-<script src="engine-catalogue.js?v=50106"></script>
-<script src="engine.js?v=50106"></script>
+<script src="motor.js?v=50107"></script>
+<script src="engine-catalogue.js?v=50107"></script>
+<script src="costing-hold.js?v=50107"></script>
+<script src="engine.js?v=50107"></script>
 <style>
   .engine-price-table input[data-engine-price]{min-width:13ch;text-align:right;font-variant-numeric:tabular-nums}
   .engine-price-table .currency-price-input{width:max-content}
   .engine-price-table th:nth-child(-n+2),.engine-price-table td:nth-child(-n+2){text-align:left}
   .engine-price-table .ks-positive-price-wrap,.engine-price-table .ks-positive-price-wrap span,.engine-price-table .ks-positive-price{background:#C1F0C8}
 </style>
-<script src="coupling.js?v=50106"></script>
-<script src="baseplate.js?v=50106"></script>
+<script src="coupling.js?v=50107"></script>
+<script src="hsc-data.js?v=50107"></script>
+<script src="hsc-geometry.js?v=50107"></script>
+<script src="baseplate.js?v=50107"></script>
+<script src="hsc.js?v=50107"></script>
 <script src="quotation-templates.js?v=409"></script>
 
 <dialog id="quotationTemplateDialog" class="ks-dialog template-dialog">
@@ -2591,11 +2636,11 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
   </div>
 </dialog>
 <script src="v394411-product-curve.js?v=50081" data-keysuite-loaded="1"></script>
-<script src="company-settings.js?v=50106"></script>
-<script src="keyai.js?v=50106"></script>
-<script src="keylab.js?v=50106"></script>
-<script src="stock-source-v50088.js?v=50106"></script>
-<script src="auth.js?v=50106"></script>
+<script src="company-settings.js?v=50107"></script>
+<script src="keyai.js?v=50107"></script>
+<script src="keylab.js?v=50107"></script>
+<script src="stock-source-v50088.js?v=50107"></script>
+<script src="auth.js?v=50107"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -2638,13 +2683,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 </script>
 <script src="v42872-selector-first-open.js?v=50078"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50106"></script>
+<script src="v41200-bootstrap.js?v=50107"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
 <script src="v50051-version-lock.js?v=50071"></script>
 <link rel="stylesheet" href="keystock-v100.css?v=50097">
-<script src="keystock-v100.js?v=50106"></script>
+<script src="keystock-v100.js?v=50107"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{
@@ -2733,6 +2778,6 @@ document.addEventListener('click',event=>{
 })();
 </script>
 
-<script src="costing-audit-v50032.js?v=50106"></script>
+<script src="costing-audit-v50032.js?v=50107"></script>
 <script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50101"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50037"></script></body>
 </html>

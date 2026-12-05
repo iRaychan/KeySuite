@@ -11,7 +11,7 @@
     { code: 'CHC_G2', label: 'CHC G2', baseFamily: 'CHC', generation: 'G2', legacyCodes: ['CHC'] },
     { code: 'COUPLING', label: 'Coupling' }, { code: 'CR', label: 'CR' },
     { code: 'ENGINE', label: 'Engine' }, { code: 'ES', label: 'ES', mappingLabel: 'End Suction' }, { code: 'GWS', label: 'GWS' },
-    { code: 'ISO', label: 'ISO' }, { code: 'KEYPLC', label: 'KeyPLC' },
+    { code: 'HSC', label: 'HSC' }, { code: 'ISO', label: 'ISO' }, { code: 'KEYPLC', label: 'KeyPLC' },
     { code: 'KV', label: 'KV' }, { code: 'MANIFOLD', label: 'Manifold' },
     { code: 'MOTOR', label: 'Motor' }
   ].map(item => Object.freeze({ ...item, legacyCodes: Object.freeze([...(item.legacyCodes || [])]) })));

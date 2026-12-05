@@ -5,8 +5,8 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BFI','BGF','BSV','BSW','ES','ISO'];
-  const PRODUCT_PAGE_FAMILY={productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productEs:'ES'};
+  const FAMILIES=['CHC','CR','KV','BFI','BGF','BSV','BSW','ES','HSC','ISO'];
+  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
     productBaseplate:'BASEPLATE',
@@ -18,7 +18,7 @@
   const HOUSE_PRODUCT_PAGES=new Set(['keyLab']);
   const MOTOR_PRODUCT_PAGES=new Set(['productMotor']);
   const OTHER_PRODUCT_PAGES=new Set([]);
-  const SELECTOR_PAGE_FAMILY={selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorIso:'ISO',selectorEs:'ES'};
+  const SELECTOR_PAGE_FAMILY={selectorHsc:'HSC',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorIso:'ISO',selectorEs:'ES'};
   const state={access:null,scope:{keys:[]},loaded:false,loadError:''};
   const norm=v=>String(v??'').trim();
   const upper=v=>norm(v).toUpperCase();
@@ -35,6 +35,7 @@
     if(group==='BGF')return 'BGF';
     if(group==='BSV')return 'BSV';
     if(group==='BSW')return 'BSW';
+    if(group==='HSC')return 'HSC';
     if(group==='ES')return 'ES';if(group==='ISO')return 'ISO';
     return '';
   };

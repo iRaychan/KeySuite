@@ -16,6 +16,30 @@ window.KeySuiteInstallEngineSelector = api => {
   bare.closest('label').after(option);
   const toggle=$('engineDriven');
   const selectionByPump=new Map();
+  let batteryVoltage=0, startingVoltages={};
+  const batteryField=document.createElement('label');
+  batteryField.className='bare-shaft-option';
+  batteryField.dataset.engineBattery='';
+  batteryField.hidden=true;
+  batteryField.innerHTML='<span>Battery &amp; Cable</span><select aria-label="Battery &amp; Cable"><option value="0">None</option><option value="12">12V</option><option value="24">24V</option></select>';
+  option.after(batteryField);
+  const battery=batteryField.querySelector('select');
+  battery.onchange=()=>{batteryVoltage=Number(battery.value);renderAll();};
+  function refreshBattery(){
+    batteryField.hidden=!enabled();
+    const voltages=startingVoltages[api.current()?.engineDriver?.id]||[];
+    if(!enabled()||!voltages.includes(batteryVoltage))batteryVoltage=0;
+    for(const choice of battery.options)choice.disabled=choice.value!=='0'&&!voltages.includes(Number(choice.value));
+    battery.value=String(batteryVoltage);
+    battery.title=voltages.length?'':'Verified starting-voltage data is unavailable for this Engine.';
+  }
+  window.addEventListener('message',event=>{
+    if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==='KEYSUITE_ENGINE_ACCESSORIES'){
+      startingVoltages=event.data.compatibility||{};
+      refreshBattery();
+    }
+  });
+  window.parent.postMessage({type:'KEYSUITE_ENGINE_ACCESSORIES_REQUEST'},location.origin);
   const original={current:api.current,renderSummary:api.renderSummary,renderDetails:api.renderDetails,
     refreshManualSetting:api.refreshManualSetting,pumpsetDataV40205:api.pumpsetDataV40205,
     motorChoice:api.motorChoice,applyOperatingControls:api.applyOperatingControls,
@@ -35,7 +59,7 @@ window.KeySuiteInstallEngineSelector = api => {
   speedField.style.display='none';
   frequencyField.after(speedField);
   const style=document.createElement('style');
-  style.textContent='.motor-inline{flex-wrap:wrap}.motor-inline #manualMotorHp,.motor-inline .driver-hp-options{min-width:0;width:max-content;flex:0 0 auto}';
+  style.textContent='.motor-inline{flex-wrap:wrap}.motor-inline #manualMotorHp,.motor-inline .driver-hp-options{min-width:0;width:max-content;flex:0 0 auto}[data-engine-battery][hidden]{display:none!important}';
   document.head.append(style);
 
   function match(result) {
@@ -80,10 +104,12 @@ window.KeySuiteInstallEngineSelector = api => {
     frequencyField.style.display=engineMode?'none':'';
     voltageField.style.display=engineMode?'none':'';
     speedField.style.display=engineMode?'':'none';
-    speed.value=engineMode?api.current()?.engineDriver?.rpm??'':'';
+    const rpm=engineMode?api.current()?.performance?.rpm:null;
+    speed.value=Number.isFinite(rpm)?String(Number(rpm.toFixed(2))):'';
   };
   api.renderSummary=function(){
     original.renderSummary();
+    refreshBattery();
     const r=api.current();
     if(!r)return;
     if(!enabled()){
@@ -161,12 +187,16 @@ window.KeySuiteInstallEngineSelector = api => {
     payload.engine_undersized=row.hp+1e-9<r.engineRequiredHp;
     payload.engine_meets_duty=r.meetsAllDuties!==false&&!r.torqueExceeded;
     payload.engine_rpm=row.rpm;
+    payload.battery_voltage=batteryVoltage||null;
     payload.pump_operating_rpm=r.performance.rpm;
-    if(payload.export_state)payload.export_state.engineId=row.id;
+    if(payload.export_state){
+      payload.export_state.engineId=row.id;
+      payload.export_state.batteryVoltage=batteryVoltage||null;
+    }
     payload.coupling_type='Flexible';
     payload.assembly_components=[{type:'pump',selected:true,qty:1},{type:'engine',model:row.model,selected:true,qty:1}];
     payload.description=String(payload.description||'').replace(/\nComplete pumpset[^\n]*/i,'')+
-      '\nc/w\t'+catalogue.description(row);
+      '\nc/w\t'+catalogue.description(row)+(batteryVoltage?'\nc/w\t'+batteryVoltage+'V Battery & Cable':'');
     return payload;
   };
   window.__KEYSUITE_CURRENT_SELECTION=api.currentSelection;
@@ -215,6 +245,7 @@ window.KeySuiteInstallEngineSelector = api => {
           if(restored)api.state.results[api.state.selectedIndex]=restored;
         }
         selectionByPump.set(raw.pump.id,id);
+        batteryVoltage=Number(saved.batteryVoltage??message.payload?.battery_voltage)||0;
         bare.checked=false;
         toggle.checked=true;
         renderAll();
