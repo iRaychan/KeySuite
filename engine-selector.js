@@ -1,4 +1,20 @@
 /* Shared ES and ISO driver controls. Hydraulic results belong to the pump. */
+window.KeySuiteValidateSelectorDriver=function(payload, notify=window.alert.bind(window)){
+  if(!payload){notify('Run a pump selection first.');return false;}
+  if(payload.keysuite_bare_shaft===true)return true;
+  if(payload.driver_type==='engine'){
+    const engine=window.KeySuiteEngineCatalogue?.compatible(payload.pole).find(row=>row.id===payload.engine_id);
+    if(!engine){notify('Select a compatible Engine for this pump speed.');return false;}
+    if(payload.engine_undersized||payload.engine_meets_duty===false){
+      notify('The selected Engine and pump setting must meet the duty and shaft limits before routing.');
+      return false;
+    }
+    return true;
+  }
+  if(payload.motor_model)return true;
+  notify('Select a compatible Motor before routing this pump.');
+  return false;
+};
 window.KeySuiteDriverSafetyFactor = (hp, duties) => {
   const shaftHp=Math.max(0,...duties.map(duty=>Number(duty.performance?.bhp))
     .filter(value=>Number.isFinite(value)&&value>0));
@@ -175,6 +191,9 @@ window.KeySuiteInstallEngineSelector = api => {
     clean(payload);clean(payload.pumpData);
     payload.driver_type='engine';
     payload.engine_id=row.id;
+    payload.engine_model=row.model;
+    payload.engine_type=row.cooling;
+    payload.engine_hp=row.hp;
     payload.engine_undersized=row.hp+1e-9<r.engineRequiredHp;
     payload.engine_meets_duty=r.meetsAllDuties!==false&&!r.torqueExceeded;
     payload.engine_rpm=row.rpm;

@@ -2,6 +2,7 @@
   'use strict';
   const data=window.KeySuiteHscData;
   const modelKey=value=>String(value||'').replace(/^HSC\s+/i,'').replace(/\s*-\s*/g,'-');
+  const dischargeSize=value=>Number(modelKey(value).match(/^\d+-(\d+)-\d+$/)?.[1]);
   const pumpFor=value=>data.products.find(p=>p.id===value||modelKey(p.model)===modelKey(value));
   function frameForHp(hp){
     return data.frames[data.hpFrames[Number(hp)]]||null;
@@ -45,5 +46,5 @@
   function motorDimensions(model,options){
     return dimensions(model,window.KEYSUITE_MOTOR_LOOKUP?.(options));
   }
-  window.KeySuiteHscGeometry={modelKey,pumpFor,frameForHp,dimensions,motorDimensions};
+  window.KeySuiteHscGeometry={modelKey,dischargeSize,pumpFor,frameForHp,dimensions,motorDimensions};
 })();

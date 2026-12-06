@@ -178,6 +178,16 @@
     const afterBrand=base/(1-rate);
     return Number.isFinite(afterBrand)?afterBrand:null;
   }
+  function rarityStages(value,rarity,rule){
+    const afterNormal=(rarity==='common'||rarity==='rare')?value/Math.max(.0001,1-rule.normal):value;
+    return {afterNormal,afterRare:rarity==='rare'?afterNormal/Math.max(.0001,1-rule.rare):afterNormal};
+  }
+  function accessoryRarityCost(amount,rarity,cat,family,componentRarity){
+    if(!rarity||!cat)return amount;
+    const rule=categoryRule(cat,family);
+    return rarityStages(amount,normalizeRarity(rarity),rule).afterRare/
+      rarityStages(1,normalizeRarity(componentRarity),rule).afterRare;
+  }
   function calculatePrice(priceBook,variant,cat=category(),family='CHC',options={}){
     // A Fixed price still bypasses category pricing and downstream charges.
     // Detect Fixed before applying category currency filters.
@@ -207,7 +217,7 @@
     const chosen=enabled.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
     if(!chosen)return null;
     if(requested==='fixed'||chosen.rarity==='fixed'){
-      const adjustedBase=Math.max(0,chosen.baseMyr+(options.sourceCostAdjustmentMyr||0));
+      const adjustedBase=Math.max(0,chosen.baseMyr+(options.sourceCostAdjustmentMyr||0)+accessoryRarityCost(options.sourceAccessory?.amount||0,options.sourceAccessory?.rarity,cat,family,'fixed'));
       const finalPrice=brandMarginStage(adjustedBase,configuredRate);
       if(finalPrice==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
       return {stockCheck,stockAvailable,stockWarning,family,variant,rarity:'fixed',pricingMode,fixedPrice:true,pricingBrandId,sellingBrandId,brandMargin:configuredRate,adjustedBase,afterBrand:finalPrice,candidates:enabled,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,margin:0,normal:0,rare:0,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,marginPrice:finalPrice,afterNormal:finalPrice,afterRare:finalPrice,withTransport:finalPrice,afterCommission:finalPrice,afterSetDiscount:finalPrice,beforeFuel:finalPrice,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier:priceContext.returnJourney?2:1,fuelCharge:0,unroundedPrice:finalPrice,finalPrice};
@@ -216,12 +226,13 @@
     const rule=categoryRule(cat,family),allowed=new Set(rule.currencies||[]);if(!allowed.size)return null;
     const candidates=enabled;
     const company=companyFactors(pricingMode,cat,family,priceContext.customer),rarity=normalizeRarity(options.rarity||chosen.rarity),fixedPrice=false;
-    const adjustedBase=Number.isFinite(options.sourceCostAdjustmentMyr)?Math.max(0,chosen.baseMyr+options.sourceCostAdjustmentMyr):chosen.baseMyr;
+    const addon=accessoryRarityCost(options.sourceAccessory?.amount||0,options.sourceAccessory?.rarity,cat,family,rarity);
+    const adjustedBase=Math.max(0,chosen.baseMyr+(Number.isFinite(options.sourceCostAdjustmentMyr)?options.sourceCostAdjustmentMyr:0)+addon);
     const afterBrand=brandMarginStage(adjustedBase,configuredRate);
     if(afterBrand==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
     const marginPrice=afterBrand/Math.max(.0001,1-rule.margin);
-    const afterNormal=(rarity==='common'||rarity==='rare')?marginPrice/Math.max(.0001,1-rule.normal):marginPrice;
-    const afterRare=rarity==='rare'?afterNormal/Math.max(.0001,1-rule.rare):afterNormal;
+    const {afterNormal,afterRare}=rarityStages(marginPrice,rarity,rule);
+
     const trimming=['ES','ISO','BSV','BSW'].includes(normalizedFamily(family))?Math.max(0,Number(rule.trimming)||0):0;
     const withTrimming=afterRare+trimming;
     const withTransport=withTrimming+rule.transport;
@@ -775,7 +786,7 @@
   function findBaseplatePrice(configuration={},options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer||!cat)return null;
     const config={...(configuration||{})},family=['ISO','HSC'].includes(String(config.family).toUpperCase())?String(config.family).toUpperCase():'ES',raw=window.KeySuiteBaseplate?.calculateCost?.({...config,family});if(!raw?.available||!(Number(raw.total)>0))return null;
-    const tank=config.engineProductId?window.KeySuiteEngine?.getTankPrice(config.engineProductId,config.tankSizeOverride):0;
+    const tank=config.engineProductId?window.KeySuiteEngine?.getTankPrice(config.engineProductId,config.tankSizeOverride,cat):0;
     const total=Number(raw.total)+(tank??0);
     const calc=calculateManual(total,'MYR','many',cat,'BASEPLATE',{...options,customer,pricingMode:options.pricingMode||'quotation'});if(!calc)return null;
     const frame=config.frame??config.baseplateFrame??'',label=frame?`${family} Baseplate Frame ${frame}`:`${family} Baseplate`;
@@ -1265,5 +1276,5 @@ ${indent}Wiring for pumps & pressure transmitter within pump skid @ 1 Lot`;
     return window.KeySuiteManualPrice.quote(item,problem);
   }
 
-  window.KeySuitePricing={findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
+  window.KeySuitePricing={accessoryRarityCost,findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
 })();

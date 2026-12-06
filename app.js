@@ -1889,6 +1889,10 @@ async function routeEsSelection(p={},route='quotation'){
  const brandApi=window.KeySuiteV40001;
  const selectedBrand=brandApi?.brandContext?.(p.keysuite_brand_id||(brandApi.state.selectedFamily==='ES'?brandApi.state.selectedBrandId:brandApi.defaultPricingBrand?.('ES')),'ES','','ES');
  const sellingBrandId=selectedBrand?.id,sellingBrandName=selectedBrand?.name;
+ const checkPriceAccess=window.KeySuiteV40001CustomerBrandSettings?.checkPriceAccess;
+ if(sellingBrandId&&checkPriceAccess&&!await checkPriceAccess(sellingBrandId,'ES',window.KeySuiteApp.getPricingCustomer()?.id)){
+   alert('Your Brand / Series assignment and the selected customer’s Price Preference must both allow ES.');return;
+ }
  const found=window.KeySuitePricing?.findEsPrice?.(id,material,{pricingMode,keysuite_brand_id:sellingBrandId,sealType:p.keysuite_seal_type,seal:p.keysuite_seal,elastomer:p.keysuite_elastomer});
  if(p.driver_type==='engine'){
    const capacity=esSelectionCapacity(p), product=found?.product||{model:p.quotation_model||p.model};

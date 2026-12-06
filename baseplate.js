@@ -28,6 +28,29 @@
       oxygenPrice:500,oxygenCoverage:50
     }
   };
+  const channelFields=['pricePerStock','labour','misc'];
+  let savedChannels=null, channelConflicts=[];
+  const legacyBooks={};
+  function configuredChannel(value){
+    return value==null||value===''||!Number.isFinite(Number(value))||Number(value)<0?null:Number(value);
+  }
+  function sharedChannels(){
+    channelConflicts=[];
+    return Object.fromEntries(C_CHANNELS.map(size=>[size,Object.fromEntries(channelFields.map(field=>{
+      if(savedChannels)return [field,configuredChannel(savedChannels[size]?.[field])];
+      const snake=field==='pricePerStock'?'price_per_stock':field;
+      const entries=Object.entries(legacyBooks).flatMap(([family,book])=>{
+        const row=(book?.cChannels||book?.c_channels)?.[size];
+        const value=configuredChannel(row?.[field]??row?.[snake]);
+        return value==null?[]:[[family,value]];
+      });
+      if(new Set(entries.map(([,value])=>value)).size>1){
+        channelConflicts.push(size+' '+field+' ('+entries.map(([family,value])=>family+' '+money(value)).join(', ')+')');
+        return [field,null];
+      }
+      return [field,entries[0]?.[1]??DEFAULTS.cChannels[size][field]];
+    }))]));
+  }
   const ISO_DEFAULTS=clone(DEFAULTS);ISO_DEFAULTS.family='ISO';ISO_DEFAULTS.source='ISO Baseplate independent price book';
   Object.values(ISO_DEFAULTS.cChannels).forEach(row=>{row.pricePerStock=0;row.labour=0;row.misc=0});
   ['paintPrice','thinnerPrice','weldingRod','drillingUnitPrice','boltNutUnitPrice','oxygenPrice'].forEach(key=>{ISO_DEFAULTS.general[key]=0});
@@ -68,10 +91,10 @@
   function calculateCost(input={}){
     const family=String(input.family||input.settings?.family||'ES').toUpperCase(),s=normalize(input.settings||bookFor(family)),engine=!!input.engineProductId,g=engine?s.engineGeneral:s.general,size=normalizeChannel(input.cChannel);
     if(!size)return {available:false,total:0,settings:s};
-    const row=s.cChannels[size],l3=Math.max(0,number(input.L3??input.l3)),w1=Math.max(0,number(input.W1??input.w1));
+    const row=(input.channelPreview||sharedChannels())[size],l3=Math.max(0,number(input.L3??input.l3)),w1=Math.max(0,number(input.W1??input.w1));
     const lengths=engine||family==='HSC'?input.l3Members??g.l3Members:g.l3Members;
     const widths=engine||family==='HSC'?input.w1Members??g.w1Members:g.w1Members;
-    if(family==='HSC'&&Object.values(row).some(value=>value==null))return {available:false,total:0,message:'Configure HSC C-Channel Price, Labour and MISC.',settings:s};
+    if(Object.values(row).some(value=>value==null))return {available:false,total:0,message:'Configure shared C-Channel Price, Labour and MISC.',settings:s};
     if((engine||family==='HSC')&&Object.entries(g).some(([key,value])=>value==null&&
       ({l3Members:input.l3Members,w1Members:input.w1Members,defaultDrillingQty:input.drillingQty,
         defaultBoltNutQty:input.boltNutQty})[key]==null))
@@ -79,7 +102,7 @@
     if((engine||family==='HSC')&&(!(l3>0&&w1>0&&lengths>0&&widths>0)||
       positiveGeneral.some(key=>!(g[key]>0))))
       return {available:false,total:0,message:'Configure Engine fabrication inputs and provide positive dimensions and member quantities.',settings:s};
-    if(family==='ISO'&&(!(Number(row.pricePerStock)>0)||!(l3>0&&w1>0&&lengths>0&&widths>0)))return {available:false,total:0,message:'ISO source price, verified dimensions and fabrication quantities are required.',settings:s};
+    if(family==='ISO'&&(!(l3>0&&w1>0&&lengths>0&&widths>0)))return {available:false,total:0,message:'ISO verified dimensions and fabrication quantities are required.',settings:s};
     const drillingQty=Math.max(0,number(input.drillingQty??input.drilling_qty??g.defaultDrillingQty));
     const boltNutQty=Math.max(0,number(input.boltNutQty??input.bolt_nut_qty??g.defaultBoltNutQty));
     const rawMaterial=((l3*lengths+w1*widths)*g.wasteFactor*row.pricePerStock)/(g.stockLengthMm||1);
@@ -147,7 +170,7 @@
     `;(document.head||document.documentElement).appendChild(el)
   }
   function channelCell(size,field){
-    const value=settings.cChannels[size][field];
+    const value=sharedChannels()[size][field];
     if(!channelEditing)return `<span class="baseplate-channel-value">${value==null?'Unconfigured':money(value)}</span>`;
     return `<div class="currency-price-input" data-ks-price-group="1"><span>RM</span><input class="baseplate-adjustable" data-ks-price-field="1" data-bp-channel-field="${field}" type="number" min="0" step="0.01" value="${value==null?'':number(value).toFixed(2)}"></div>`;
   }
@@ -166,6 +189,9 @@
   function setChannelEditing(on){channelEditing=!!on&&canEdit();renderChannels()}
   function renderChannels(){
     if(!canEdit())channelEditing=false;
+    sharedChannels();
+    const conflict=$('baseplateChannelConflict');
+    if(conflict)conflict.textContent=channelConflicts.length?'Conflicting saved C-Channel values: '+channelConflicts.join('; '):'';
     const rows=$('baseplateChannelRows'),btn=$('baseplateUnlockChannels');
     if(rows){rows.innerHTML=channelRows();rows.closest('.baseplate-cost-table')?.classList.toggle('baseplate-channel-editing',channelEditing)}
     if(btn){btn.disabled=!canEdit();btn.textContent=channelEditing?'Editing Enabled':'Hold 3s to Edit'}
@@ -345,7 +371,7 @@
     const hasDims=fromDims.length>0,rows=[...new Set([...fromDims,...fromSecure])].filter(model=>!hasDims||dims[model]||dims[normalizeEsReferenceModel(model)]).sort(naturalModelSort);
     return rows;
   }
-  function esSeriesFromModel(model){const hit=normalizeEsReferenceModel(model).match(productBaseplateFamily==='ISO'?/^\d+-(\d+)-\d+/:/^(\d+)/);return hit?hit[1]:''}
+  function esSeriesFromModel(model){if(productBaseplateFamily==='HSC')return String(window.KeySuiteHscGeometry.dischargeSize(model)||'');const hit=normalizeEsReferenceModel(model).match(productBaseplateFamily==='ISO'?/^\d+-(\d+)-\d+/:/^(\d+)/);return hit?hit[1]:''}
   function esReferenceSeries(){return [...new Set(esReferenceModels().map(esSeriesFromModel).filter(Boolean))].sort((a,b)=>Number(a)-Number(b))}
   function motorHpValuesForPole(pole){
     pole=Number(pole)||2;const secure=(window.KEYSUITE_SECURE_DATA?.motorProducts||[]).filter(row=>Number(row.pole)===pole).map(row=>number(row.hp)).filter(hp=>hp>0);
@@ -557,9 +583,10 @@
   }
   function readUi(){
     const next=clone(settings);
+    next.cChannels=sharedChannels();
     if(channelEditing)document.querySelectorAll('[data-bp-channel]').forEach(tr=>{
       tr.querySelectorAll('[data-bp-channel-field]').forEach(input=>{
-        next.cChannels[tr.dataset.bpChannel][input.dataset.bpChannelField]=priceFamily==='HSC'&&input.value===''?null:Math.max(0,number(input.value));
+        next.cChannels[tr.dataset.bpChannel][input.dataset.bpChannelField]=input.value===''?null:Math.max(0,number(input.value));
       });
     });
     if(generalEditing)document.querySelectorAll('[data-bp-general]').forEach(input=>{
@@ -568,12 +595,12 @@
     if(engineEditing)document.querySelectorAll('[data-bp-engine-general]').forEach(input=>{
       next.engineGeneral[input.dataset.bpEngineGeneral]=priceFamily==='HSC'&&input.value===''?null:Math.max(0,number(input.value));
     });
-    return normalize(next);
+    return next;
   }
   function updateCalculator(){
     updateCalculatorModifiedState();
     if(priceFamily==='ES'&&!esResult()){if($('baseplateCalcBreakdown'))$('baseplateCalcBreakdown').innerHTML='';if($('baseplateCalcTotal'))$('baseplateCalcTotal').textContent='—';return}
-    const preview=readUi(),calc=calculateCost({settings:preview,cChannel:$('baseplateCalcChannel')?.value,L3:$('baseplateCalcL3')?.value,W1:$('baseplateCalcW1')?.value,drillingQty:$('baseplateCalcDrillingQty')?.value,boltNutQty:$('baseplateCalcBoltQty')?.value});
+    const preview=readUi(),calc=calculateCost({settings:preview,channelPreview:preview.cChannels,cChannel:$('baseplateCalcChannel')?.value,L3:$('baseplateCalcL3')?.value,W1:$('baseplateCalcW1')?.value,drillingQty:$('baseplateCalcDrillingQty')?.value,boltNutQty:$('baseplateCalcBoltQty')?.value});
     if(!calc.available){if($('baseplateCalcBreakdown'))$('baseplateCalcBreakdown').innerHTML='';if($('baseplateCalcTotal'))$('baseplateCalcTotal').textContent='—';return}
     const host=$('baseplateCalcBreakdown');if(host)host.innerHTML=[['C-Channel Material',calc.material],['Paint',calc.paint],['Thinner',calc.thinner],['Welding Rod',calc.welding],['Drilling',calc.drilling],['Bolt & Nut',calc.boltNut],['Oxygen',calc.oxygen],['Labour',calc.labour],['MISC',calc.misc]].map(([label,value])=>`<tr><td>${esc(label)}</td><td>${money(value)}</td></tr>`).join('');if($('baseplateCalcTotal'))$('baseplateCalcTotal').textContent=money(calc.total)
   }
@@ -591,10 +618,15 @@
     if(saving||!canEdit()||!panel?.editing())return;
     const fields=[...document.querySelectorAll(panel.field)];
     const next=clone(settings), family=priceFamily;
-    if(fields.some(input=>!input.checkValidity()||(family!=='HSC'&&input.value===''))){
+    if(fields.some(input=>!input.checkValidity()||(panel.key!=='cChannels'&&family!=='HSC'&&input.value===''))){
       message('Enter a valid non-negative number in each field of this panel.','error');return;
     }
     next[panel.key]=readUi()[panel.key];
+    if(panel.key!=='cChannels'){
+      const legacy=legacyBooks[family]?.cChannels||legacyBooks[family]?.c_channels;
+      if(legacy)next.cChannels=clone(legacy);
+      else delete next.cChannels;
+    }
     if(panel.key!=='cChannels'&&positiveGeneral.some(key=>!(next[panel.key][key]>0))){
       message('Waste Factor, Rounding and all coverage values must be greater than zero.','error');return;
     }
@@ -607,6 +639,20 @@
     button.textContent='Saving…';
     message('Saving Baseplate costing…');
     try{
+      if(panel.key==='cChannels'){
+        if(channelConflicts.length)throw new Error('Resolve the listed legacy C-Channel costing conflicts before saving.');
+        const {data,error}=await client.rpc('keysuite_save_shared_c_channel_v50109',{
+          p_costing:next.cChannels,p_expected:savedChannels});
+        if(error)throw error;
+        savedChannels=clone(data);
+        if(window.KEYSUITE_SECURE_DATA)window.KEYSUITE_SECURE_DATA.sharedCChannelCosting=clone(data);
+        panel.lock();
+        updateCalculator();
+        updateProductCalculator();
+        message('Shared C-Channel costing saved.');
+        window.dispatchEvent(new CustomEvent('keysuite-baseplate-costing-changed'));
+        return;
+      }
       const rpc=family==='ISO'?'keysuite_save_iso_baseplate_costing_v50064':'keysuite_save_baseplate_costing_v40401';
       const {data,error}=family==='HSC'
         ?await client.rpc('keysuite_save_hsc_baseplate_panel_v50107',{p_panel:panel.key,p_values:next[panel.key]})
@@ -636,10 +682,10 @@
     }
   }
   function bind(){if(bound)return;bound=true;$('productBaseplateHscButton')?.addEventListener('click',()=>showProductBaseplateFamily('HSC'));bindProductEngine();for(const panel of Object.values(panels))window.KeySuiteCostingHold($(panel.unlock),()=>canEdit()&&!saving&&!panel.editing(),panel.open);document.querySelectorAll('[data-baseplate-family]').forEach(button=>button.addEventListener('click',()=>window.KeySuiteBaseplate.setPriceFamily(button.dataset.baseplateFamily)));document.querySelectorAll('[data-baseplate-save]').forEach(button=>button.addEventListener('click',save));document.getElementById('baseplatePriceList')?.addEventListener('input',event=>{if(event.target?.matches?.('[data-bp-general],[data-bp-channel-field],[data-bp-calculator]')){if(event.target.matches('[data-bp-calculator]'))event.target.dataset.touched='1';updateCalculator()}});document.getElementById('baseplatePriceList')?.addEventListener('change',event=>{if(event.target?.matches?.('[data-bp-calculator]')){event.target.dataset.touched='1';updateCalculator()}});document.getElementById('productBaseplate')?.addEventListener('input',event=>{if(event.target?.matches?.('[data-product-bp-calculator]')){event.target.dataset.touched='1';updateProductCalculator();saveProductEngine()}});document.getElementById('productBaseplate')?.addEventListener('change',event=>{if(event.target?.matches?.('[data-product-bp-calculator]')){event.target.dataset.touched='1';updateProductCalculator();saveProductEngine()}});$('productBaseplateEsButton')?.addEventListener('click',()=>showProductBaseplateFamily('ES'));$('productBaseplateIsoButton')?.addEventListener('click',()=>showProductBaseplateFamily('ISO'));$('productBaseplateIsoBack')?.addEventListener('click',()=>showProductBaseplateFamily(''));$('productBaseplateBack')?.addEventListener('click',()=>showProductBaseplateFamily(''));$('productBaseplateRecommendationToggle')?.addEventListener('click',()=>setProductRecommendationCollapsed(!productRecommendationCollapsed));$('productBaseplateAssembly')?.addEventListener('click',assembleProductBaseplate);$('productBaseplateQuote')?.addEventListener('click',quoteProductBaseplate);$('productBaseplateEsSeries')?.addEventListener('change',()=>handleProductReferenceChange({seriesChanged:true}));$('productBaseplateEsModel')?.addEventListener('change',()=>handleProductReferenceChange());$('productBaseplateEsMotorHp')?.addEventListener('change',()=>handleProductReferenceChange());$('productBaseplateEsPole')?.addEventListener('change',()=>handleProductReferenceChange({poleChanged:true}))}
-  function init(data,userAccess){access=userAccess||access;esSettings=normalize(data?.baseplateCosting||esSettings);isoSettings=normalize({...(data?.isoBaseplateCosting||{}),family:'ISO'});settings=bookFor(priceFamily);bind();render()}
+  function init(data,userAccess){access=userAccess||access;legacyBooks.ES=data?.baseplateCosting;legacyBooks.ISO=data?.isoBaseplateCosting;const master=data?.sharedCChannelCosting;savedChannels=master&&Object.keys(master).length?master:null;esSettings=normalize(data?.baseplateCosting||esSettings);isoSettings=normalize({...(data?.isoBaseplateCosting||{}),family:'ISO'});settings=bookFor(priceFamily);bind();render()}
   function pageShown(id){if(id==='baseplatePriceList')render();if(id==='productBaseplate'){style();setProductRecommendationCollapsed(true);showProductBaseplateFamily('')}}
   function decoratePumpsetResult(result){if(!result?.available)return result;try{result.baseplateCost=calculateForPumpset(result)}catch(_){}return result}
   document.addEventListener('KEYSUITE_MOTOR_BASEPLATE_RESULT',event=>{const result=event?.detail?.result;if(result?.available){decoratePumpsetResult(result);window.KEYSUITE_LAST_ES_BASEPLATE_COST=result.baseplateCost;populateCalculator(result,{force:true});renderCalculatorState()}});
   document.addEventListener('KEYSUITE_V40205_READY',()=>{if(productBaseplateFamily==='ES'){renderEsReferenceSelectors();renderProductRecommendation()}});
-  window.KeySuiteBaseplate={getProductConfiguration:productBaseplateConfiguration,init,pageShown,render,calculateCost,calculateForPumpset,decoratePumpsetResult,backToChooser:()=>{if(!productBaseplateFamily)return false;showProductBaseplateFamily('');return true},setHscCosting:data=>{hscSettings=normalize({...data,family:'HSC'});if(priceFamily==='HSC'){settings=hscSettings;render();}},getSettings:family=>clone(bookFor(String(family||'ES').toUpperCase())),defaults:()=>clone(DEFAULTS),setPriceFamily:family=>{priceFamily=['ISO','HSC'].includes(String(family).toUpperCase())?String(family).toUpperCase():'ES';settings=bookFor(priceFamily);generalEditing=false;engineEditing=false;channelEditing=false;clearCalculator();render()}};
+  window.KeySuiteBaseplate={getProductConfiguration:productBaseplateConfiguration,init,pageShown,render,calculateCost,calculateForPumpset,decoratePumpsetResult,backToChooser:()=>{if(!productBaseplateFamily)return false;showProductBaseplateFamily('');return true},setHscCosting:data=>{legacyBooks.HSC=data;hscSettings=normalize({...data,family:'HSC'});if(priceFamily==='HSC'){settings=hscSettings;render();}},getSettings:family=>clone({...bookFor(String(family||'ES').toUpperCase()),cChannels:sharedChannels()}),defaults:()=>clone(DEFAULTS),setPriceFamily:family=>{priceFamily=['ISO','HSC'].includes(String(family).toUpperCase())?String(family).toUpperCase():'ES';settings=bookFor(priceFamily);generalEditing=false;engineEditing=false;channelEditing=false;clearCalculator();render()}};
 })();

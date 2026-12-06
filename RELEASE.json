@@ -1,7 +1,7 @@
 {
-  "version": "5.01.08",
-  "baseline": "5.01.07",
-  "upgrade_supported_from": "5.01.07",
+  "version": "5.01.09",
+  "baseline": "5.01.08",
+  "upgrade_supported_from": "5.01.08",
   "release_status": "local_review",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
@@ -20,11 +20,11 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Allow manual Engine Battery & Cable selection.",
-    "Use the shared ES selector layout and hydraulic fits for HSC.",
-    "Group HSC products by series with ES-style actions.",
-    "Recommend available Motor catalogue ratings in ES, ISO and HSC.",
-    "Use compact aligned Tank and Battery & Cable price inputs."
+    "Validate Engine, Motor and Bare Shaft routing independently.",
+    "Align the Engine BOM and update Battery & Cable in place.",
+    "Share C-Channel costing across ES, ISO and HSC.",
+    "Add independent Tank Size and Battery & Cable rarity costing.",
+    "Fit HSC to the ES selector layout, group by discharge size and hide unavailable curves."
   ],
   "known_issues": [
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
@@ -35,5 +35,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50108"
+  "asset_revision": "50109"
 }

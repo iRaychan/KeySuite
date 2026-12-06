@@ -112,6 +112,29 @@ async function run(){
     assert.equal((await db.query('select * from ks_engine_battery_prices')).rows.length,0);
     await assert.rejects(db.exec(`select keysuite_save_hsc_baseplate_panel_v50107('general','{}');`),/could not be saved/);
     console.log('PASS local V5.01.07 migration, 63 HSC Stock models, exact variant and highest remaining cost, blank/zero Battery prices, Tank preservation, independent HSC panel persistence and role checks.');
+    await db.exec(`reset role;
+      alter table ks_app_settings add column baseplate_costing jsonb, add column iso_baseplate_costing jsonb;
+      create function keysuite_permission_level_textid_v40401(text) returns text language sql stable
+        as $$select case when current_setting('test.role',true)='owner' then 'full' else 'none' end$$;
+      update ks_app_settings set baseplate_costing='{"cChannels":{"2\\" x 4\\"":{"pricePerStock":0}}}',
+        iso_baseplate_costing='{"cChannels":{"2\\" x 4\\"":{"pricePerStock":275}}}';`);
+    await assert.rejects(db.exec(migration('_v50109_shared_baseplate_and_accessory_rarity')),/Conflicting legacy C-Channel/);
+    await db.exec(`rollback; update ks_app_settings set iso_baseplate_costing=null;`);
+    await db.exec(migration('_v50109_shared_baseplate_and_accessory_rarity'));
+    const master=(await db.query('select shared_c_channel_costing from ks_app_settings')).rows[0].shared_c_channel_costing;
+    assert.deepEqual(master['2" x 4"'],{pricePerStock:0,labour:200,misc:100});
+    assert.deepEqual((await db.query("select price,rarity from ks_baseplate_tank_prices where tank_size='S'")).rows,[{price:'350.00',rarity:null}]);
+    assert.deepEqual((await db.query('select price,rarity from ks_engine_battery_prices order by voltage')).rows,[{price:'0.00',rarity:null},{price:null,rarity:null}]);
+    await as(db,'admin',tenant,false);
+    await assert.rejects(db.query('select keysuite_save_shared_c_channel_v50109($1,$2)',[master,master]),/role cannot maintain/);
+    await as(db,'owner',tenant);
+    const changed=structuredClone(master);
+    changed['2" x 4"'].pricePerStock=null;
+    assert.deepEqual((await db.query('select keysuite_save_shared_c_channel_v50109($1,$2) as saved',[changed,master])).rows[0].saved,changed);
+    await assert.rejects(db.query('select keysuite_save_shared_c_channel_v50109($1,$2)',[master,master]),/changed. Reload/);
+    await db.exec("update ks_baseplate_tank_prices set rarity='rare' where tank_size='S'; update ks_engine_battery_prices set rarity='common' where voltage=12;");
+    await assert.rejects(db.exec("update ks_engine_battery_prices set rarity='invalid' where voltage=12"),/check constraint/);
+    console.log('PASS V5.01.09 shared costing migration, conflict rollback, zero and blank prices, permission checks, stale writes and accessory rarity constraints.');
     await db.exec('reset role');
     await db.exec(migration('V41216_SELECTOR_DISPLAY_SETTINGS'));
     await db.exec(migration('V41512_CHC_PRODUCT_DISPLAY_SETTINGS'));

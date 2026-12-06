@@ -103,21 +103,32 @@
   }
   const materialFamilies=[...new Set(data.materials.map(value=>value.slice(0,-5)))];
   const productMaterial=()=>$('hscMaterial').value+($('hscSealType').value==='Gland Packing'?' / GP':' / MS');
-  const seriesSize=product=>Number(geometry.modelKey(product.model).split('-')[0]);
-  const series=[...new Set(data.products.map(seriesSize))].sort((a,b)=>a-b);
-  let selectedSeries=series[0];
-  const curveFor=product=>data.pumps.find(p=>geometry.modelKey(p.model)===geometry.modelKey(product.model)&&
-    p.flow_lps?.length>=3&&p.head_m?.length===p.flow_lps.length&&p.impellers?.length);
-  function openCurve(product){
+  const seriesSize=product=>geometry.dischargeSize(product.model);
+  let selectedSeries;
+  const curvesFor=product=>data.pumps.filter(p=>geometry.modelKey(p.model)===geometry.modelKey(product.model)&&
+    new Set(p.flow_lps).size>=3&&p.flow_lps.every((value,index)=>Number.isFinite(value)&&(index===0||value>=p.flow_lps[index-1]))&&
+    p.head_m?.length===p.flow_lps.length&&p.head_m.every(Number.isFinite)&&p.head_m.some(value=>value>0)&&
+    p.impellers?.some(value=>Number.isFinite(value)&&value>0)&&Number(p.rpm)>0);
+  let openingProductCurve=false;
+  function openCurve(product,requestedPole){
+    const speeds=[...new Set(curvesFor(product).map(curve=>curve.pole))].sort((a,b)=>a-b);
+    if(!speeds.length)return;
+    const pole=speeds.includes(requestedPole)?requestedPole:speeds[0];
     $('hscSelectorTitle').textContent='Product Curve · '+product.model;
-    $('hscCurveBack').hidden=false;
+    $('hscCurveActions').hidden=false;
+    $('hscCurveSpeeds').innerHTML=speeds.map(speed=>`<button type="button" class="btn ${speed===pole?'':'secondary'}" data-hsc-curve-pole="${speed}" aria-pressed="${speed===pole}">${speed}P Curve</button>`).join(' ');
+    $('hscCurveSpeeds').onclick=event=>{
+      const speed=Number(event.target.closest('[data-hsc-curve-pole]')?.dataset.hscCurvePole);
+      if(speeds.includes(speed)&&speed!==pole)openCurve(product,speed);
+    };
     const frame=$('selectorHscFrame');
     const send=()=>frame.contentWindow.postMessage({type:'KEYSUITE_PRODUCT_MODEL',model:product.model,
-      options:{pole:curveFor(product).pole,
+      options:{pole,
       material:$('hscMaterial').value,sealType:$('hscSealType').value}},location.origin);
     const ready=typeof frame.contentWindow?.__KEYSUITE_CURRENT_SELECTION==='function';
     if(!ready)frame.addEventListener('load',send,{once:true});
-    window.KeySuiteApp.showPage('selectorHsc');
+    openingProductCurve=true;
+    try{window.KeySuiteApp.showPage('selectorHsc');}finally{openingProductCurve=false;}
     if($('selectorHsc').classList.contains('active')&&frame.getAttribute('src')==='about:blank'){
       frame.src=frame.dataset.src;
     }else if(ready)send();
@@ -125,18 +136,22 @@
   function renderProducts(){
     const filter=$('hscSearch').value.trim().toUpperCase(),material=productMaterial();
     const host=$('hscProducts'), list=$('hscSeries');
+    const matches=data.products.filter(p=>p.model.includes(filter));
+    const series=[...new Set(matches.map(seriesSize).filter(Number.isFinite))].sort((a,b)=>a-b);
+    if(!series.includes(selectedSeries))selectedSeries=series[0];
     list.innerHTML=series.map(size=>`<button type="button" class="product-series-button ${size===selectedSeries?'active':''}" data-hsc-series="${size}">HSC ${size}</button>`).join('');
     list.onclick=event=>{
       const size=event.target.closest('[data-hsc-series]')?.dataset.hscSeries;
       if(size){selectedSeries=Number(size);renderProducts();}
     };
-    const rows=data.products.filter(p=>seriesSize(p)===selectedSeries&&p.model.includes(filter));
-    $('hscSeriesTitle').textContent='HSC '+selectedSeries;
+    const rows=matches.filter(p=>seriesSize(p)===selectedSeries);
+    $('hscSeriesTitle').textContent=selectedSeries==null?'HSC Models':'HSC '+selectedSeries;
     $('hscCount').textContent=rows.length+' model'+(rows.length===1?'':'s');
     const actions=[['Cost','keysuite-cost-button'],['Curve','secondary'],['Assembly','action-assembly'],['Quote','action-quote']];
     host.innerHTML=rows.map(p=>`<div class="product-model-row"><h3>${esc(p.model)}</h3>
       <div class="product-model-actions">${actions.map(([action,style])=>
-        `<button type="button" class="btn product-action-button ${style}" data-action="${action}" data-id="${esc(p.id)}" ${action==='Curve'&&!curveFor(p)?'disabled':''}>${action}</button>`).join('')}</div></div>`).join('')||
+        action==='Curve'&&!curvesFor(p).length?'<span class="product-action-button hsc-curve-slot" aria-hidden="true"></span>':
+        `<button type="button" class="btn product-action-button ${style}" data-action="${action}" data-id="${esc(p.id)}">${action}</button>`).join('')}</div></div>`).join('')||
       '<div class="product-empty">No matching HSC models.</div>';
     host.onclick=event=>{
       const button=event.target.closest('[data-action]');
@@ -201,12 +216,17 @@
   window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
     if(event.detail?.page==='productHSC'){
       $('hscSelectorTitle').textContent='Selector · HSC';
-      $('hscCurveBack').hidden=true;
+      $('hscCurveActions').hidden=true;
       renderProducts();
     }
     if(event.detail?.page==='hscPriceList')renderPrices();
     if(event.detail?.page==='selectorHsc'){
       const frame=$('selectorHscFrame');
+      if(!openingProductCurve){
+        $('hscSelectorTitle').textContent='Selector · HSC';
+        $('hscCurveActions').hidden=true;
+        frame.contentWindow?.postMessage({type:'KEYSUITE_HSC_SELECTION_MODE'},location.origin);
+      }
       if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
     }
   });
@@ -214,10 +234,6 @@
     const frame=$('selectorHscFrame');
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='KEYSUITE_ADD_SELECTION')void route(event.data.payload,event.data.route||'quotation');
-    if(event.data?.type==='KEYSUITE_SELECTOR_HEIGHT'){
-      const height=Math.max(1080,Math.min(6000,Math.ceil(Number(event.data.height)||2600)))+'px';
-      if(frame.style.height!==height)frame.style.height=height;
-    }
   });
   window.KeySuiteHSC={findPrice,makePump,route,description,load};
 })();

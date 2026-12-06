@@ -491,7 +491,7 @@
     document.querySelectorAll('iframe').forEach(fr=>{if(genericPdfFrames.has(fr))return;let src='';try{src=fr.getAttribute('src')||fr.dataset.src||''}catch(_){}if(!/selector(?:-cr|-bfi|-es|-iso)?\/index\.html/i.test(src))return;genericPdfFrames.add(fr);const setup=()=>{let f=/selector-iso/i.test(src)?'ISO':/selector-es/i.test(src)?'ES':/selector-bfi/i.test(src)?'BFI':/selector-cr/i.test(src)?'CR':'CHC';if(['ISO','ES','BFI','CR','CHC'].some(family=>fr===frameFor(family)))return;installPdfHooks(fr,f,{generic:true});if(f==='CHC')normalizeGenericChcFrame(fr)};fr.addEventListener('load',setup);setTimeout(setup,0)});
   }
 
-  function prepareSelectionEsFrame(frame=$('selectorEsFrame')){try{const doc=frame?.contentDocument;if(!doc?.body)return false;doc.getElementById('ksV42841SelectionEsFit')?.remove();doc.getElementById('ksV42840SelectionEsFit')?.remove();doc.body.classList.add('product-frame','ks3963-product-es');ensureFrameStyle(doc,'ES');installPdfHooks(frame,'ES',{generic:true});resizeFrame(frame);return true}catch(_){return false}}
+  function prepareSelectionEsFrame(frame=$('selectorEsFrame'),family='ES'){try{const doc=frame?.contentDocument;if(!doc?.body)return false;doc.getElementById('ksV42841SelectionEsFit')?.remove();doc.getElementById('ksV42840SelectionEsFit')?.remove();doc.body.classList.add('product-frame','ks3963-product-es');ensureFrameStyle(doc,'ES');installPdfHooks(frame,family,{generic:true});resizeFrame(frame);return true}catch(_){return false}}
   function openSelectionEsPanel(){
     const frame=$('selectorEsFrame');if(!frame)return false;
     if(inlineOpen)closeInline(true);
@@ -505,13 +505,19 @@
   }
   // HSC uses the same embedded selector treatment as ES for Selection and Product.
   const hscFrame=$('selectorHscFrame');
+  let hscContentObserver;
   hscFrame?.addEventListener('load',()=>{
+    hscContentObserver?.disconnect();
     if(hscFrame.getAttribute('src')==='about:blank')return;
-    const doc=hscFrame.contentDocument;
-    if(!doc?.body)return;
-    doc.body.classList.add('product-frame','ks3963-product-es');
-    ensureFrameStyle(doc,'ES');
-    installPdfHooks(hscFrame,'HSC',{generic:true});
+    if(!prepareSelectionEsFrame(hscFrame,'HSC'))return;
+    const body=hscFrame.contentDocument.body;
+    const fit=()=>{
+      const height=body.getBoundingClientRect().height;
+      if(height>0)hscFrame.style.height=Math.max(1080,Math.ceil(height)+8)+'px';
+    };
+    hscContentObserver=new ResizeObserver(fit);
+    hscContentObserver.observe(body);
+    fit();
   });
 
   function installSelectionEsProductPanel(){
