@@ -8,7 +8,7 @@
 <script src="../power-curve.js?v=42872"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if(/Macintosh/i.test(navigator.userAgent||'')&&/Safari\//i.test(navigator.userAgent||'')&&!/(?:Chrome|Chromium|CriOS|Edg|OPR)/i.test(navigator.userAgent||''))document.documentElement.classList.add('macos-safari');</script>
-<title>KeySelector ES · KeySuite V5.01.09</title>
+<title>KeySelector ES · KeySuite V5.01.10</title>
 <link rel="icon" href="favicon.svg">
 <style>
 :root{--blue:#0877bd;--blue2:#055d94;--chc:#0f629c;--ink:#173047;--muted:#65798a;--line:#c9d8e4;--bg:#eef4f8;--panel:#fff;--good:#1d7a48;--warn:#a86600;--red:#c62828}
@@ -166,14 +166,14 @@ html.macos-safari .grid2{width:100%;max-width:100%;grid-template-columns:minmax(
 </main>
 </div>
 <script src="es-data.js?v=409"></script>
-<script src="../hsc-data.js?v=50109"></script>
-<script src="../hsc-geometry.js?v=50109"></script>
+<script src="../hsc-data.js?v=50110"></script>
+<script src="../hsc-geometry.js?v=50110"></script>
 <script src="../v41006-duty-points.js?v=41006"></script>
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
-<script src="../v40205-motor-baseplate.js?v=50109"></script>
-<script src="es-core.js?v=50109"></script>
-<script src="../engine-catalogue.js?v=50109"></script>
-<script src="../engine-selector.js?v=50109"></script>
+<script src="../v40205-motor-baseplate.js?v=50110"></script>
+<script src="es-core.js?v=50110"></script>
+<script src="../engine-catalogue.js?v=50110"></script>
+<script src="../engine-selector.js?v=50110"></script>
 <script>
 (function(){
 'use strict';
@@ -193,7 +193,7 @@ if(hsc){
  document.title='KeySelector HSC';
  document.querySelector('.brand b').textContent='KeySelector HSC';
  document.querySelector('.brand small').textContent='Horizontal Split Case Pump Selection';
- document.querySelector('.footer').textContent='KeySelector HSC · KeySuite V5.01.09';
+ document.querySelector('.footer').textContent='KeySelector HSC · KeySuite V5.01.10';
  $('material').innerHTML=['CI / SS / SS','CI / CI / SS','CI / BR / SS']
    .map(value=>'<option>'+value+'</option>').join('');
 }
@@ -335,7 +335,7 @@ function renderAlternatives(){var box=$('alternatives');if(!state.results.length
  box.innerHTML=eligible.map(function(r){var avg=r.dutyPoints.reduce(function(sum,d){return sum+d.performance.efficiencyPct},0)/r.dutyPoints.length,warn=esTorqueReplacement(r);return '<button class="alt '+(r.torqueExceeded?'torque-invalid':'')+'" data-pump="'+esc(r.pump.id)+'"><b>ES '+esc(r.pump.model)+'</b><span>'+r.performance.rpm+' rpm · '+esc(selectedModeText(r))+'</span><span>'+fmt(avg,1)+'% avg efficiency · '+(r.engineDriver?r.engineDriver.hp+' HP Engine':(motorChoice(r).unavailable?'No suitable Motor':fmt(motorChoice(r).kw,2)+' kW motor'))+'</span><span>Max-flow endpoint '+fmt(r._keysuiteAltEndHead,1)+' m</span>'+(warn?'<span class="torque-text">'+esc(warn)+'</span>':'')+'</button>'}).join('');
  box.querySelectorAll('.alt').forEach(function(btn){btn.onclick=function(){var r=eligible.find(function(x){return x.pump.id===btn.dataset.pump});if(!r)return;var idx=state.results.findIndex(function(x){return x.pump.id===r.pump.id});if(idx<0){state.results.push(r);idx=state.results.length-1}else state.results[idx]=r;state.selectedIndex=idx;renderAll()}})
 }
-function esDashboardAlternatives(){return esAlternativeList().map(function(r){var sm=motorChoice(r);return {model:family+' '+r.pump.model,motor_kw:sm.kw,motor_hp:sm.hp,pole:r.pump.pole,efficiency:r.performance.efficiencyPct,speed_rpm:r.performance.rpm,frequency_hz:r.frequencyHz,torque_exceeded:!!r.torqueExceeded,warning:esTorqueReplacement(r)}})}
+function esDashboardAlternatives(){return esAlternativeList().map(function(r){var sm=motorChoice(r);return {model:family+' '+r.pump.model,keysuite_material:materialPricingKey(),motor_kw:sm.kw,motor_hp:sm.hp,pole:r.pump.pole,efficiency:r.performance.efficiencyPct,speed_rpm:r.performance.rpm,frequency_hz:r.frequencyHz,torque_exceeded:!!r.torqueExceeded,warning:esTorqueReplacement(r)}})}
 
 function refreshCustomImpellers(){var r=current();if(!r)return;['screen','pdf'].forEach(function(scope){var box=$(scope+'CustomImpellers'),modelKey=r.pump.id+'|'+r.impellerMm;if(box.dataset.model===modelKey)return;var prior=Array.from(box.querySelectorAll('input:checked')).map(function(x){return Number(x.value)}),hadPrior=box.querySelectorAll('input').length>0;box.dataset.model=modelKey;var vals=ESCore.uniqueNumbers(r.pump.impellers);if(vals.indexOf(r.impellerMm)<0)vals.push(r.impellerMm);vals.sort(function(a,b){return b-a});box.innerHTML=vals.map(function(d){var checked=!hadPrior||prior.some(function(x){return Math.abs(x-d)<1e-8})||Math.abs(d-r.impellerMm)<1e-8;return '<label><input type="checkbox" value="'+d+'" '+(checked?'checked':'')+'> Ø'+fmt(d,0)+'</label>'}).join('')})}
 function selectedImpellers(scope,r){var mode=$(scope+'ImpellerMode').value,vals=ESCore.uniqueNumbers(r.pump.impellers).sort(function(a,b){return a-b}),selected=r.impellerMm;if(mode==='range')return ESCore.uniqueNumbers([ESCore.dmax(r.pump),selected,ESCore.dmin(r.pump)]);if(mode==='selected')return [selected];if(mode==='custom'){var picked=Array.from($(scope+'CustomImpellers').querySelectorAll('input:checked')).map(function(x){return Number(x.value)});if(!picked.some(function(x){return Math.abs(x-selected)<1e-8}))picked.push(selected);return ESCore.uniqueNumbers(picked)}if(mode==='adjacent'){var below=null,above=null;vals.forEach(function(d){if(d<selected&&(below==null||d>below))below=d;if(d>selected&&(above==null||d<above))above=d});return ESCore.uniqueNumbers([below,selected,above])}if(!vals.some(function(x){return Math.abs(x-selected)<1e-8}))vals.push(selected);return ESCore.uniqueNumbers(vals)}
@@ -416,14 +416,24 @@ function chartBundle(r,screen,scope){scope=scope||'screen';var cfg=displayConfig
   var hGraph=chartGraph(headSeries,{height:screen?450:270,yLabel:'Head (m)',xLabel:'Flow (m³/hr)',points:dutyPoints,xAxis:commonXAxis});
   function metricSeries(metric,order,totalPower){if(hsc){
       var range=headCurveSeries(r,r.impellerMm,r.speedRatio,{});
-      // Shaft power derived from Q, H and efficiency has no verified shutoff value.
-      // Start the power plot at the first positive source-flow station.
+      var secondFlow, zeroPower, secondPower;
       if(totalPower){
-        var firstPositive=Math.min(...r.pump.flow_lps.filter(q=>q>0));
-        range.min=firstPositive*ESCore.diameterFlowRatio(r.pump,r.impellerMm,ESCore.dmax(r.pump))*r.speedRatio*3.6;
+        var stations=[...new Set(r.pump.flow_lps)];
+        var ratio=ESCore.diameterFlowRatio(r.pump,r.impellerMm,ESCore.dmax(r.pump))*r.speedRatio;
+        var firstPositive=stations.find(q=>q>0)*ratio;
+        secondFlow=stations[1]*ratio;
+        secondPower=ESCore.performance(r.pump,r.impellerMm,secondFlow,r.speedRatio)?.shaftKw;
+        var multiplier=r.pump.zeroFlowPowerMultiplier;
+        if(stations[0]===0&&secondFlow>0&&Number.isFinite(secondPower)&&secondPower>0&&Number.isFinite(multiplier)&&multiplier>0){
+          zeroPower=secondPower*multiplier;
+        }else range.min=firstPositive*3.6;
       }
       return [1].concat(cfg.pumpCounts).map(function(n){return {
-        fn:function(q){var p=ESCore.performance(r.pump,r.impellerMm,q/(3.6*n),r.speedRatio);return p?.[metric]??null},
+        fn:function(q){
+          var flow=q/(3.6*n);
+          if(zeroPower!=null&&flow<secondFlow)return zeroPower+(secondPower-zeroPower)*flow/secondFlow;
+          return ESCore.performance(r.pump,r.impellerMm,flow,r.speedRatio)?.[metric]??null;
+        },
         min:range.min*n,max:range.max*n,label:n===1?'':n+'P'+(totalPower?' Total':''),
         color:n===1?'#1264a3':'#5c7d91',width:n===1?3:1.8,yScale:totalPower?n:1,dash:n===1?'':'7 4'}});
     }

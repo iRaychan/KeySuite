@@ -11,7 +11,7 @@
  function sourceOf(item){let source=item?.pricingSource||item?.pricing_source||item?.source||{};if(typeof source==='string')try{source=JSON.parse(source)}catch(_){source={}}return source||{}}
  function itemsOf(input,bom){const list=Array.isArray(input)?input:(input?.items||[input]);return (window.KeySuitePricing?.flattenAssemblyItems?.(list,1,[],!!bom&&!bom.recorded)||list).map(item=>window.KeySuiteCommercialIdentity?.stamp(item)||item)}
  function ensureDialog(){let d=document.getElementById('costingAuditDialog');if(d)return d;d=document.createElement('dialog');d.id='costingAuditDialog';d.className='costing-audit-dialog';d.innerHTML='<div class="cost-audit-head"><div><h2>Costing Audit</h2><p>Read-only source-cost and calculation trace</p></div><button class="dialog-close" aria-label="Close">×</button></div><div id="costingAuditBody"></div>';d.querySelector('.dialog-close').onclick=()=>d.close();document.body.appendChild(d);return d}
- function snapshotCalc(source){const base=num(source.base_myr),motor=num(source.motor_source_adjustment)||0;return {sourceCurrency:source.source_currency,sourcePrice:num(source.source_price),multiplier:num(source.currency_multiplier),baseMyr:base,adjustedBase:num(source.adjusted_base_myr)??(base==null?null:base+motor),motorSourceAdjustment:motor,brandMargin:num(source.brand_margin)||0,afterBrand:num(source.after_brand_margin_price),margin:num(source.margin),normal:num(source.normal),rare:num(source.rare),trimming:num(source.trimming)||0,transport:num(source.transport)||0,commission:num(source.commission),setDiscount:num(source.set_discount),finalDiscount:num(source.final_discount),includeCommission:source.include_commission===true,includeSetDiscount:source.include_set_discount===true,includeFinalDiscount:source.include_final_discount===true,includeFuelCharge:source.include_fuel_charge===true,marginPrice:num(source.margin_price),afterNormal:num(source.after_normal),afterRare:num(source.after_rare),withTrimming:num(source.with_trimming),withTransport:num(source.with_transport),afterCommission:num(source.after_commission),afterSetDiscount:num(source.after_set_discount),beforeFuel:num(source.before_fuel),fuelCharge:num(source.fuel_charge)||0,sealAddon:num(source.seal_addon_myr),unroundedPrice:num(source.unrounded_price),finalPrice:num(source.calculated_price),snapshotFallback:true}}
+ function snapshotCalc(source){const base=num(source.base_myr),motor=num(source.motor_source_adjustment)||0;return {sourceCurrency:source.source_currency,sourcePrice:num(source.source_price),multiplier:num(source.currency_multiplier),baseMyr:base,fixedAddon:num(source.fixed_addon_myr)||0,fixedAddonLabel:source.fixed_addon_label,sourceAccessoryAdjustment:num(source.source_accessory_adjustment)||0,adjustedBase:num(source.adjusted_base_myr)??(base==null?null:base+motor),motorSourceAdjustment:motor,brandMargin:num(source.brand_margin)||0,afterBrand:num(source.after_brand_margin_price),margin:num(source.margin),normal:num(source.normal),rare:num(source.rare),trimming:num(source.trimming)||0,transport:num(source.transport)||0,commission:num(source.commission),setDiscount:num(source.set_discount),finalDiscount:num(source.final_discount),includeCommission:source.include_commission===true,includeSetDiscount:source.include_set_discount===true,includeFinalDiscount:source.include_final_discount===true,includeFuelCharge:source.include_fuel_charge===true,marginPrice:num(source.margin_price),afterNormal:num(source.after_normal),afterRare:num(source.after_rare),withTrimming:num(source.with_trimming),withTransport:num(source.with_transport),afterCommission:num(source.after_commission),afterSetDiscount:num(source.after_set_discount),beforeFuel:num(source.before_fuel),fuelCharge:num(source.fuel_charge)||0,sealAddon:num(source.seal_addon_myr),unroundedPrice:num(source.unrounded_price),finalPrice:num(source.calculated_price),snapshotFallback:true}}
  function priced(item,mode,bom=null){
   const source=sourceOf(item),pricing=window.KeySuitePricing;
   const customer=bom?.customer, category=customer&&(window.KEYSUITE_SECURE_DATA?.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
@@ -37,9 +37,12 @@
  const A=detail(a),I=detail(i);if(!A&&!I)return '';return `<details><summary>Component source trails — quantities ${money(a.qty)} / ${money(i.qty)}</summary>${[['Assembly',A],['Individual',I]].map(([label,rows])=>`<h4>${label}</h4><table class="cost-trail"><thead><tr><th>Pricelist / specification</th><th>Currency</th><th>Unit source</th><th>Ratio</th><th>Converted MYR</th><th>Adjustment</th></tr></thead><tbody>${rows}</tbody></table>`).join('')}</details>`;
  }
  function rateLabel(name,a,i,fixed=false){const av=num(a),iv=num(i);if(av==null&&iv==null)return `${name} (—)`;if(fixed){if(av===iv)return `${name} (RM ${money(av)})`;return `${name} (Assembly RM ${money(av)} / Individual RM ${money(iv)})`}if(av===iv)return `${name} (${pct(av)})`;return `${name} (Assembly ${av==null?'—':pct(av)} / Individual ${iv==null?'—':pct(iv)})`}
- function trailRows(a,i){const A=a?.calc||{},I=i?.calc||{},delta=(before,after)=>num(before)==null||num(after)==null?null:num(after)-num(before),adjusted=c=>num(c.adjustedBase)??(num(c.baseMyr)==null?null:num(c.baseMyr)+(num(c.motorSourceAdjustment)||0)),preSeal=c=>num(c.componentBaseBeforeFuel??c.beforeFuel)==null?null:num(c.componentBaseBeforeFuel??c.beforeFuel)+(num(c.fuelCharge)||0);const rows=[
+ function trailRows(a,i){const A=a?.calc||{},I=i?.calc||{},delta=(before,after)=>num(before)==null||num(after)==null?null:num(after)-num(before),adjusted=c=>num(c.adjustedBase)??(num(c.baseMyr)==null?null:num(c.baseMyr)+(num(c.motorSourceAdjustment)||0)),preSeal=c=>num(c.componentBaseBeforeFuel??c.beforeFuel)==null?null:num(c.componentBaseBeforeFuel??c.beforeFuel)+(num(c.fuelCharge)||0);const withoutFixed=c=>num(c.finalPrice)==null?null:Number(c.finalPrice)-(Number(c.fixedAddon)||0);const rows=[
   [`Converted MYR (× ${money(A.multiplier??I.multiplier)})`,null,A.baseMyr,null,I.baseMyr],
-  ['Motor Adjustment (source stage)',A.motorSourceAdjustment??0,adjusted(A),I.motorSourceAdjustment??0,adjusted(I)],
+  ['Motor Adjustment (source stage)',A.motorSourceAdjustment??0,num(A.baseMyr)==null?null:Number(A.baseMyr)+(Number(A.motorSourceAdjustment)||0),I.motorSourceAdjustment??0,num(I.baseMyr)==null?null:Number(I.baseMyr)+(Number(I.motorSourceAdjustment)||0)],
+  ...((A.sourceAccessoryAdjustment||I.sourceAccessoryAdjustment)?[[
+    'Accessory adjustment (source stage)',A.sourceAccessoryAdjustment||0,adjusted(A),I.sourceAccessoryAdjustment||0,adjusted(I)
+  ]]:[]),
   [A.brandMarginError||I.brandMarginError?'Brand Margin (invalid)':rateLabel('Brand Margin',A.brandMargin??0,I.brandMargin??0),delta(adjusted(A),A.afterBrand??adjusted(A)),A.afterBrand??adjusted(A),delta(adjusted(I),I.afterBrand??adjusted(I)),I.afterBrand??adjusted(I)],
   [rateLabel('Margin',A.margin,I.margin),delta(A.afterBrand??adjusted(A),A.marginPrice),A.marginPrice,delta(I.afterBrand??adjusted(I),I.marginPrice),I.marginPrice],
   [rateLabel('Normal',A.normal,I.normal),delta(A.marginPrice,A.afterNormal),A.afterNormal,delta(I.marginPrice,I.afterNormal),I.afterNormal],
@@ -52,8 +55,12 @@
   ['Fuel Charge',A.fuelCharge,preSeal(A),I.fuelCharge,preSeal(I)],
   ['Mechanical Seal / Component Adjustment',delta(preSeal(A),A.unroundedPrice),A.unroundedPrice,delta(preSeal(I),I.unroundedPrice),I.unroundedPrice],
   ['Unrounded Price',null,A.unroundedPrice,null,I.unroundedPrice],
-  ['Final Selling Price (rounding)',delta(A.unroundedPrice,A.finalPrice),A.finalPrice,delta(I.unroundedPrice,I.finalPrice),I.finalPrice]
+  ['Final Selling Price (rounding)',delta(A.unroundedPrice,withoutFixed(A)),withoutFixed(A),delta(I.unroundedPrice,withoutFixed(I)),withoutFixed(I)]
  ];
+ if(A.fixedAddon||I.fixedAddon){
+   rows.push(['Fixed '+(A.fixedAddonLabel||I.fixedAddonLabel||'accessory'),A.fixedAddon||0,A.finalPrice,I.fixedAddon||0,I.finalPrice]);
+   rows.push(['Final Selling Price',null,A.finalPrice,null,I.finalPrice]);
+ }
  const parts=c=>c.componentDetails||[];
  if([a,i].some(entry=>['ES','ISO'].includes(entry?.source?.product_family))){
   const steps=c=>{
@@ -96,6 +103,7 @@
    ['Total Before Fuel',money(shared.before),money(nonShared.before)],
    ['Total After Fuel',money(shared.after),money(nonShared.after)],
    ['Total Rounding Adjustment',money(shared.rounding),money(nonShared.rounding)],
+   ...((shared.fixedAddon||nonShared.fixedAddon)?[['Fixed accessories',money(shared.fixedAddon),money(nonShared.fixedAddon)]]:[]),
    ['Final Selling Price (RM)',money(shared.final),money(nonShared.final)]
   ];
   const rows=entries.map(([label,a,b],i)=>`<tr${i===entries.length-1?' class="cost-final"':''}><th>${label}</th><td${manual?'':' class="cost-converted"'}>${a}</td><td>${b}</td></tr>`).join('');

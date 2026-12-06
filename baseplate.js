@@ -28,6 +28,8 @@
       oxygenPrice:500,oxygenCoverage:50
     }
   };
+  const fabricationPriceFields=['paintPrice','thinnerPrice','weldingRod','drillingUnitPrice','boltNutUnitPrice','oxygenPrice'];
+  const fabricationConflicts=book=>book.family==='HSC'?[]:fabricationPriceFields.filter(key=>book.general[key]!==book.engineGeneral[key]);
   const channelFields=['pricePerStock','labour','misc'];
   let savedChannels=null, channelConflicts=[];
   const legacyBooks={};
@@ -580,6 +582,8 @@
     style();renderChannels();const gen=$('baseplateGeneralInputs');if(gen)gen.innerHTML=generalRows();const engineGen=$('baseplateEngineGeneralInputs');if(engineGen)engineGen.innerHTML=generalRows(true);if($('baseplatePriceFamilyTitle'))$('baseplatePriceFamilyTitle').textContent=`Baseplate · ${priceFamily}`;if($('baseplatePriceFamilyHelp'))$('baseplatePriceFamilyHelp').textContent=priceFamily!=='ES'?`Independent ${priceFamily} fabrication costing. Enter verified prices and quantities.`:'Adjustable ES fabrication costing from 010 - Baseplate (Pricelist) - 260813 - V1.1.xlsx.';
     const select=$('baseplateCalcChannel');if(select){const previous=select.value;select.innerHTML='<option value="">Select</option>'+C_CHANNELS.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');if(C_CHANNELS.includes(previous))select.value=previous}
     document.querySelectorAll('[data-baseplate-save]').forEach(save=>save.disabled=!canEdit());renderGeneralLock();renderCalculatorState();renderProductCalculatorState();
+    const conflicts=fabricationConflicts(settings);
+    if(conflicts.length)message('Saved fabrication prices differ (Motor / Engine): '+conflicts.map(key=>`${key} ${settings.general[key]??'blank'} / ${settings.engineGeneral[key]??'blank'}`).join(', ')+'. Review both panels before saving the approved shared prices.','error');
   }
   function readUi(){
     const next=clone(settings);
@@ -622,6 +626,17 @@
       message('Enter a valid non-negative number in each field of this panel.','error');return;
     }
     next[panel.key]=readUi()[panel.key];
+    if(family!=='HSC'&&panel.key!=='cChannels'){
+      const conflicts=fabricationConflicts(settings);
+      if(conflicts.length){
+        const detail=conflicts.map(key=>`${key}: Motor ${settings.general[key]??'blank'}, Engine ${settings.engineGeneral[key]??'blank'}, proposed ${next[panel.key][key]}`).join('\n');
+        if(!window.confirm(`Apply these shared fabrication prices for ${family}?\n\n${detail}`))return;
+      }
+      for(const key of fabricationPriceFields){
+        next.general[key]=next[panel.key][key];
+        delete next.engineGeneral[key];
+      }
+    }
     if(panel.key!=='cChannels'){
       const legacy=legacyBooks[family]?.cChannels||legacyBooks[family]?.c_channels;
       if(legacy)next.cChannels=clone(legacy);
@@ -668,6 +683,7 @@
         settings=saved;
         panel.lock();
         updateCalculator();
+        if(family!=='HSC')render();
         if(productBaseplateFamily===family)updateProductCalculator();
         message(`${family} Baseplate costing saved.`);
       }

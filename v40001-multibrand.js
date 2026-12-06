@@ -508,10 +508,11 @@
       const component=num(source.component_addon_myr,0);
       return {...result,unrounded:result.final,final:result.final,beforeFuel:result.final-component};
     }
-    return {...result,final:result.final+addon,unrounded:result.unrounded+addon};
+    const fixedAccessory=Math.max(0,num(source?.fixed_addon_myr,0));
+    return {...result,final:result.final+addon+fixedAccessory,unrounded:result.unrounded+addon};
   }
   function calculateBaseWithBrandMargin(source,brandMargin){
-    const base=num(source?.base_myr,NaN)+num(source?.motor_source_adjustment,0);if(!(base>0))return null;
+    const base=num(source?.base_myr,NaN)+num(source?.motor_source_adjustment,0)+num(source?.source_accessory_adjustment,0);if(!(base>0))return null;
     const safe=v=>{v=num(v,0);return v>=0&&v<1?v:0};
     const rarity=String(source?.rarity||'many').toLowerCase();
     if(rarity==='fixed'||source?.fixed_price===true){const final=base/(1-brandMargin);return {adjustedBase:base,withTransport:final,afterBrand:final,unrounded:final,final}}
@@ -1132,7 +1133,7 @@
     const pumpFamilies=(brand)=>brandFamilies(brand)
       .filter(f=>{
         const family=String(f.family||'').toUpperCase();
-        if(!['CHC','CR','KV','BFI','BGF','BSW','ES','ISO'].includes(family))return false;
+        if(!['CHC','CR','KV','BFI','BGF','BSW','ES','HSC','ISO'].includes(family))return false;
         if(!customerAllowsProduct(brand.id,f.productGroup||f.family,f.family))return false;
         return true;
       })

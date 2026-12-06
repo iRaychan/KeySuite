@@ -58,7 +58,8 @@ for row, cells in enumerate(selection["HSC Curve"].values, 1):
         flowMultiplier=cells[11], flow_lps=[q / 3.6 for q in cells[12:32]],
         head_m=cells[32:52], npsh_m=cells[52:72],
         efficiency={chr(65+i): cells[72+20*i:92+20*i] for i in range(7)},
-        dimensions=pump["dimensions"], sourceRow=row))
+        dimensions=pump["dimensions"], sourceRow=row,
+        zeroFlowPowerMultiplier=cells[213] if isinstance(cells[213], (int, float)) and cells[213] > 0 else None))
 assert len(pumps) == 1
 
 frames = {row[5]: dict(frame=row[5], gap=row[6], cChannel=row[7], bore=row[8])

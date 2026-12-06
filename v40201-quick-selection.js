@@ -148,30 +148,65 @@ const poleFrom=data=>{const p=n(data?.pole);if(p!=null)return pole(p);const r=n(
 const effClass=(data,fallback='IE3')=>norm(data?.motor_efficiency_class||data?.efficiency_class||fallback||'IE3').toUpperCase();
 const flowToM3h=(v,u)=>{v=Number(v);return u==='usgpm'?v*.227124707:u==='igpm'?v*.2727654:u==='lps'?v*3.6:u==='lpm'?v*.06:v};
 const headToM=(v,u)=>{v=Number(v);return u==='bar'?v*10.19716213:u==='kpa'?v*.1019716213:u==='psi'?v*.703249615:u==='ft'?v*.3048:v};
-const hasPositivePrice=value=>{if(value&&typeof value==='object')return Object.values(value).some(hasPositivePrice);return Number(value)>0};
+
 function priceModelKey(value,family=''){
   let text=norm(value).replace(/\s+/g,' ');
   if(upper(family)==='BFI')text=text.replace(/[TE]+$/i,'').trim();
   if(upper(family)==='CHC')text=text.replace(/^CHC[SN]\b/i,'CHC');
   return text.toLowerCase();
 }
-function priceCatalogueFor(e){
-  const secure=window.KEYSUITE_SECURE_DATA||{},group=normalizeGroup(e?.productGroup||e?.family),family=upper(e?.family);
-  if(family==='BFI')return secure.bfiProducts||[];
-  if(family==='ES')return secure.esProducts||[];
-  if(family==='CHC')return group==='CHC_G1'?(secure.chcG1Products||[]):(secure.products||[]);
-  return [];
-}
 function dashboardPriceAvailable(e,data){
-  if(typeof data?.price_available==='boolean')return data.price_available;
+  const secure=window.KEYSUITE_SECURE_DATA||{},pricing=window.KeySuitePricing;
+  const family=upper(e?.family),group=normalizeGroup(e?.productGroup||family);
   const model=data?.base_model||data?.model;
-  const wanted=priceModelKey(model,e?.family);
-  const row=upper(e?.family)==='ISO'
-    ?window.KeySuiteISO?.findProduct?.(model)
-    :priceCatalogueFor(e).find(x=>priceModelKey(x?.model||x?.id,e?.family)===wanted);
-  if(!row)return false;
-  if(hasPositivePrice(row.pricesByCurrency))return true;
-  return Array.isArray(row.variants)&&row.variants.some(v=>hasPositivePrice({priceUsd:v?.priceUsd,priceRmb:v?.priceRmb,priceMyr:v?.priceMyr}));
+  const wanted=priceModelKey(model,family);
+  const customer=window.KeySuiteApp?.getPricingCustomer?.();
+  const category=customer&&(secure.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
+  const options={customer,v391_brand_id:e?.brand?.id,keysuite_product_group_code:group,
+    generation_code:chcGeneration(e),bareShaft:true};
+  const material=data?.keysuite_material||data?.material||data?.variant;
+  const matched=pool=>(pool||[]).find(x=>[x.model,x.base_model,x.id].some(v=>priceModelKey(v,family)===wanted));
+  let found, catalogue;
+  if(family==='HSC'){
+    const id=data.hsc_product_id||model,configuration=material||'CI / SS / SS / MS';
+    found=window.KeySuiteHSC?.findPrice(id,configuration,options);
+    if(!found&&!category?.productRules?.HSC?.currencies?.length)
+      return window.KeySuiteHSC?.hasCataloguePrice?.(id,configuration)===true;
+  }else if(family==='ES'){
+    catalogue=matched(secure.esProducts);
+    found=catalogue&&pricing?.findEsPrice(catalogue.id,material||'CI / SS / SS / MS',options);
+  }else if(family==='ISO'){
+    catalogue=window.KeySuiteISO?.findProduct?.(model);
+    found=catalogue&&window.KeySuiteISO?.findPrice(catalogue.id,material||'CI / SS / SS / MS',options);
+  }else if(family==='CHC'){
+    catalogue=matched(group==='CHC_G1'?secure.chcG1Products:secure.products);
+    found=pricing?.findPrice(model,options);
+  }else if(family==='BFI'){
+    catalogue=matched(secure.bfiProducts);
+    found=pricing?.findBfiPrice(model,data.motor_phase||'3Ph',{...options,material});
+  }else if(family==='BGF'){
+    found=pricing?.findBgfPrice(model,options);
+  }else if(family==='CR'){
+    found=pricing?.findCrPrice(model,options);
+  }else if(family==='KV'){
+    found=pricing?.findKvPrice(model,{...options,material:material||'KV'});
+  }else if(family==='BSW'){
+    found=window.KeySuiteBSW?.findPrice(model,{...options,variant:material});
+  }else if(typeof data?.price_available==='boolean'){
+    return data.price_available;
+  }
+  const calc=found?.calc;
+  if(!calc&&!category){
+    if(typeof data?.price_available==='boolean')return data.price_available;
+    const positive=value=>value!=null&&Number(value)>0;
+    const configurationKey=value=>upper(value).replace(/[^A-Z0-9]/g,'');
+    const configuration=configurationKey(material);
+    const materialMatches=key=>!configuration||configurationKey(key)===configuration;
+    return (catalogue?.variants||[]).some(v=>materialMatches(v.material)&&[v.priceUsd,v.priceRmb,v.priceMyr].some(positive))||
+      Object.values(catalogue?.pricesByCurrency||{}).some(book=>
+        Object.entries(book||{}).some(([key,value])=>materialMatches(key)&&positive(value)));
+  }
+  return Number(calc?.sourcePrice)>0||(calc?.sourceCurrency==='STOCK'&&calc?.sourcePrice===0);
 }
 function applyDashboardStockPriority(e,data,includeColdItems=false){
   if(!data)return null;

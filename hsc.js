@@ -3,7 +3,6 @@
   const data=window.KeySuiteHscData, geometry=window.KeySuiteHscGeometry;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money=new Intl.NumberFormat('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
   const defaultMaterial='CI / SS / SS / MS';
   const customer=()=>window.KeySuiteApp.getPricingCustomer();
   const db=()=>window.KeySuiteAuth.getClient();
@@ -15,6 +14,11 @@
     return overrides.get(key(product.id,material,currency))||{
       rarity:product.rarity,price:currency==='USD'?product.usd[material]:null
     };
+  }
+  function hasCataloguePrice(id,material){
+    const product=geometry.pumpFor(id);
+    return priceListReady&&!!product&&data.materials.includes(material)&&
+      currencies.some(currency=>Number(source(product,material,currency).price)>0);
   }
   function brand(payload={}){
     const api=window.KeySuiteV40001;
@@ -162,39 +166,61 @@
     };
   }
   function renderPrices(){
-    const currency=$('hscCurrency').value,material=$('hscPriceMaterial').value,body=$('hscPriceRows');
-    const query=$('hscPriceSearch').value.trim().toUpperCase(),perm=canMaintain()&&priceListReady,stock=currency==='STOCK';
+    const currency=$('hscCurrency').value,body=$('hscPriceRows'),grid=window.KeySuiteConfigurationPriceGrid;
+    const query=$('hscPriceSearch').value.trim().toUpperCase(),stock=currency==='STOCK';
+    const editable=canMaintain()&&priceListReady&&!stock;
+    const rates=window.KEYSUITE_SECURE_DATA?.productMultipliers?.HSC||{};
+    $('hscUsdRate').value=rates.USD??data.usdMultiplier;
+    $('hscRmbRate').value=rates.RMB??window.KEYSUITE_SECURE_DATA?.rmb_multiplier??0.65;
+    grid.headings(body.closest('table'),data.materials);
     body.innerHTML=data.products.filter(p=>p.model.includes(query)).map(p=>{
-      const row=source(p,material,currency),stockRow=stock&&window.KeySuiteStockCost?.lookup('HSC',material,
-        {stockProductId:p.id,stockVariant:material},brand().id);
-      return `<tr data-id="${esc(p.id)}"><td>${esc(p.model)}</td><td>${stock?(stockRow?'MYR '+money.format(stockRow.cost):'Unavailable'):
-        `<div class="currency-price-input"><span>${currency}</span><input inputmode="decimal" aria-label="${esc(p.model)} price" value="${row.price==null?'':money.format(row.price)}" ${perm?'':'disabled'} style="text-align:right;background:${row.price>0?'#C1F0C8':''}"></div>`}</td>
-        <td><select aria-label="Rarity" ${perm&&!stock?'':'disabled'}>${['many','common','rare','fixed'].map(value=>`<option ${row.rarity===value?'selected':''}>${value}</option>`).join('')}</select></td>
-        <td>${stock?'':`<button class="btn" type="button" ${perm?'':'disabled'}>Save</button>`}</td></tr>`;
+      const configurations=data.materials.map(material=>{
+        const row=source(p,material,currency);
+        const inventory=stock&&window.KeySuiteStockCost?.lookup('HSC',material,{stockProductId:p.id,stockVariant:material},brand().id);
+        return grid.cells(p.model,material,currency,stock?inventory?.cost:row.price,row.rarity,editable,stock);
+      });
+      return `<tr data-id="${esc(p.id)}"><td><b>${esc(p.model)}</b></td><td>${stock?'':`<button class="btn icon-save-button" type="button" aria-label="Save ${esc(p.model)}" ${editable?'':'disabled'}>${grid.saveIcon}</button>`}</td>${configurations.join('')}</tr>`;
     }).join('');
+    grid.bind($('hscPriceTopScroll'),$('hscPriceTableWrap'));
     body.onclick=async event=>{
       const button=event.target.closest('button');
-      if(!button||button.disabled||!canMaintain())return;
-      const tr=button.closest('tr'),raw=tr.querySelector('input').value.replaceAll(',','').trim();
-      const price=raw===''?null:Number(raw);
-      if(price!==null&&(!Number.isFinite(price)||price<0))return alert('Enter a non-negative source price.');
-      const row={product_id:tr.dataset.id,material,currency,price,rarity:tr.querySelector('select').value};
-      button.disabled=true;button.textContent='Saving…';
+      if(!button||button.disabled||!canMaintain()||!priceListReady)return;
+      const product_id=button.closest('tr').dataset.id,generation=loadId;
+      const status=$('hscPriceStatus'),icon=button.innerHTML;
       try{
-        const {error}=await db().from('ks_hsc_price_overrides').upsert(row,{onConflict:'product_id,material,currency'});
+        const tr=button.closest('tr');
+        const rows=grid.read(tr).map(row=>({...row,product_id,currency}));
+        if(!rows.length){status.textContent='No changes to save.';return;}
+        button.disabled=true;
+        button.textContent='…';
+        const {error}=await db().from('ks_hsc_price_overrides').upsert(rows,{onConflict:'product_id,material,currency'});
+        if(generation!==loadId)return;
         if(error)throw error;
-        overrides.set(key(row.product_id,material,currency),row);
-        $('hscPriceStatus').textContent='HSC price and rarity saved.';
-        renderPrices();
-      }catch(error){$('hscPriceStatus').textContent=error.message;button.disabled=false;button.textContent='Save';}
+        grid.commit(tr,rows);
+        rows.forEach(row=>overrides.set(key(row.product_id,row.material,currency),row));
+        status.textContent='HSC prices and rarity saved.';
+      }catch(error){if(generation===loadId)status.textContent=error.message;}
+      finally{button.disabled=!canMaintain();button.innerHTML=icon;}
     };
+  }
+  async function loadPriceOverrides(client){
+    const pageSize=500, rows=[];
+    for(let offset=0;;offset+=pageSize){
+      const {data,error}=await client.from('ks_hsc_price_overrides')
+        .select('product_id,material,currency,price,rarity')
+        .order('product_id').order('material').order('currency')
+        .range(offset,offset+pageSize-1);
+      if(error)return {error};
+      rows.push(...data);
+      if(data.length<pageSize)return {data:rows};
+    }
   }
   async function load(){
     const generation=++loadId,client=db();
     priceListReady=false;overrides.clear();
     if(!client)return;
     const [price,settings]=await Promise.all([
-      client.from('ks_hsc_price_overrides').select('product_id,material,currency,price,rarity'),
+      loadPriceOverrides(client),
       client.from('ks_hsc_baseplate_costing').select('costing').eq('id','default').maybeSingle()
     ]);
     if(generation!==loadId)return;
@@ -208,10 +234,8 @@
   }
   $('hscMaterial').innerHTML=materialFamilies.map(m=>`<option>${esc(m)}</option>`).join('');
   $('hscMaterial').value=defaultMaterial.slice(0,-5);
-  $('hscPriceMaterial').innerHTML=data.materials.map(m=>`<option>${esc(m)}</option>`).join('');
-  $('hscPriceMaterial').value=defaultMaterial;
   $('hscSearch').oninput=$('hscMaterial').onchange=$('hscSealType').onchange=renderProducts;
-  $('hscPriceSearch').oninput=$('hscPriceMaterial').onchange=$('hscCurrency').onchange=renderPrices;
+  $('hscPriceSearch').oninput=$('hscCurrency').onchange=renderPrices;
   window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>void load().catch(error=>{$('hscPriceStatus').textContent=error.message;}));
   window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
     if(event.detail?.page==='productHSC'){
@@ -235,5 +259,5 @@
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='KEYSUITE_ADD_SELECTION')void route(event.data.payload,event.data.route||'quotation');
   });
-  window.KeySuiteHSC={findPrice,makePump,route,description,load};
+  window.KeySuiteHSC={findPrice,hasCataloguePrice,makePump,route,description,load};
 })();

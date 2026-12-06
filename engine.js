@@ -15,7 +15,7 @@
   const client=()=>window.KeySuiteAuth?.getClient?.();
   const priceKey=(id,currency)=>id+':'+currency;
   let prices=new Map(), tanks=new Map(), specs=new Map(), loaded=false, request=0, loadError='', sessionData=null;
-  let tankEditing=false, tankSaving=false, batteryEditing=false, batterySaving=false;
+  let tankSaving=false, batterySaving=false;
   let batteryPrices=new Map();
   const batteryChanges=new Map();
   const tankChanges=new Map();
@@ -52,7 +52,7 @@
     const addon=getBatteryPrice(product.id,voltage);
     if(addon==null)return null;
     const calc=window.KeySuitePricing?.calculatePrice(book,'ENGINE',category,'ENGINE',{
-      ...options,sourceAccessory:{amount:addon,rarity:batteryPrices.get(voltage)?.rarity},customer:c,stockProductId:product.id,stockVariant:'SKU',rarityBook,perCurrencyRarity:true,
+      ...options,sourceAccessory:{label:'Battery & Cable',amount:addon,rarity:batteryPrices.get(voltage)?.rarity},customer:c,stockProductId:product.id,stockVariant:'SKU',rarityBook,perCurrencyRarity:true,
       useSelectedBrand:false,v391_brand_id:options.v391_brand_id??brandContext()?.id
     });
     return calc?{product,customer:c,category,calc,material:'ENGINE',variant:'ENGINE',family:'ENGINE',sourceExtra:{battery_voltage:voltage||null,battery_cost_myr:addon,battery_rarity:batteryPrices.get(voltage)?.rarity??null}}:null;
@@ -134,6 +134,15 @@
       amount!=null&&Number.isFinite(Number(amount))?Number(amount):null;
   }
 
+  function getTankAccessory(id,override){
+    const engine=model(id);
+    if(engine?.cooling==='Air Cooled')return {amount:0};
+    if(!engine||!loaded||sessionData!==window.KEYSUITE_SECURE_DATA)return null;
+    const size=sizes.includes(override)?override:engine.tankSize;
+    const row=tanks.get(size);
+    return row?.price!=null&&Number.isFinite(Number(row.price))
+      ?{label:'Tank Size '+size,amount:Number(row.price),rarity:row.rarity}:null;
+  }
   function getTankPrice(id, override, category) {
     const engine=model(id);
     if(engine?.cooling==='Air Cooled')return 0;
@@ -283,18 +292,18 @@
     }
   }
   function renderTanks() {
-    const body=$('engineTankPriceRows'),unlock=$('engineTankUnlock'),saveButton=$('engineTankSave');
-    const unlocked=editable()&&tankEditing&&!tankSaving;
-    unlock.disabled=!editable()||tankEditing||tankSaving;
-    unlock.textContent=tankEditing?'Editing Enabled':'Hold 3s to Edit';
+    const body=$('engineTankPriceRows'),saveButton=$('engineTankSave');
+    const unlocked=editable()&&!tankSaving;
+
+
     saveButton.disabled=!unlocked||!tankChanges.size;
     body.innerHTML=sizes.map(size=>`<tr data-size="${size}"><td>${size}</td>
       <td>${accessoryRarity('Tank '+size,tanks.get(size)?.rarity,!unlocked)}</td>
-      <td>${priceField('Tank '+size,tanks.get(size)?.price,'RM',!unlocked)}</td></tr>`).join('');
+      <td>${priceField('Tank '+size,tanks.get(size)?.price,'MYR',!unlocked)}</td></tr>`).join('');
     bindAccessoryRows(body,tankChanges,row=>row.dataset.size,saveButton,unlocked);
   }
   async function saveTanks(){
-    if(!editable()||!tankEditing||tankSaving||!tankChanges.size)return;
+    if(!editable()||tankSaving||!tankChanges.size)return;
     const status=$('engineTankStatus'), generation=request;
     try{
       const rows=[...tankChanges].map(([tank_size,{value,rarity}])=>({tank_size,price:parsePrice({value}),rarity}));
@@ -307,7 +316,7 @@
       if(error)throw error;
       for(const row of rows)tanks.set(row.tank_size,row);
       tankChanges.clear();
-      tankEditing=false;
+
       status.textContent='Tank costing saved.';
       window.dispatchEvent(new CustomEvent('keysuite-baseplate-costing-changed'));
     }catch(error){if(generation===request)status.textContent=error.message;}
@@ -317,7 +326,7 @@
   async function load() {
     const db=client(), token=++request;
     prices.clear(); tanks.clear(); specs.clear(); loaded=false; loadError='';sessionData=null;
-    cancelTankHold();cancelBatteryHold();tankChanges.clear();batteryChanges.clear();tankEditing=false;tankSaving=false;batteryEditing=false;batterySaving=false;batteryPrices.clear();
+    tankChanges.clear();batteryChanges.clear();tankSaving=false;batterySaving=false;batteryPrices.clear();
     if(!db)return;
     const dataAtStart=window.KEYSUITE_SECURE_DATA;
     try {
@@ -359,25 +368,25 @@
   $('engineProductModel').onchange=renderProduct;
   $('enginePriceCurrency').onchange=renderPrices;
   $('enginePriceCooling').onchange=renderPrices;
-  const cancelTankHold=window.KeySuiteCostingHold($('engineTankUnlock'),
-    ()=>editable()&&!tankEditing&&!tankSaving,()=>{tankEditing=true;renderTanks();});
+
+
   $('engineTankSave').onclick=saveTanks;
 
   function renderBatteries(){
-    const unlock=$('engineBatteryUnlock'),save=$('engineBatterySave'),body=$('engineBatteryPriceRows');
-    const editing=editable()&&batteryEditing&&!batterySaving;
-    unlock.disabled=!editable()||batteryEditing||batterySaving;
-    unlock.textContent=batteryEditing?'Editing Enabled':'Hold 3s to Edit';
+    const save=$('engineBatterySave'),body=$('engineBatteryPriceRows');
+    const editing=editable()&&!batterySaving;
+
+
     save.disabled=!editing||!batteryChanges.size;
     body.innerHTML=[12,24].map(voltage=>`<tr data-voltage="${voltage}"><td>${voltage}V Battery &amp; Cable</td>
       <td>${accessoryRarity(voltage+'V Battery & Cable',batteryPrices.get(voltage)?.rarity,!editing)}</td>
-      <td>${priceField(voltage+'V Battery & Cable',batteryPrices.get(voltage)?.price,'RM',!editing)}</td></tr>`).join('');
+      <td>${priceField(voltage+'V Battery & Cable',batteryPrices.get(voltage)?.price,'MYR',!editing)}</td></tr>`).join('');
     bindAccessoryRows(body,batteryChanges,row=>Number(row.dataset.voltage),save,editing);
   }
-  const cancelBatteryHold=window.KeySuiteCostingHold($('engineBatteryUnlock'),
-    ()=>editable()&&!batteryEditing&&!batterySaving,()=>{batteryEditing=true;renderBatteries();});
+
+
   $('engineBatterySave').onclick=async()=>{
-    if(!editable()||!batteryEditing||batterySaving||!batteryChanges.size)return;
+    if(!editable()||batterySaving||!batteryChanges.size)return;
     const button=$('engineBatterySave'),status=$('engineBatteryStatus'),generation=request;
     try{
       const rows=[...batteryChanges].map(([voltage,{value,rarity}])=>({voltage,price:parsePrice({value}),rarity}));
@@ -390,7 +399,7 @@
       if(error)throw error;
       rows.forEach(row=>batteryPrices.set(row.voltage,row));
       batteryChanges.clear();
-      batteryEditing=false;
+
       status.textContent='Battery & Cable costing saved.';
     }catch(error){if(generation===request)status.textContent=error.message;}
     finally{if(generation===request){batterySaving=false;button.textContent='Save';renderBatteries();}}
@@ -412,9 +421,9 @@
     if(event.detail?.page==='productEngine')renderProduct();
     if(event.detail?.page==='enginePriceList'){renderPrices();renderTanks();renderBatteries();}
     else {
-      if(!tankSaving){tankEditing=false;tankChanges.clear();}
-      if(!batterySaving){batteryEditing=false;batteryChanges.clear();}
+      if(!tankSaving)tankChanges.clear();
+      if(!batterySaving)batteryChanges.clear();
     }
   });
-  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateGeometry,baseplateConfig,getTankPrice,getBatteryPrice,driverDescription,pumpFamily,routeSet,preview,catalogueBrandId,tankSizes:Object.freeze(sizes)};
+  window.KeySuiteEngine={model,load,findPrice,makeItem,baseplateGeometry,baseplateConfig,getTankPrice,getTankAccessory,getBatteryPrice,driverDescription,pumpFamily,routeSet,preview,catalogueBrandId,tankSizes:Object.freeze(sizes)};
 })();

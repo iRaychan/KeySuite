@@ -7,7 +7,6 @@
   let bound=false;
   const unlockedMultipliers=new Set();
   const originalMultiplierValues=new Map();
-  const esMaterialSelections=new Map();
 
   const el=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -31,6 +30,7 @@
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
   const ES_MATERIALS=['CI / SS / SS / MS','CI / SS / SS / GP','CI / CI / SS / MS','CI / CI / SS / GP','SS304','SS316','Duplex 2205','Duplex 2507'];
+  const esMaterials=()=>[...new Map([...ES_MATERIALS,...esProducts().flatMap(product=>(product.variants||[]).map(variant=>variant.material))].map(material=>[normMaterial(material),material])).values()];
   const esPriceField=currency=>({USD:'priceUsd',RMB:'priceRmb',MYR:'priceMyr'})[validCurrency(currency)];
   const keyplcPriceField=esPriceField;
   const normMaterial=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]+/g,'');
@@ -74,8 +74,8 @@
       total=chcProducts().length*3;
       chcProducts().forEach(product=>['CHC','CHCS','CHCN'].forEach(variant=>{if(isFilled(currencyPrices(product,currency)?.[variant]))filled++}));
     }else if(prefix==='es'){
-      total=esProducts().length*ES_MATERIALS.length;
-      esProducts().forEach(product=>ES_MATERIALS.forEach(material=>{const variant=(product.variants||[]).find(item=>normMaterial(item.material)===normMaterial(material));if(isFilled(variant?.[esPriceField(currency)]))filled++}));
+      total=esProducts().length*esMaterials().length;
+      esProducts().forEach(product=>esMaterials().forEach(material=>{const variant=(product.variants||[]).find(item=>normMaterial(item.material)===normMaterial(material));if(isFilled(variant?.[esPriceField(currency)]))filled++}));
     }else if(prefix==='gws'){
       total=gwsProducts().length;
       gwsProducts().forEach(product=>{if(isFilled(currencyPrices(product,currency)?.SKU))filled++});
@@ -93,7 +93,7 @@
   function completionText(prefix){return ['USD','RMB','MYR'].map(currency=>{const result=completion(prefix,currency);return `${currency} ${result.filled.toLocaleString('en-MY')}/${result.total.toLocaleString('en-MY')}`}).join(' · ')}
   function updateCompletionLabel(prefix){const node=el(countId(prefix));if(!node)return;node.innerHTML=`${esc(node.dataset.baseText||'')} · <span class="price-completion-indicator">${esc(completionText(prefix))}</span>`}
   function setCountLabel(prefix,text){const node=el(countId(prefix));if(!node)return;node.dataset.baseText=text;updateCompletionLabel(prefix)}
-  function bindCompletionInputs(prefix,body){body?.querySelectorAll('input[type="number"]').forEach(input=>input.addEventListener('input',()=>updateCompletionLabel(prefix)))}
+  function bindCompletionInputs(prefix,body){body?.querySelectorAll('input[type="number"],[data-es-price]').forEach(input=>input.addEventListener('input',()=>updateCompletionLabel(prefix)))}
 
   function message(prefix,text,type='info'){
     const box=el(`${prefix}PriceListMessage`);if(!box)return;
@@ -200,29 +200,26 @@
     body.querySelectorAll('[data-save-chc-seal]').forEach(button=>button.addEventListener('click',()=>saveChcSealAddon(button.dataset.saveChcSeal,button)));
   }
 
-  function syncEsScrollWidth(){
-    const top=el('esPriceTopScroll'),inner=el('esPriceTopScrollInner'),wrap=el('esPriceTableWrap'),table=wrap?.querySelector('.es-matrix-table');
-    if(!top||!inner||!wrap||!table)return;
-    inner.style.width=`${Math.max(table.scrollWidth,wrap.clientWidth)}px`;
-    if(Math.abs(top.scrollLeft-wrap.scrollLeft)>1)top.scrollLeft=wrap.scrollLeft;
-  }
-
-
   function renderEsRows(){
     const body=el('esPriceRows');if(!body)return;
     const q=String(el('esPriceSearch')?.value||'').trim().toLowerCase();
     const currency=currentCurrency('es'),field=esPriceField(currency);
+    const materials=esMaterials();
     const rows=esProducts().filter(x=>!q||String(x.model||'').toLowerCase().includes(q));
     body.innerHTML=rows.map(product=>{
-      const variants=product.variants||[],selected=esMaterialSelections.get(String(product.id))||ES_MATERIALS[0],variant=variants.find(v=>normMaterial(v.material)===normMaterial(selected)),value=variant?.[field];
-      const materialOptions=ES_MATERIALS.map(material=>`<option value="${esc(material)}" ${material===selected?'selected':''}>${esc(material)}</option>`).join('');
-      return `<tr data-es-pricelist-row="${esc(product.id)}"><td><b>${esc(product.model)}</b></td><td><select data-es-rarity aria-label="${esc(product.model)} rarity">${rarityOptions(validRarity(product.rarity))}</select></td><td><select class="es-material-select ${selected!==ES_MATERIALS[0]?'non-default-selection':''}" data-es-material-select aria-label="${esc(product.model)} material">${materialOptions}</select></td><td><div class="currency-price-input"><span>${esc(currency)}</span><input type="number" min="0" step="0.01" value="${esc(value===null||value===''||!Number.isFinite(Number(value))?'':Number(value).toFixed(2))}" data-es-price="${esc(product.id)}" data-es-material="${esc(selected)}" aria-label="${esc(product.model)} ${esc(selected)} ${esc(currency)} price"></div></td><td class="pricelist-row-actions"><button class="btn icon-save-button" type="button" data-save-es-row="${esc(product.id)}" title="Save ${esc(product.model)}" aria-label="Save ${esc(product.model)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5z"></path><path d="M8 4v6h8V4"></path><path d="M8 20v-6h8v6"></path></svg></button></td></tr>`;
-    }).join('')||'<tr><td colspan="5" class="muted">No matching ES models.</td></tr>';
+      const variants=product.variants||[], grid=window.KeySuiteConfigurationPriceGrid;
+      const configurations=materials.map(material=>{
+        const variant=variants.find(v=>normMaterial(v.material)===normMaterial(material));
+        return grid.cells(product.model,variant?.material||material,currency,variant?.[field],variant?.rarity||product.rarity,!!variant&&isOwner())
+          .replace('data-es-price','data-es-price="'+esc(product.id)+'" data-es-material="'+esc(material)+'"');
+      });
+      return `<tr data-es-pricelist-row="${esc(product.id)}"><td><b>${esc(product.model)}</b></td><td class="pricelist-row-actions"><button class="btn icon-save-button" type="button" data-save-es-row="${esc(product.id)}" aria-label="Save ${esc(product.model)}" ${isOwner()?'':'disabled'}>${grid.saveIcon}</button></td>${configurations.join('')}</tr>`;
+    }).join('')||'<tr><td colspan="'+(2+2*materials.length)+'" class="muted">No matching ES models.</td></tr>';
     setCountLabel('es',`Showing ${rows.length.toLocaleString('en-MY')} of ${esProducts().length.toLocaleString('en-MY')} ES models · Editing ${currency}`);
     bindCompletionInputs('es',body);
-    body.querySelectorAll('[data-es-material-select]').forEach(select=>select.addEventListener('change',()=>{const row=select.closest('[data-es-pricelist-row]'),product=esProducts().find(item=>String(item.id)===String(row?.dataset.esPricelistRow)),material=select.value,variant=(product?.variants||[]).find(item=>normMaterial(item.material)===normMaterial(material)),input=row?.querySelector('[data-es-price]'),value=variant?.[field];esMaterialSelections.set(String(product?.id||''),material);select.classList.toggle('non-default-selection',material!==ES_MATERIALS[0]);if(input){input.dataset.esMaterial=material;input.value=value===null||value===''||!Number.isFinite(Number(value))?'':Number(value).toFixed(2);input.setAttribute('aria-label',`${product?.model||''} ${material} ${currency} price`)}updateCompletionLabel('es')}));
+    window.KeySuiteConfigurationPriceGrid.headings(body.closest('table'),materials);
+    window.KeySuiteConfigurationPriceGrid.bind(el('esPriceTopScroll'),el('esPriceTableWrap'));
     body.querySelectorAll('[data-save-es-row]').forEach(button=>button.addEventListener('click',()=>saveEsRow(button.dataset.saveEsRow,button)));
-    requestAnimationFrame(syncEsScrollWidth);
   }
   function renderGwsRows(){
     const body=el('gwsPriceRows');if(!body)return;
@@ -404,25 +401,30 @@
 
   async function saveEsRow(productId,button){
     if(!isOwner()){message('es','Your role is not allowed to maintain ES prices.','error');return}
-    const row=document.querySelector(`[data-es-pricelist-row="${CSS.escape(productId)}"]`);if(!row)return;
-    const currency=currentCurrency('es'),field=esPriceField(currency),prices={},material=row.querySelector('[data-es-material-select]')?.value||ES_MATERIALS[0];
-    try{prices[material]=nullablePrice(row.querySelector('[data-es-price]')?.value,`${material} Price`)}catch(error){message('es',error.message,'error');return}
-    const rarity=validRarity(row.querySelector('[data-es-rarity]')?.value||'common');
-    const client=window.KeySuiteAuth?.getClient?.();if(!client){message('es','Supabase is not connected.','error');return}
-    const original=button.innerHTML;button.disabled=true;button.textContent='…';message('es','');
+    const row=button.closest('[data-es-pricelist-row]'),currency=currentCurrency('es');
+    let edits;
+    try{edits=window.KeySuiteConfigurationPriceGrid.read(row);}catch(error){message('es',error.message,'error');return;}
+    if(!edits.length){message('es','No changes to save.');return;}
+    const client=window.KeySuiteAuth?.getClient?.();
+    if(!client){message('es','Supabase is not connected.','error');return}
+    const original=button.innerHTML;
+    button.disabled=true;button.textContent='…';message('es','');
     try{
-      if(!esProducts().find(p=>p.id===productId)?.variants?.some(v=>normMaterial(v.material)===normMaterial(material)))throw new Error('This material configuration is not installed in the database. Review OPTIONAL_V50079_ES_DUPLEX.sql before saving.');
-      const {error}=await client.rpc('keysuite_save_es_product_price_v205',{p_product_id:productId,p_currency:currency,p_prices:prices,p_rarity:rarity});
+      const {data,error}=await client.rpc('keysuite_save_es_configurations_v50110',{p_product_id:productId,p_currency:currency,p_edits:edits});
       if(error)throw error;
       const product=esProducts().find(item=>item.id===productId);
-      if(product){
-        product.rarity=rarity;product.variants=product.variants||[];let variant=product.variants.find(v=>normMaterial(v.material)===normMaterial(material));if(!variant){variant={material,priceUsd:null,priceRmb:null,priceMyr:null};product.variants.push(variant)}variant[field]=prices[material];
+      if(product&&Array.isArray(data)){
+        const active=new Set(product.variants.map(variant=>variant.material));
+        product.variants=data.filter(variant=>active.has(variant.material));
+        window.KeySuiteConfigurationPriceGrid.commit(row,edits);
+        updateCompletionLabel('es');
       }
       window.KeySuitePricing?.syncPriceListSettings?.({esProducts:secureData.esProducts});
       message('es',`${product?.model||'ES model'} ${currency} prices and rarity saved.`,'info');
-    }catch(error){console.error(error);message('es',`${error.message||error}. Run V205_SUPABASE_MIGRATION.sql first.`,'error')}
-    finally{button.disabled=false;button.innerHTML=original}
+    }catch(error){message('es',error.message||String(error),'error')}
+    finally{button.disabled=!isOwner();button.innerHTML=original}
   }
+
 
   async function saveGwsRow(productId,button){
     if(!isOwner()){message('gws','Your role is not allowed to maintain product prices.','error');return}
@@ -490,10 +492,6 @@
     el('gwsPriceSearch')?.addEventListener('input',renderGwsRows);
     el('esPriceSearch')?.addEventListener('input',renderEsRows);
     el('keyplcPriceSearch')?.addEventListener('input',renderKeyplcRows);
-    const esTopScroll=el('esPriceTopScroll'),esTableWrap=el('esPriceTableWrap');let syncingEsScroll=false;
-    esTopScroll?.addEventListener('scroll',()=>{if(syncingEsScroll||!esTableWrap)return;syncingEsScroll=true;esTableWrap.scrollLeft=esTopScroll.scrollLeft;requestAnimationFrame(()=>syncingEsScroll=false)});
-    esTableWrap?.addEventListener('scroll',()=>{if(syncingEsScroll||!esTopScroll)return;syncingEsScroll=true;esTopScroll.scrollLeft=esTableWrap.scrollLeft;requestAnimationFrame(()=>syncingEsScroll=false)});
-    window.addEventListener('resize',syncEsScrollWidth);
     bindCurrency('chc',renderChcRows);bindCurrency('es',renderEsRows);bindCurrency('bsv',()=>window.KeySuiteBSV?.renderPrices());bindCurrency('bsw',()=>window.KeySuiteBSWPricing?.render());bindCurrency('iso',()=>window.KeySuiteISO?.renderPrices?.());bindCurrency('gws',renderGwsRows);bindCurrency('keyplc',renderKeyplcRows);
     bindCurrency('bgf',()=>window.KeySuiteBGF?.render());
     bindCurrency('bgj',()=>window.KeySuiteBGJ?.renderPrices());
@@ -509,7 +507,9 @@
     const editable=isOwner();
     ['chcPriceList','bfiPriceList','esPriceList','isoPriceList','gwsPriceList','keyplcPriceList'].forEach(pageId=>{
       const page=el(pageId);if(!page)return;
-      page.querySelectorAll('.pricelist-table input,.pricelist-table select').forEach(control=>control.disabled=!editable);
+      page.querySelectorAll('.pricelist-table input,.pricelist-table select').forEach(control=>{
+        control.disabled=!editable||control.hasAttribute('data-configuration-unavailable');
+      });
       page.querySelectorAll('[data-save-chc-row],[data-save-chc-seal],[data-bfi-save],[data-save-es-row],[data-save-iso-row],[data-save-gws-row],[data-save-keyplc-row]').forEach(button=>button.style.display=editable?'grid':'none');
       page.querySelectorAll('.multiplier-hold-input').forEach(input=>{if(!editable){input.readOnly=true;input.disabled=true}else input.disabled=false});
       page.querySelectorAll('.multiplier-actions').forEach(actions=>{if(!editable)actions.style.display='none'});
@@ -539,7 +539,7 @@
   function render(){
     if(!canView())return;
     renderSettings('chc');renderSettings('bfi');renderSettings('b');renderSettings('bcp');renderSettings('bgf');renderSettings('bgj');renderSettings('g');renderSettings('es');renderSettings('iso');renderSettings('bsv');renderSettings('bsw');renderSettings('gws');renderSettings('keyplc');renderChcRows();renderChcSealAddons();renderEsRows();window.KeySuiteISO?.renderPrices?.();renderGwsRows();renderKeyplcRows();applyAuthorityMode();applyChcGenerationMode();
-    const notice=el('priceListAccessNotice');if(notice)notice.innerHTML=`Signed in as <b>${esc(access?.display_name||access?.email||'user')}</b>. Each product family keeps its own USD/RMB rates. CHC/GWS rarity is stored per currency; ES and KeyPLC rarity is stored once per model.${isOwner()?'':' View-only access.'}`;
+    const notice=el('priceListAccessNotice');if(notice)notice.innerHTML=`Signed in as <b>${esc(access?.display_name||access?.email||'user')}</b>. Each product family keeps its own USD/RMB rates. CHC and GWS rarity is stored per currency. ES uses material and seal rarity. KeyPLC uses model rarity.${isOwner()?'':' View-only access.'}`;
   }
 
   function init(data,userAccess){
