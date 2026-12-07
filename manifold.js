@@ -169,6 +169,20 @@
 
   function connectionLabel(value){return ({THREAD_8:'Thread @ 10 Bar',FLANGE_16:'Flange @ 16 Bar',FLANGE_25:'Flange @ 25 Bar'})[normalizeConnection(value)]||value}
   function dnInches(value){const dn=dnNumber(value),map={15:'.5',20:'.75',25:'1',32:'1.25',40:'1.5',50:'2',65:'2.5',80:'3',100:'4',125:'5',150:'6',200:'8',250:'10',300:'12'};return map[dn]||String(Number((dn/25.4).toFixed(1))||'')}
+  function quoteInches(dn){
+    return dnInches(dn).replace(/\.(25|5|75)$/, (_,decimal)=>({25:'.¼',5:'.½',75:'.¾'})[decimal]).replace(/^\./,'');
+  }
+  function tankChoices(){
+    return (secureData.gwsProducts||[]).filter(tank=>Number(tank.sizeLitres)>0&&Number(tank.pressureBar)>0);
+  }
+  function standaloneQuoteDescription(config,source,pressureTank){
+    const inlet=quoteInches(source.inletDn||source.manifoldDn);
+    const outlet=quoteInches(source.outletDn||source.manifoldDn);
+    const lines=systemDescriptionLines(config.options,source.strainerConnection)
+      .map(line=>/^(?:Check valve|1 pressure gauge)\b/i.test(line)?line+' @ 1 Lot':line);
+    if(pressureTank)lines.push(`${pressureTank.sizeLitres}L ${pressureTank.pressureBar}Bar Pressure Tank @ ${pressureTank.qty} ${pressureTank.qty===1?'no':'nos'}`);
+    return [`Baseplate in mild steel, ${config.material} manifold ${inlet}" inlet & ${outlet}" outlet`,...lines].join('\n');
+  }
   function description(found,options={}){
     const c=found.configuration,s=found.source,includeCw=!!options.includeCw,indent=includeCw?'\t\t':'',size=dnInches(s.manifoldDn);
     const lines=systemDescriptionLines(c.options,s.strainerConnection).map(line=>`${indent}${line}`);
@@ -195,6 +209,14 @@
     const dns=[...new Set(products('branch').map(row=>row.model))].sort((a,b)=>dnNumber(a)-dnNumber(b));
     ['manifoldSuctionDn','manifoldDischargeDn'].forEach(id=>{const select=$(id);if(!select)return;const old=select.value;select.innerHTML=dns.map(dn=>`<option value="${esc(dn)}">${esc(dn)}</option>`).join('');select.value=dns.includes(old)?old:(id==='manifoldSuctionDn'?(dns[3]||dns[0]):(dns[1]||dns[0]))});
     const tank=$('manifoldTankSize');if(tank){const old=tank.value;tank.innerHTML='<option value="">No Tank Fitting</option>'+products('tank_fitting').map(row=>`<option value="${esc(row.model)}">${esc(row.model)}</option>`).join('');tank.value=products('tank_fitting').some(row=>row.model===old)?old:''}
+    const pressureTank=$('manifoldPressureTank');
+    if(pressureTank){
+      const old=pressureTank.value,choices=tankChoices();
+      pressureTank.innerHTML='<option value="">No Pressure Tank</option>'+choices.map(row=>
+        `<option value="${esc(row.id)}">${esc(row.sizeLitres)}L ${esc(row.pressureBar)} Bar · ${esc(row.model)}</option>`).join('');
+      pressureTank.value=choices.some(row=>String(row.id)===old)?old:'';
+      $('manifoldPressureTankQtyField').hidden=!pressureTank.value;
+    }
     refreshHeaderOptions();updateProduct();
   }
   function refreshHeaderOptions(){const select=$('manifoldHeaderDn');if(!select)return;const old=select.value,values=headerSizes($('manifoldMaterial')?.value||'GI');select.innerHTML='<option value="">Auto</option>'+values.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');select.value=values.includes(old)?old:'';applyDefaultState(select)}
@@ -218,7 +240,14 @@
     }
     const raw=sourceBook(config);
     if(!raw)return;
+    const tankId=$('manifoldPressureTank')?.value, qtyInput=$('manifoldPressureTankQty');
+    const tank=tankId&&tankChoices().find(row=>String(row.id)===tankId);
+    if(tankId&&(!tank||!qtyInput.reportValidity()))return;
+    const pressureTank=tank?{id:tank.id,sizeLitres:tank.sizeLitres,pressureBar:tank.pressureBar,qty:Number(qtyInput.value)}:null;
     const item=found?itemFrom(found):unpricedItemFrom(config,raw,{includeCw:false,pricingMode:'quotation'});
+    item.componentQuote=true;
+    item.manifoldData.pressureTank=pressureTank;
+    item.description=standaloneQuoteDescription(config,raw,pressureTank);
     return window.KeySuiteManualPrice.quote(item,problem);
   }
 
@@ -261,6 +290,7 @@
   function applyDefaultState(control){if(!control)return;const update=()=>control.classList.toggle('non-default-selection',String(control.value)!==String(control.dataset.defaultValue||''));control.addEventListener('change',update);update()}
 
   function bind(){if(bound)return;bound=true;
+    $('manifoldPressureTank')?.addEventListener('change',event=>{$('manifoldPressureTankQtyField').hidden=!event.target.value;});
     ['manifoldConnection','manifoldSuctionDn','manifoldDischargeDn','manifoldHeaderDn','manifoldPumpQty','manifoldTankSize','manifoldRarity'].forEach(id=>$(id)?.addEventListener('change',updateProduct));
     $('manifoldMaterial')?.addEventListener('change',()=>{refreshHeaderOptions();updateProduct()});
     document.querySelectorAll('#productManifold [data-manifold-option]').forEach(input=>input.addEventListener('change',()=>{const next=getGlobalOptions();next[input.dataset.manifoldOption]=!!input.checked;setGlobalOptions(next,{source:'product'});updateProduct()}));

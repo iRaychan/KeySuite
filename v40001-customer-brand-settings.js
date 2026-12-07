@@ -53,7 +53,7 @@
   const bgReich=()=>brands().find(b=>low(b.brand_key)==='b.g.reich'||low(b.brand_name)==='b.g.reich')||null;
   const isMaster=b=>!!b&&(low(b.brand_type)==='master'||low(b.brand_key)==='b.g.reich'||low(b.brand_name)==='b.g.reich');
   const mappings=()=>((api()?.state?.mappings)||[]).filter(m=>m&&m.active!==false);
-  const HYDRAULIC_FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','ISO'];
+  const HYDRAULIC_FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','HSC','ISO'];
   const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSV','BSW','ES','HSC','ISO','MOTOR','ENGINE','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
   const priceGroups=()=>{const found=new Set(PRICE_GROUPS);document.querySelectorAll('[data-category-product]').forEach(button=>found.add(normalizeGroup(button.dataset.categoryProduct)));(window.KEYSUITE_SECURE_DATA?.categories||[]).forEach(category=>Object.keys(category?.productRules||{}).forEach(group=>found.add(normalizeGroup(group))));found.delete('GENERAL');found.delete('KEYLAB');return [...found].filter(Boolean)};
   const FAMILIES=HYDRAULIC_FAMILIES;
@@ -64,7 +64,7 @@
     if(g==='CR')return 'CR';
     if(g==='KV')return 'KV';
     if(g==='BFI')return 'BFI';
-    if(['BGF','BSW','ES','ISO'].includes(g))return g;
+    if(['BGF','BSW','ES','HSC','ISO'].includes(g))return g;
     return '';
   };
   const keyOf=(bid,f)=>`${String(bid)}|${String(f).toUpperCase()}`;
@@ -97,7 +97,7 @@
         out.push({brand:b,family:'CR',productGroup:'CR',key:keyOf(b.id,'CR')});
         out.push({brand:b,family:'KV',productGroup:'KV',key:keyOf(b.id,'KV')});
         out.push({brand:b,family:'BFI',productGroup:'BFI',key:keyOf(b.id,'BFI')});
-        ['BGF','BSW','ES'].forEach(f=>out.push({brand:b,family:f,productGroup:f,key:keyOf(b.id,f)}));
+        ['BGF','BSW','ES','HSC'].forEach(f=>out.push({brand:b,family:f,productGroup:f,key:keyOf(b.id,f)}));
         out.push({brand:b,family:'ISO',productGroup:'ISO',key:keyOf(b.id,'ISO')});
         return;
       }
@@ -108,7 +108,7 @@
       if(groups.includes('CR'))out.push({brand:b,family:'CR',productGroup:'CR',key:keyOf(b.id,'CR')});
       if(groups.includes('KV'))out.push({brand:b,family:'KV',productGroup:'KV',key:keyOf(b.id,'KV')});
       if(groups.includes('BFI'))out.push({brand:b,family:'BFI',productGroup:'BFI',key:keyOf(b.id,'BFI')});
-      ['BGF','BSW','ES'].filter(f=>groups.includes(f)).forEach(f=>out.push({brand:b,family:f,productGroup:f,key:keyOf(b.id,f)}));
+      ['BGF','BSW','ES','HSC'].filter(f=>groups.includes(f)).forEach(f=>out.push({brand:b,family:f,productGroup:f,key:keyOf(b.id,f)}));
       if(groups.includes('ISO'))out.push({brand:b,family:'ISO',productGroup:'ISO',key:keyOf(b.id,'ISO')});
     });
     return out;
@@ -663,7 +663,7 @@
     }
     await loadPreference(cid);
     section.innerHTML=`<h3>Brand / Series Price Preference</h3>
-      <div class="muted">Commercial master permission. Unticked Brand / Series cannot be priced or quoted and will not appear in the Customer Quick Selection preference.</div>
+      <div class="muted">Unticked series cannot be priced or quoted. All Series applies to the series listed when you save. Review new series individually or select All Series again.</div>
       ${pricePreferenceEditorHtml(cid)}`;
     bindPriceEditor(section,cid);
   }
@@ -717,6 +717,7 @@
     let brandId=String(source.v391_brand_id||pump.keysuite_brand_id||row?.dataset?.v391BrandId||'');
     let group=normalizedPriceGroup(source.v41413_price_group_code||source.v41413_product_group_code||pump.keysuite_price_group_code||pump.keysuite_product_group_code||'');
     const family=String(source.product_family||source.family||pump.keysuite_product_family||row?.dataset?.v391Family||'').toUpperCase();
+    if(family==='HSC')group='HSC';
     if(!group){
       if(family==='BFI')group='BFI';
       else if(family==='KV')group='KV';
@@ -748,10 +749,21 @@
     return isPriceAllowed(brandId,group,cid)===false?`${name} · ${priceGroupLabel(group)} Price is disabled for this customer.`:'';
   }
   function quotationPriceBlockReason(){
+    if(window.KeySuiteApp?.isQuotationSealed?.())return '';
     const cid=currentPreferenceCustomerId();if(!cid)return '';
     if(!cache.has(cid)){loadPreference(cid).then(()=>refresh()).catch(()=>{});return 'Customer Price Preference is still loading. Please try again.'}
     const pref=cache.get(cid);if(pref?._readError)return `Customer Price Preference could not be loaded from Supabase: ${pref._readError}`;
     for(const row of document.querySelectorAll('#quoteItems .quote-item')){
+      let source={};
+      try{source=JSON.parse(row.dataset.pricingSource||'{}')}catch(_){}
+      const parts=source.assembly_items||[];
+      const leaves=window.KeySuitePricing?.flattenAssemblyItems?.(parts,1,[],true)||parts;
+      for(const item of leaves){
+        const pricing=item.pricingSource||{};
+        if(String(pricing.product_family||item.productFamily||'').toUpperCase()!=='HSC'||!(Number(item.qty??1)>0))continue;
+        const brandId=item.commercialIdentity?.brandId||item.brandId||pricing.v391_brand_id||item.pumpData?.keysuite_brand_id;
+        if(!brandId||isPriceAllowed(brandId,'HSC',cid)!==true)return 'HSC Price is disabled for this customer or account.';
+      }
       const id=rowPriceIdentity(row);if(!id.brandId||!id.group)continue;
       if(isPriceAllowed(id.brandId,id.group,cid)===false){
         const brand=byId(id.brandId);return `${brand?.brand_name||'Selected Brand'} · ${priceGroupLabel(id.group)} Price is disabled for this customer.`;

@@ -353,7 +353,7 @@
     if(row.dataset.restoredQuotationItem==='true'){row.dataset.v391BrandId=String(brand.id);return;}
     const source=sourceOfRow(row),pump=pumpDataOfRow(row),detectedFamily=baseFamily(sourceFamily(source,row)||String(family||'').toUpperCase());
     const sourceGeneration=String(source.generation_code||pump.generation_code||pump.keysuite_generation_code||'').toUpperCase();
-    const detectedGroup=detectedFamily==='CHC'&&['G1','G2'].includes(sourceGeneration)
+    const detectedGroup=detectedFamily==='HSC'?'HSC':detectedFamily==='CHC'&&['G1','G2'].includes(sourceGeneration)
       ?`CHC_${sourceGeneration}`
       :(normalizeProductGroup(state.selectedProductGroup)||detectedFamily);
     const rawModel=row.querySelector('.item-model')?.value||pump.quotation_model||pump.model||'';

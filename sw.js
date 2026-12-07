@@ -1,14 +1,14 @@
-/* KeySuite V5.01.10 Service Worker. */
-const CACHE='keysuite-v50110';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50110"></script>';
+/* KeySuite V5.01.11 Service Worker. */
+const CACHE='keysuite-v50111';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50111"></script>';
 const SHELL=[
- './configuration-price-grid.js?v=50110',
- './customer-selection.js?v=50110','./quotation-description.js?v=50110',
- './engine-catalogue.js?v=50110','./engine.js?v=50110','./engine-selector.js?v=50110',
- './costing-hold.js?v=50110','./hsc.js?v=50110','./hsc-data.js?v=50110','./hsc-geometry.js?v=50110','./hsc-dimension.png',
+ './configuration-price-grid.js?v=50111',
+ './customer-selection.js?v=50111','./quotation-description.js?v=50111',
+ './engine-catalogue.js?v=50111','./engine.js?v=50111','./engine-selector.js?v=50111',
+ './costing-hold.js?v=50111','./hsc.js?v=50111','./hsc-data.js?v=50111','./hsc-geometry.js?v=50111','./hsc-dimension.png',
  './bc-pump-data-v50098.js?v=50098','./bc-pumps-v50098.js?v=50098','./release-v50098.css?v=50098',
  './quotation-description-guides-v50098.js?v=50098','./selector/motor-stool-v13.js?v=50098',
- './pump-motor-stool.js?v=50110','./pump-motor-stool.css?v=50097','./selector-g1/motor-stool-v15.js?v=50097','./selector-cr/motor-stool-v11.js?v=50097','./selector-es/es-core.js?v=50110',
+ './pump-motor-stool.js?v=50111','./pump-motor-stool.css?v=50097','./selector-g1/motor-stool-v15.js?v=50097','./selector-cr/motor-stool-v11.js?v=50097','./selector-es/es-core.js?v=50111',
  './staff-v50095.js',
   './staff-v50095.js?v=50099','./keyhq-launcher.js?v=50099','./keyhq-social.js?v=50099',
   './keyhq-messenger.js?v=50099','./keyhq/campus/chat.js?v=50099','./release-v50089.css?v=50099',

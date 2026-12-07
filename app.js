@@ -1650,6 +1650,10 @@ async function saveQuote(options={}){
  const isFirstSave=!editingQuoteId&&quotationStatus==='new';
  let quotationNo='';try{quotationNo=validateQuoteNoForSave(options)}catch(error){if(!options.silent)alert(error.message||error);return false}
  const items=getQuoteItems();if(!items.length){if(!options.silent)alert('At least one item is required.');return false}
+ const permissionCustomer=window.KeySuiteApp.getPricingCustomerId();
+ if(window.KeySuiteManualPrice?.checkHscComponents&&
+   (!await window.KeySuiteManualPrice.checkHscComponents(items,permissionCustomer)||
+    permissionCustomer!==window.KeySuiteApp.getPricingCustomerId()||isQuotationSealed()))return false;
  if(isFirstSave&&window.KeySuiteStockCost&&!await window.KeySuiteStockCost.verifyNewQuotation(items))return false;
  const invalid=items.find(x=>!x.model||Number(x.qty)<=0);if(invalid){if(!options.silent)alert('Every quotation item requires a Model / Item and valid Quantity. Unit Price may remain blank while the quotation is a draft.');return false}
  const total=calcTotal();
@@ -1913,8 +1917,8 @@ async function routeEsSelection(p={},route='quotation'){
    const description=window.KeySuitePricing.esDescription({model:p.quotation_model||p.model},material,{seal:p.keysuite_seal,elastomer:p.keysuite_elastomer,bareShaft:bare,impellerMm:p.impeller_mm,trimmed:p.impeller_trimmed===true});
    const capacity=esSelectionCapacity(p);
    if(target==='assembly'){alert(window.KeySuitePricing.quoteBlockReason(found?.calc));return;}
-   void window.KeySuiteManualPrice.offer({model:p.quotation_model||p.model,description:[capacity?capacityLine(capacity):'',description,!bare?`Motor: ${p.motor_hp||'-'}HP ${p.pole||2}Pole ${p.motor_efficiency_class||'IE3'}`:''].filter(Boolean).join('\n'),
-     brandId:sellingBrandId,pumpData:p,productFamily:'ES',pricingSource:{product_family:'ES',product_id:id,material,variant:material,seal_material:p.keysuite_seal,elastomer:p.keysuite_elastomer}},window.KeySuitePricing.quoteBlockReason(found?.calc));return;
+   return window.KeySuiteManualPrice.offer({model:p.quotation_model||p.model,description:[capacity?capacityLine(capacity):'',description,!bare?`Motor: ${p.motor_hp||'-'}HP ${p.pole||2}Pole ${p.motor_efficiency_class||'IE3'}`:''].filter(Boolean).join('\n'),
+     brandId:sellingBrandId,pumpData:p,productFamily:'ES',pricingSource:{product_family:'ES',product_id:id,material,variant:material,seal_material:p.keysuite_seal,elastomer:p.keysuite_elastomer}},window.KeySuitePricing.quoteBlockReason(found?.calc));
  }
  const capacity=esSelectionCapacity(p);
  const pricedDescription=window.KeySuitePricing?.esDescription?.(found.product,found.material||found.variant?.material||material,{seal:p.keysuite_seal,elastomer:p.keysuite_elastomer,bareShaft:bare,impellerMm:p.impeller_mm,trimmed:p.impeller_trimmed===true})||String(p.description||'');
@@ -1954,9 +1958,13 @@ async function routeEsSelection(p={},route='quotation'){
  await addComplete([pumpItem,configured.item],{model:commercialIdentity?.model||found.product?.model||p.quotation_model||p.model||'ES Pumpset',capacity,qty:1});
 }
 
-window.addEventListener('message',async function(event){
+async function routeSelectorMessage(event){
  if(!event.data)return;
- if(event.origin===location.origin&&(event.source===$('selectorIsoFrame')?.contentWindow||event.source===$('productIsoSelectorFrame')?.contentWindow)){if(event.data.type==='KEYSUITE_ADD_SELECTION')void window.KeySuiteISO.route(window.KeySuiteCommercialIdentity?.captureSelection(event.data.payload||{},event.source)||event.data.payload||{},event.data.route||'quotation');return;}
+ if(event.origin===location.origin&&event.source===$('selectorHscFrame')?.contentWindow){
+   if(event.data.type==='KEYSUITE_ADD_SELECTION')return window.KeySuiteHSC.route(event.data.payload,event.data.route||'quotation');
+   return;
+ }
+ if(event.origin===location.origin&&(event.source===$('selectorIsoFrame')?.contentWindow||event.source===$('productIsoSelectorFrame')?.contentWindow)){if(event.data.type==='KEYSUITE_ADD_SELECTION')return window.KeySuiteISO.route(window.KeySuiteCommercialIdentity?.captureSelection(event.data.payload||{},event.source)||event.data.payload||{},event.data.route||'quotation');return;}
  const fromEs=event.source===$('selectorEsFrame')?.contentWindow||String(event.data.product||'').toUpperCase()==='ES';
  const fromBfi=event.source===$('selectorBfiFrame')?.contentWindow||event.source===$('productBfiSelectorFrame')?.contentWindow||String(event.data.product||event.data.family||'').toUpperCase()==='BFI';
  const fromCr=event.source===$('selectorCrFrame')?.contentWindow||event.source===$('productCrSelectorFrame')?.contentWindow||String(event.data.product||event.data.family||'').toUpperCase()==='CR';
@@ -1975,12 +1983,14 @@ window.addEventListener('message',async function(event){
  if(event.data.quoteRequestId&&!pinnedContext)return;
  const p=window.KeySuiteCommercialIdentity?.captureSelection({...rawPayload},event.source,pinnedContext)||{...rawPayload};
  const route=event.data.route||pendingSelectionRoute||'quotation';pendingSelectionRoute='quotation';
- if(fromBsw||String(p.family||p.product||p.productFamily||'').toUpperCase()==='BSW'){window.KeySuiteBSW?.routeSelection?.(p,route);return}
- if(fromBgf||String(p.family||p.product||p.productFamily||'').toUpperCase()==='BGF'){window.KeySuiteBGF?.routeSelection?.(p,route);return}
- if(fromKv||String(p.family||p.product||p.productFamily||'').toUpperCase()==='KV'){window.KeySuiteKVProduct?.routeSelection?.(p,route);return}
- if(fromCr||String(p.family||p.product||p.productFamily||'').toUpperCase()==='CR'){window.KeySuiteCRProduct?.routeSelection?.(p,route);return}
- if(fromBfi||String(p.family||p.product||p.productFamily||'').toUpperCase()==='BFI'){window.KeySuiteBFI?.routeSelection?.(p,route);return}
- if(fromEs||isEsSelectionPayload(p)){void routeEsSelection(p,route).catch(error=>{console.error('ES selection routing failed',error);alert(error?.message||'Unable to route the ES selection.');});return}
+ const family=String(p.family||p.product||p.productFamily||'').toUpperCase();
+ if(family==='HSC')return event.source===window?window.KeySuiteHSC.route(p,route):undefined;
+ if(fromBsw||family==='BSW')return window.KeySuiteBSW?.routeSelection?.(p,route);
+ if(fromBgf||family==='BGF')return window.KeySuiteBGF?.routeSelection?.(p,route);
+ if(fromKv||family==='KV')return window.KeySuiteKVProduct?.routeSelection?.(p,route);
+ if(fromCr||family==='CR')return window.KeySuiteCRProduct?.routeSelection?.(p,route);
+ if(fromBfi||family==='BFI')return window.KeySuiteBFI?.routeSelection?.(p,route);
+ if(fromEs||isEsSelectionPayload(p))return routeEsSelection(p,route);
  // V4.21.15: never let CHC C4/G1 silently fall back to C6/G2 pricing.
  // Prefer explicit selector identity; if an older cached selector omits it, use the active CHC generation.
  {
@@ -2008,9 +2018,9 @@ window.addEventListener('message',async function(event){
    if(bare){
      // The CHC resolver now prices bare shaft directly, rather than subtracting a
      // hard-coded IE3 motor from an assembled price.
-     item.assemblyLevel='PUMPSET_COMPONENT';item.assemblySection='pump';window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'pump',replacePumpset:true});return;
+     item.assemblyLevel='PUMPSET_COMPONENT';item.assemblySection='pump';return window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'pump',replacePumpset:true});
    }
-   item.assemblyLevel='COMPLETE_PUMPSET';item.assemblySection='pumpset';window.KeySuiteAssembly?.addItem?.(item);return;
+   item.assemblyLevel='COMPLETE_PUMPSET';item.assemblySection='pumpset';return window.KeySuiteAssembly?.addItem?.(item);
  }
  if(!canEditQuotation(true))return;
  if(!ensureQuotationPricingContext('add a pump to the quotation'))return;
@@ -2080,10 +2090,10 @@ window.addEventListener('message',async function(event){
  const pricedSelection=window.KeySuitePricing?.findPrice?.(quotationModel,{commercialIdentity:p.commercialIdentity,sellingBrand:pinnedContext,material:p.keysuite_material,seal,elastomer,keysuite_seal:seal,keysuite_elastomer:elastomer,generation_code:p.generation_code,motor_hp:Number(p.motor_hp||0),motor_kw:Number(p.motor_kw||0),pole:Number(p.pole||2),motor_efficiency_class:p.motor_efficiency_class,chc_g1_motor:p.chc_g1_motor,chc_g2_motor:p.chc_g2_motor,bareShaft:bare});
  if(!pricedSelection||window.KeySuitePricing.quoteBlockReason(pricedSelection.calc)){
    const pumpData=pinnedContext?{...p,keysuite_brand_id:sellingId,keysuite_brand_name:pinnedContext.name,quotation_model:sellingModel}:p;
-   void window.KeySuiteManualPrice.offer({model:itemModel,description,pumpData,productFamily:'CHC',brandId:sellingId,
+   return window.KeySuiteManualPrice.offer({model:itemModel,description,pumpData,productFamily:'CHC',brandId:sellingId,
      pricingSource:{product_family:'CHC',product_id:pricedSelection?.product?.id||p.product_id||rawModel,material,
        generation_code:p.generation_code||pinnedContext?.generation,seal_faces:seal,seal_elastomer:elastomer,bare_shaft:bare},
-     ...(pinnedContext?{brand:pinnedContext.name}:null)},window.KeySuitePricing.quoteBlockReason(pricedSelection?.calc));return;
+     ...(pinnedContext?{brand:pinnedContext.name}:null)},window.KeySuitePricing.quoteBlockReason(pricedSelection?.calc));
  }
  const selectionCustomer=selectedQuotationCustomer()?.id;
  if(!await window.KeySuiteManualPrice.check({brandId:sellingId,productFamily:'CHC',pumpData:p,
@@ -2117,6 +2127,16 @@ window.addEventListener('message',async function(event){
  captureQuotationItemOriginal(row,{replace:true});
 
  calcTotal();refreshItemExportButtons();focusNewQuoteItem(row);
+}
+
+const selectorTransfersInFlight=new Set();
+window.addEventListener('message',async event=>{
+ const transferring=event.data?.type==='KEYSUITE_ADD_SELECTION';
+ if(transferring&&(event.origin!==location.origin||!event.source||selectorTransfersInFlight.has(event.source)))return;
+ if(transferring)selectorTransfersInFlight.add(event.source);
+ try{await routeSelectorMessage(event)}
+ catch(error){console.error('Selection routing failed',error);if(transferring)alert(error?.message||'Unable to route the selection.')}
+ finally{if(transferring)selectorTransfersInFlight.delete(event.source)}
 });
 
 

@@ -2,10 +2,11 @@
   'use strict';
   let pendingDialog=false;
   const scope=()=>window.KeySuiteV40001CustomerBrandSettings;
+  const isMissingCost=reason=>/^Cannot quote: No enabled costing source is available\b/i.test(reason);
   function identity(item){
     const s=item.pricingSource||item.pricing_source||item.source||{},pump=item.pumpData||{};
     const family=String(s.v391_product_family||s.product_family||item.productFamily||pump.family||'').toUpperCase();
-    let group=s.v41413_price_group_code||s.v41413_product_group_code||pump.keysuite_price_group_code||pump.keysuite_product_group_code||family;
+    let group=family==='HSC'?'HSC':s.v41413_price_group_code||s.v41413_product_group_code||pump.keysuite_price_group_code||pump.keysuite_product_group_code||family;
     if(group==='CHC')group=String(s.generation_code||pump.generation_code||pump.keysuite_generation_code).toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
     if(group==='TANK')group='GWS';
     const active=window.KeySuiteV391?.state;
@@ -40,6 +41,13 @@
     }catch(error){alert(error.message||'Pricing authorization could not be verified.');}
     return false;
   }
+  async function checkHscComponents(items,customerId){
+    const leaves=window.KeySuitePricing?.flattenAssemblyItems?.(items,1,[],true)||items;
+    for(const item of leaves){
+      if(Number(item.qty??1)>0&&identity(item).group==='HSC'&&!await check(item,customerId))return false;
+    }
+    return true;
+  }
   async function offer(item, reason='Automatic pricing is unavailable.', options={}) {
     const app=window.KeySuiteApp;
     if(pendingDialog||!app?.canEditQuotation?.(true))return null;
@@ -50,7 +58,8 @@
     const originalCustomer=app.getPricingCustomerId?.(),customerId=options.customerId||originalCustomer;
     if(!customerId||(!options.customerId&&!app.ensureQuotationPricingContext('enter a manual selling price')))return null;
     pendingDialog=true;
-    if(!await check(item,customerId)){pendingDialog=false;return null;}
+    if(!await check(item,customerId)||app.getPricingCustomerId?.()!==originalCustomer||
+      !app.canEditQuotation?.()){pendingDialog=false;return null;}
     const dialog=document.createElement('dialog');
     dialog.style.cssText='max-width:620px;width:90%;border:0;border-radius:16px;padding:24px';
     dialog.innerHTML='<form><h2>Enter selling price</h2><p class="reason"></p><pre style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre><label>Unit selling price (MYR)<input name="price" type="number" min="0.01" step="0.01" required placeholder="Enter price" style="display:block;width:100%;margin:12px 0"></label><p>This price will remain unchanged when categories or price lists refresh.</p><button class="btn" type="submit">Add to quotation</button> <button class="btn secondary" type="button">Cancel</button></form>';
@@ -101,6 +110,7 @@
     };row.appendChild(button);
   });
   async function quote(item,reason='',options={}){
+    if(pendingDialog)return null;
     if(reason)return offer(item,reason,options);
     const app=window.KeySuiteApp;
     if(!app?.canEditQuotation?.(true))return null;
@@ -108,9 +118,10 @@
     const originalCustomer=app.getPricingCustomerId?.(),customerId=options.customerId||originalCustomer;
     if(!customerId||!await check(item,customerId)||app.getPricingCustomerId?.()!==originalCustomer)return null;
     if(options.customerId&&customerId!==originalCustomer&&await app.selectCustomerForQuotation(customerId)===false)return null;
+    if(!app.canEditQuotation?.()||app.getPricingCustomerId?.()!==customerId)return null;
     const row=app.addExternalQuoteItem(item);
     if(row)app.showPage('quotation');
     return row;
   }
-  window.KeySuiteManualPrice={offer,quote,check};
+  window.KeySuiteManualPrice={offer,quote,check,checkHscComponents,isMissingCost};
 })();

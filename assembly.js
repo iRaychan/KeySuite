@@ -883,7 +883,13 @@ function render(){
 async function open(t){type=t;currentPinned=false;window.KeySuiteApp?.showPage?.('assemblyBuilder');if(!loaded)await load();if(!current||current.assembly_type!==type||current.quote_session_id!==quoteSessionId())current=currentSessionDrafts(type).find(x=>x.status==='draft')||currentSessionDrafts(type)[0]||blank(type);render()}
 function routeItem(item={}){const level=String(item.assemblyLevel||item.assembly_level||'').toUpperCase();const section=String(item.assemblySection||item.assembly_section||'').toLowerCase();if(level==='COMPLETE_PUMPSET'||section==='pumpset')return {type:'system',section:'pumpset'};if(['pump','motor','coupling','baseplate'].includes(section))return {type:'pumpset',section};if(['control_panel','manifold','tank'].includes(section))return {type:'system',section};const model=String(item.model||'');if(/^CHC\b/i.test(model))return {type:'system',section:'pumpset'};if(/^ES\b/i.test(model))return {type:'pumpset',section:'pump'};if(/tank|gws/i.test(model+' '+(item.description||'')))return {type:'system',section:'tank'};return null}
 async function addItem(item,explicitRoute){item=window.KeySuiteCommercialIdentity?.stamp(item)||item;
- const route=explicitRoute||routeItem(item);if(!route){alert('This product has no supported System or Pumpset BOM destination.');return false}const customerId=quoteCustomerId();if(!customerId){alert('Select the customer in Dashboard or Quotation first. Assembly follows the Quotation customer and cannot be filled manually.');window.KeySuiteApp?.showPage?.('dashboard');return false}if(blockAssemblyMargin([item]))return false;if(!loaded)await load();type=route.type;const session=quoteSessionId();
+ const route=explicitRoute||routeItem(item);if(!route){alert('This product has no supported System or Pumpset BOM destination.');return false}const customerId=quoteCustomerId();if(!customerId){alert('Select the customer in Dashboard or Quotation first. Assembly follows the Quotation customer and cannot be filled manually.');window.KeySuiteApp?.showPage?.('dashboard');return false}if(blockAssemblyMargin([item]))return false;
+ if(window.KeySuiteManualPrice?.checkHscComponents&&
+   (!await window.KeySuiteManualPrice.checkHscComponents([item,...(route.components||[])],customerId)||
+    quoteCustomerId()!==customerId))return false;
+ if(!loaded)await load();
+ if(quoteCustomerId()!==customerId)return false;
+ type=route.type;const session=quoteSessionId();
  let target=(current&&current.assembly_type===type&&current.customer_id===customerId&&current.quote_session_id===session)?current:null;
  if(!target)target=drafts.find(x=>x.assembly_type===type&&x.status==='draft'&&x.customer_id===customerId&&x.quote_session_id===session)||blank(type);
  const driver=target.items.find(x=>x.section==='motor'), existingPump=target.items.find(x=>x.section==='pump');
@@ -952,11 +958,11 @@ async function toSystem(){
  if(blockAssemblyMargin(sourceDraft.items||[]))return;const added=await addItem(grouped,{type:'system',section:'pumpset'});if(!added)return;sourceDraft.status='system';try{await persist(sourceDraft)}catch(error){console.warn('Pumpset source status could not be saved.',error)}
  if($('assemblyNotice'))$('assemblyNotice').textContent='Pumpset transferred to System with an automatically selected KeyPLC panel based on Motor HP and quantity.';
 }
-function previewEngineSet(pump,driver){
+function previewEngineSet(pump,driver,couplingMode='flexible'){
  const d=blank('pumpset');
  d.customer_id=quoteCustomerId();
  d.items=[pump,driver].map(item=>normalizeItem({...item,id:item.id||uid()},'pumpset'));
- d.coupling_mode='flexible';
+ d.coupling_mode=couplingMode;
  syncCouplingItems(d);syncAutomaticBaseplate(d);
  return d;
 }
@@ -980,7 +986,15 @@ async function quotePumpsetSelection(items=[],meta={}){
  const pumpData=meta.pumpData||items.find(item=>item.section==='pump'&&item.pumpData)?.pumpData||null;
  return !!await window.KeySuiteManualPrice.quote({model:d.model_item,qty:d.quote_qty,unitPrice,description:d.description,unit:'set',sourceType:'pumpset',brands:window.quoteItemBrands?.({items:d.items})||[],pricingSource,pumpData,displayCapacity:!!d.display_capacity,capacityValue:d.capacity_value||'',capacityUnit:d.capacity_unit||'m³/hr',headValue:d.head_value||'',headUnit:d.head_unit||'Mtr'},reason,{customerId});
 }
+const quotingDrafts=new Set();
 async function toQuotation(){
+ const id=current?.id;
+ if(!id||quotingDrafts.has(id))return;
+ quotingDrafts.add(id);
+ try{await transferCurrentDraftToQuotation()}
+ finally{quotingDrafts.delete(id)}
+}
+async function transferCurrentDraftToQuotation(){
  read();if(current?.assembly_type==='pumpset'){current.items=current.items.filter(item=>Number(item.qty??1)>0);if(!current.description_manual)rebuildDescription(current)}if(!current?.items?.length){alert('Add at least one component first.');return}if(!current.customer_id){alert('Select a customer for this assembly.');return}if(blockAssemblyMargin(current.items||[]))return;
  const draft=current, description=draft.description_manual?String(draft.description||''):normalizeDescriptionIndentation(String(draft.description||'')).trim();
  const engineProblem=engineAssemblyProblem(draft);if(engineProblem){alert(engineProblem);return}

@@ -5,6 +5,13 @@ const root=path.resolve(__dirname,'..'), origin='https://keysuite-fixture.invali
 const output=process.env.KEYSUITE_TEST_OUTPUT;
 const correctiveOutput=process.env.KEYSUITE_CORRECTIVE_OUTPUT;
 const scriptOnly=/<script\b[^>]*>[\s\S]*?<\/script>/gi;
+async function assertEngineAlignment(page,family){
+  assert(await page.locator('#productBaseplateEngine').evaluate(node=>{
+    const check=node.getBoundingClientRect(),label=node.nextElementSibling.getBoundingClientRect();
+    return check.width>0&&label.left>=check.right&&Math.abs(label.top+label.height/2-check.top-check.height/2)<1;
+  }));
+  console.log(`PASS ${family} Baseplate Engine checkbox and label are centered on one row`);
+}
 
 async function selectorTests(page) {
   const errors=[];
@@ -596,7 +603,7 @@ async function productTests(page) {
   await hscFrame.evaluate(()=>{$('flow').value='800';$('head').value='85';run();});
   if(correctiveOutput)await page.screenshot({path:path.join(correctiveOutput,'HSC-Selection-after.png')});
   await page.evaluate(()=>KeySuiteApp.showPage('selectorEs'));
-  const esFrame=page.frame({url:/selector-es\/index.html\?v=50110$/});
+  const esFrame=page.frame({url:/selector-es\/index.html\?v=50111$/});
   assert(esFrame);
   await esFrame.evaluate(()=>{$('flow').value='30';$('head').value='30';run();});
   if(correctiveOutput)await page.screenshot({path:path.join(correctiveOutput,'ES-Selection-reference.png')});
@@ -824,6 +831,7 @@ async function productTests(page) {
   await page.waitForFunction(()=>baseplateFixture.ES?.general.paintPrice===150);
   await page.evaluate(()=>{KeySuiteApp.showPage('productBaseplate');KeySuiteBaseplate.pageShown('productBaseplate');});
   await page.locator('#productBaseplateEsButton').click();
+  await assertEngineAlignment(page,'ES');
   await page.locator('#productBaseplateEsSeries').selectOption('65');
   await page.locator('#productBaseplateEsModel').selectOption('65-26');
   assert.equal(await page.locator('#productBaseplateEngine').isChecked(),false);
@@ -859,6 +867,7 @@ async function productTests(page) {
   });
   await page.locator('#productBaseplateBack').click();
   await page.locator('#productBaseplateIsoButton').click();
+  await assertEngineAlignment(page,'ISO');
   const model=await page.evaluate(()=>KEYSUITE_ISO_PRODUCTS.find(row=>KeySuiteMotorBaseplateV40205.lookupIsoPump(row.model).available).model);
   await page.locator('#productBaseplateEsSeries').selectOption(model.split('-')[1]);
   await page.locator('#productBaseplateEsModel').selectOption(model);
@@ -1169,6 +1178,10 @@ async function productTests(page) {
   }
   assert.deepEqual(errors,[]);
   console.log('PASS standalone Engine descriptions, currency comparison, price save/reload, all tank writes, one Motor-position driver with confirm/cancel, draft persistence, and Keylargo/TESK quotation layouts in local fixture.');
+  if(process.argv.includes('--v50111')){
+    await require('./v50111-corrective.cjs')({page,origin,output});
+    assert.deepEqual(errors,[]);
+  }
 }
 
 (async()=>{

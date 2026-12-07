@@ -22,7 +22,8 @@
   }
   function brand(payload={}){
     const api=window.KeySuiteV40001;
-    const id=payload.keysuite_brand_id||api?.defaultPricingBrand?.('HSC')||window.KeySuiteEngine.catalogueBrandId();
+    const id=payload.commercialIdentity?.brandId||payload.keysuite_selling_brand_id||payload.keysuite_brand_id||
+      api?.defaultPricingBrand?.('HSC')||window.KeySuiteEngine.catalogueBrandId();
     return api?.brandContext?.(id,'HSC','','HSC')||{id,name:'B.G.Reich'};
   }
   function findPrice(id,material,options={}){
@@ -53,7 +54,7 @@
     const product=geometry.pumpFor(payload.hsc_product_id||payload.model);
     if(!product)return null;
     const context=brand(payload);
-    const commercialIdentity=window.KeySuiteCommercialIdentity.resolve(context,product.model);
+    const commercialIdentity=payload.commercialIdentity||window.KeySuiteCommercialIdentity.resolve(context,product.model);
     const material=data.materials.includes(payload.keysuite_material)?payload.keysuite_material:defaultMaterial;
     const bare=payload.keysuite_bare_shaft!==false&&payload.driver_type!=='engine';
     const found=findPrice(product.id,material,{v391_brand_id:context.id,pricingMode});
@@ -71,17 +72,22 @@
     return {item,found,cap,bare,context};
   }
   async function route(payload,target){
+    if(!payload)return;
     if(!window.KeySuiteApp.ensureQuotationPricingContext('price an HSC pump'))return;
-    const result=makePump(payload,payload.keysuite_bare_shaft&&target==='quotation'?'quotation':'assembly');
+    const customerId=customer()?.id, selectedBrand=brand(payload);
+    if(!await window.KeySuiteManualPrice.check({productFamily:'HSC',brandId:selectedBrand.id},customerId)||
+      customer()?.id!==customerId)return;
+    const result=makePump(payload,payload.keysuite_bare_shaft!==false&&payload.driver_type!=='engine'&&target==='quotation'?'quotation':'assembly');
     if(!result)return;
     const {item,found,cap,bare,context}=result;
-    if(!await window.KeySuiteV40001CustomerBrandSettings.checkPriceAccess(context.id,'HSC',customer()?.id))
-      return alert('Your Brand / Series assignment and the selected customer’s Price Preference must both allow HSC.');
+    const couplingMode=({'Tyre Coupling':'tyre','Pin & Bush Coupling':'pin_bush'})[payload.coupling_type]||'flexible';
     const issue=window.KeySuitePricing.quoteBlockReason(found?.calc);
-    const audit=driver=>window.KeySuiteCostingAudit.open(driver?window.KeySuiteAssembly.previewEngineSet(item,driver):item,item.model+' Costing Audit');
+    const audit=driver=>window.KeySuiteCostingAudit.open(driver?window.KeySuiteAssembly.previewEngineSet(item,driver,
+      driver.engineData?'flexible':couplingMode):item,item.model+' Costing Audit');
     if(target==='cost'&&bare)return audit();
-    if(issue){
-      if(bare&&target==='quotation')return window.KeySuiteManualPrice.offer(item,issue);
+    if(issue&&(target!=='quotation'||bare||!window.KeySuiteManualPrice.isMissingCost(issue))){
+      if(bare&&target==='quotation'&&window.KeySuiteManualPrice.isMissingCost(issue))
+        return window.KeySuiteManualPrice.offer(item,issue);
       return alert(issue);
     }
     if(payload.driver_type==='engine'){
@@ -100,9 +106,9 @@
     }
     if(target==='cost')return audit(motor);
     if(target==='assembly')return window.KeySuiteAssembly.addItem(item,{type:'pumpset',section:'pump',
-      replacePumpset:true,components:motor?[motor]:[],couplingMode:'flexible'});
+      replacePumpset:true,components:motor?[motor]:[],couplingMode});
     if(motor)return window.KeySuiteAssembly.quotePumpsetSelection([item,motor],{model:item.model,
-      capacity:cap,pumpData:item.pumpData,couplingMode:'flexible',qty:1});
+      capacity:cap,pumpData:item.pumpData,couplingMode,qty:1});
     return window.KeySuiteManualPrice.quote(item,'');
   }
   const materialFamilies=[...new Set(data.materials.map(value=>value.slice(0,-5)))];
@@ -157,12 +163,14 @@
         action==='Curve'&&!curvesFor(p).length?'<span class="product-action-button hsc-curve-slot" aria-hidden="true"></span>':
         `<button type="button" class="btn product-action-button ${style}" data-action="${action}" data-id="${esc(p.id)}">${action}</button>`).join('')}</div></div>`).join('')||
       '<div class="product-empty">No matching HSC models.</div>';
-    host.onclick=event=>{
+    host.onclick=async event=>{
       const button=event.target.closest('[data-action]');
       if(!button||button.disabled)return;
       const product=geometry.pumpFor(button.dataset.id),action=button.dataset.action.toLowerCase();
       if(action==='curve')return openCurve(product);
-      void route({hsc_product_id:product.id,keysuite_material:material,keysuite_bare_shaft:true},action==='quote'?'quotation':action);
+      button.disabled=true;
+      try{await route({hsc_product_id:product.id,keysuite_material:material,keysuite_bare_shaft:true},action==='quote'?'quotation':action);}
+      finally{button.disabled=false;}
     };
   }
   function renderPrices(){
@@ -253,11 +261,6 @@
       }
       if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
     }
-  });
-  window.addEventListener('message',event=>{
-    const frame=$('selectorHscFrame');
-    if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
-    if(event.data?.type==='KEYSUITE_ADD_SELECTION')void route(event.data.payload,event.data.route||'quotation');
   });
   window.KeySuiteHSC={findPrice,hasCataloguePrice,makePump,route,description,load};
 })();
