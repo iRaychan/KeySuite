@@ -111,6 +111,95 @@
   function hasPricingContext(customer=quotationCustomer()){return !!(customer&&customer.pricingCategoryId&&secureData.categories.some(x=>x.id===customer.pricingCategoryId))}
 
   const priceIsPopulated=value=>value!==null&&value!==undefined&&String(value).trim()!==''&&Number.isFinite(Number(value));
+  function hasSourcePrice(book, variant, family, stockIdentity) {
+    if (['USD', 'RMB', 'MYR'].some(currency => {
+      const price = book?.[currency]?.[variant];
+      return priceIsPopulated(price) && Number(price) > 0;
+    })) return true;
+    const stock = window.KeySuiteStockCost?.lookup(family, variant, stockIdentity, '', {requireAvailable:true});
+    return priceIsPopulated(stock?.cost) && Number(stock.cost) >= 0 && Number(stock.available) > 0;
+  }
+
+  // Dashboard and selector badges use source presence, never a selling-price calculation.
+  function hasPumpSource(family, model, options={}) {
+    const wanted = String(model ?? '').trim().toLowerCase();
+    const matches = (rows, key=wanted) => (rows || []).find(row =>
+      [row.id, row.model].some(value => value != null && String(value).trim().toLowerCase() === key));
+    const material = String(options.material || '').trim();
+    let product, variant, book, stockVariant;
+    switch (family) {
+      case 'HSC':
+        return window.KeySuiteHSC?.hasSourcePrice(options.productId || model, material || 'CI / SS / SS / MS') === true;
+      case 'ISO':
+      case 'ES': {
+        const id = options.productId;
+        product = family === 'ISO' ? window.KeySuiteISO?.findProduct(id || model)
+          : (id && matches(secureData.esProducts, String(id).toLowerCase())) || matches(secureData.esProducts);
+        variant = product?.variants?.find(row => normMaterial(row.material) === normMaterial(material || 'CI / SS / SS / MS'))?.material;
+        if (!variant) return false;
+        book = esPriceBook(product);
+        break;
+      }
+      case 'CHC': {
+        const identity = chcPriceIdentity(model, options);
+        family = identity.family;
+        product = identity.product;
+        variant = identity.material;
+        break;
+      }
+      case 'CR': {
+        const resolved = crPriceIdentity(model, options);
+        product = resolved.product;
+        variant = resolved.identity.material;
+        break;
+      }
+      case 'KV': {
+        if (material && !['KV','KVC','KVN','KVD','KVSD'].includes(material.toUpperCase())) return false;
+        const resolved = kvPriceIdentity(model, options);
+        product = resolved.product;
+        variant = resolved.variant;
+        break;
+      }
+      case 'BFI': {
+        const resolved = bfiCatalogueIdentity(model, options.phase, options);
+        product = resolved.product;
+        variant = resolved.identity.phase;
+        if (!resolved.available.includes(variant)) return false;
+        book = resolved.priceBook;
+        stockVariant = (resolved.identity.material === 'SS316' ? 'BFIN:' : 'BFI:') + variant;
+        break;
+      }
+      case 'BSW': {
+        const api = window.KeySuiteBSWPricing;
+        const {base, variant:sku} = api?.identity(model, {
+          variant:options.variant, motor_phase:options.phase, float_switch:options.floatSwitch
+        }) || {};
+        const record = api?.record(base?.model, sku);
+        return !!record && hasSourcePrice(flatPumpBook(record, sku), sku, family, {stockModel:base.model});
+      }
+      case 'BGF':
+        product = matches(window.KeySuiteBGF?.models?.() || secureData.bgfProducts);
+        variant = 'BGF';
+        stockVariant = 'SKU';
+        book = flatPumpBook(product, variant);
+        break;
+      case 'G':
+        product = matches(window.KeySuiteG?.models?.() || secureData.gProducts);
+        variant = product?.phase === '1Ph' ? 'M' : 'T';
+        book = flatPumpBook(product, variant);
+        break;
+      default:
+        return false;
+    }
+    return !!product && hasSourcePrice(book ?? product.pricesByCurrency, variant, family, {
+      stockProductId:product.id, stockVariant
+    });
+  }
+
+  function flatPumpBook(product, variant) {
+    return Object.fromEntries(['USD', 'RMB', 'MYR'].map(currency =>
+      [currency, {[variant]:product?.['price_' + currency.toLowerCase()]}]));
+  }
   const rarityPriority=Object.freeze({common:1,many:2,rare:3,fixed:4});
   function resolveModelRarity(priceBook={},rarityBook={},variant){
     const rows=['USD','RMB','MYR'].map(currency=>({currency,price:priceBook?.[currency]?.[variant],rarity:normalizeRarity(rarityBook?.[currency]?.[variant])}));
@@ -567,13 +656,16 @@
   }
   function pumpDefaultMotorEfficiency(hp,normal){const value=Number(hp||0);return value>0&&value<=0.75+1e-9?'IE1':String(normal||'IE3').toUpperCase()}
 
-  function findPrice(model,options={}){
-    const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer)return null;
+  function chcPriceIdentity(model,options){
     const generation=String(options.generation_code||options.generation||'G2').toUpperCase()==='G1'?'G1':'G2';
     const text=String(model||'').trim();const requested=String(options.material||options.keysuite_material||'');let material=/CHCN|SS\s*316/i.test(requested)?'CHCN':/CHCS/i.test(requested)||(/SS\s*304/i.test(requested)&&!/Cast Iron|\bCI\b/i.test(requested))?'CHCS':'CHC',base=text;if(/^CHCS\b/i.test(text)){material='CHCS';base=text.replace(/^CHCS\b/i,'CHC')}else if(/^CHCN\b/i.test(text)){material='CHCN';base=text.replace(/^CHCN\b/i,'CHC')}
     const catalogue=generation==='G1'?(secureData.chcG1Products||[]):(secureData.products||[]);
-    const product=catalogue.find(p=>String(p.model).toLowerCase()===base.toLowerCase());if(!product)return null;
-    const pricingFamily=generation==='G1'?'CHC_G1':'CHC_G2';
+    const product=catalogue.find(p=>String(p.model).toLowerCase()===base.toLowerCase());
+    return {generation,material,base,product,family:generation==='G1'?'CHC_G1':'CHC_G2'};
+  }
+  function findPrice(model,options={}){
+    const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer)return null;
+    const {generation,material,base,product,family:pricingFamily}=chcPriceIdentity(model,options);if(!product)return null;
     const motorHp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),motorKw=Number(options.motor_kw??options.motorKw??product.motor_kw??product.kw),pole=Number(options.pole??product.pole??2)||2;
     const defaultMotorEfficiency=(generation==='G1'?'IE2':'IE3'),selectedMotorEfficiency=defaultMotorEfficiency==='IE1'?'IE1':(normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||options.motor_efficiency||defaultMotorEfficiency)||defaultMotorEfficiency);
     // Pump price records are complete packages: C4/G1 includes IE2 and C6/G2
@@ -629,10 +721,15 @@
     const rows=secureData.crSealAddons?.length?secureData.crSealAddons:(window.KeySuiteCRPriceData?.seals||[]),row=rows.find(item=>{const key=String(item.material||'').toLowerCase().replace(/[^a-z0-9]+/g,'');return wanted==='tctc'?key.includes('tctc')||key.includes('tuctic')||key.includes('tungsten'):wanted==='sicsic'?key.includes('sicsic')||key.includes('silicon'):key.includes('carsic')||key.includes('carbon')});
     return Number(row?.prices?.[crSealGroup(model)]||0);
   }
+  function crPriceIdentity(model,options){
+    const requestedMaterial=String(options.material||options.keysuite_material||'').toUpperCase(),identity=crModelIdentity(['CRS','CRN'].includes(requestedMaterial)?String(model).replace(/^CR[SN]?\b/i,requestedMaterial):model),catalogue=(secureData.crProducts?.length?secureData.crProducts:(window.KeySuiteCRPriceData?.models||[]));
+    const lookup=[identity.base,crLegacyPriceModel(identity.base)].map(value=>String(value).toLowerCase());
+    const product=catalogue.find(row=>lookup.includes(String(row.model||'').toLowerCase()));
+    return {identity,product};
+  }
   function findCrPrice(model,options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer||!cat)return null;
-    const requestedMaterial=String(options.material||options.keysuite_material||'').toUpperCase(),identity=crModelIdentity(['CRS','CRN'].includes(requestedMaterial)?String(model).replace(/^CR[SN]?\b/i,requestedMaterial):model),catalogue=(secureData.crProducts?.length?secureData.crProducts:(window.KeySuiteCRPriceData?.models||[]));
-    const lookup=[identity.base,crLegacyPriceModel(identity.base)].map(value=>String(value).toLowerCase()),product=catalogue.find(row=>lookup.includes(String(row.model||'').toLowerCase()));if(!product)return null;
+    const {identity,product}=crPriceIdentity(model,options);if(!product)return null;
     const rawCalc=calculatePrice(product.pricesByCurrency||{},identity.material,cat,'CR',{...options,customer,stockProductId:product.id,rarityBook:product.rarityByCurrency||{}});if(!rawCalc)return null;
     const hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),kw=Number(options.motor_kw??options.motorKw??product.motor_kw??product.kw),pole=Number(options.pole??product.pole??2)||2,defaultMotorEfficiency='IE3',selectedMotorEfficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||defaultMotorEfficiency)||defaultMotorEfficiency;
     const crMotor=options.cr_motor;
@@ -661,17 +758,27 @@
     const bare=options.bareShaft===true||options.keysuite_bare_shaft===true,hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),pole=Number(options.pole??product.pole??2)||2,efficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||'IE3')||'IE3',voltage=Number(options.motor_voltage||415)||415,phase=String(options.motor_phase||'3Ph'),frequency=Number(options.frequency_hz||50)||50,connection=String(options.connection||product.connection||'-');
     const variant=String(options.material||options.keysuite_material||'KV').toUpperCase();
     const quoteMaterials={KVC:'SS304 (Cast Iron Connection)',KV:'SS304',KVN:'SS316',KVD:'Duplex 2205',KVSD:'Duplex 2507'};
-    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':`c/w\t${hp>0?(Number.isInteger(hp)?hp:hp.toFixed(2)):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`,`Suction & Discharge: ${connection}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / Mechanical Seal`].join('\n');
+    const motor=options.catalogueOnly||product.catalogueOnly
+      ? (hp>0?`c/w\t${hp}HP Motor`:'')
+      : `c/w\t${hp>0?(Number.isInteger(hp)?hp:hp.toFixed(2)):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`;
+    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':motor,`Suction & Discharge: ${connection}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / Mechanical Seal`].filter(Boolean).join('\n');
+  }
+  function kvPriceIdentity(model,options){
+    const catalogue=secureData.kvProducts?.length?secureData.kvProducts:(window.KeySuiteKVPriceData?.models||[]),rawModel=String(model||'').trim(),wanted=rawModel.replace(/^(?:KVC|KVN|KVSD|KVD|KV)\b/i,'KV').toLowerCase(),product=catalogue.find(row=>String(row.model||'').trim().toLowerCase()===wanted);
+    const material=String(options.material||options.keysuite_material||rawModel.match(/^(KVC|KVN|KVSD|KVD|KV)\b/i)?.[1]||'KV').toUpperCase(),variant=['KVC','KV','KVN','KVD','KVSD'].includes(material)?material:'KV';
+    return {product,variant};
   }
   function findKvPrice(model,options={}){
     const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);if(!customer||!cat)return null;
-    const catalogue=secureData.kvProducts?.length?secureData.kvProducts:(window.KeySuiteKVPriceData?.models||[]),rawModel=String(model||'').trim(),wanted=rawModel.replace(/^(?:KVC|KVN|KVSD|KVD|KV)\b/i,'KV').toLowerCase(),product=catalogue.find(row=>String(row.model||'').trim().toLowerCase()===wanted);if(!product)return null;
-    const material=String(options.material||options.keysuite_material||rawModel.match(/^(KVC|KVN|KVSD|KVD|KV)\b/i)?.[1]||'KV').toUpperCase(),variant=['KVC','KV','KVN','KVD','KVSD'].includes(material)?material:'KV';
+    const {product,variant}=kvPriceIdentity(model,options);if(!product)return null;
     const rawCalc=calculatePrice(product.pricesByCurrency||{},variant,cat,'KV',{...options,customer,stockProductId:product.id,rarityBook:product.rarityByCurrency||{}});if(!rawCalc)return null;
+    const catalogueOnly=product.catalogueOnly===true;
+    if(catalogueOnly&&(options.bareShaft||options.keysuite_bare_shaft))return null;
     const hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),kw=Number(options.motor_kw??options.motorKw??product.motor_kw??product.kw),pole=Number(options.pole??product.pole??2)||2,defaultMotorEfficiency='IE3',selectedMotorEfficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||defaultMotorEfficiency)||defaultMotorEfficiency;
-    const motorCalc=applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:hp,motor_kw:kw,pole,motor_efficiency_class:selectedMotorEfficiency},defaultMotorEfficiency);if(!motorCalc)return null;
+    const motorCalc=catalogueOnly?rawCalc:applyPumpMotorReplacement(rawCalc,{...options,customer,category:cat,motor_hp:hp,motor_kw:kw,pole,motor_efficiency_class:selectedMotorEfficiency},defaultMotorEfficiency);if(!motorCalc)return null;
     const seal=options.seal||options.keysuite_seal||'Carbon V Silicon Carbide (Ca SiC)',elastomer=options.elastomer||options.keysuite_elastomer||'Viton',addons=motorCalc.fixedPrice?{materialAddon:0,oringAddon:0,total:0}:kvAddonPrice(seal,elastomer),calc={...motorCalc,baseFinalPrice:Number(motorCalc.finalPrice||0),kvMaterialAddon:addons.materialAddon,kvOringAddon:addons.oringAddon,finalPrice:Number(motorCalc.finalPrice||0)+addons.total};
-    return {product,material:variant,variant,rarity:calc.rarity,calc,category:cat,customer,family:'KV',sourceExtra:{technical_model:product.model,price_model:product.model,material_variant:variant,material_description:kvMaterialDescription(variant),seal_faces:String(seal),seal_elastomer:String(elastomer),kv_material_addon_myr:addons.materialAddon,kv_oring_addon_myr:addons.oringAddon,base_final_price:calc.baseFinalPrice,default_motor_efficiency_class:defaultMotorEfficiency,selected_motor_efficiency_class:selectedMotorEfficiency,motor_hp:hp,motor_kw:kw,motor_pole:pole,bare_shaft:!!(options.bareShaft||options.keysuite_bare_shaft),package_price_includes_motor:true,...(calc.motorReplacement?{motor_replacement:calc.motorReplacement}:{})}};
+    const motorSource=catalogueOnly?{}:{default_motor_efficiency_class:defaultMotorEfficiency,selected_motor_efficiency_class:selectedMotorEfficiency,motor_pole:pole};
+    return {product,material:variant,variant,rarity:calc.rarity,calc,category:cat,customer,family:'KV',sourceExtra:{technical_model:product.model,price_model:product.model,material_variant:variant,material_description:kvMaterialDescription(variant),seal_faces:String(seal),seal_elastomer:String(elastomer),kv_material_addon_myr:addons.materialAddon,kv_oring_addon_myr:addons.oringAddon,base_final_price:calc.baseFinalPrice,...motorSource,motor_hp:hp,motor_kw:kw,bare_shaft:!!(options.bareShaft||options.keysuite_bare_shaft),package_price_includes_motor:true,...(calc.motorReplacement?{motor_replacement:calc.motorReplacement}:{})}};
   }
   function buildKvAssemblyItem(model,options={}){
     const found=findKvPrice(model,{...options,pricingMode:'assembly'});if(!found)return null;const shown=String(model||found.product.model),bare=!!(options.bareShaft||options.keysuite_bare_shaft);
@@ -686,16 +793,24 @@
     const requested=suffix==='E'||suffix==='T'?'3Ph':(String(phase||'').trim()||'3Ph');
     return {raw,base,suffix,material,phase:requested==='1Ph'?'1Ph':'3Ph'};
   }
-  function bfiPriceStatus(model,phase='3Ph',options={}){
-    const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer),identity=normalizeBfiPriceIdentity(model,phase);
+  function bfiCatalogueIdentity(model,phase,options){
+    const identity=normalizeBfiPriceIdentity(model,phase);
     if(/316|BFIN/i.test(String(options.material||options.keysuite_material||options.material_variant||'')))identity.material='SS316';
-    if(!customer)return {ok:false,reason:'NO_CUSTOMER',identity};
-    if(!cat)return {ok:false,reason:'NO_CATEGORY',identity,customer};
     const wanted=identity.base.toLowerCase(),catalogue=(secureData.bfiProducts&&secureData.bfiProducts.length)?secureData.bfiProducts:(window.KeySuiteBFIProductData?.models||[]);
     const product=catalogue.find(p=>String(p.id||'').toLowerCase()===String(identity.raw||'').toLowerCase()||String(p.id||'').toLowerCase()===wanted||String(p.model||'').toLowerCase()===wanted);
+    const available=Array.isArray(product?.phases)&&product.phases.length?product.phases:['1Ph','3Ph'];
+    const priceBook=(identity.material==='SS316'?product?.bfinPricesByCurrency:product?.pricesByCurrency)||{};
+    const rarityBook=(identity.material==='SS316'?product?.bfinRarityByCurrency:product?.rarityByCurrency)||{};
+    return {identity,product,available,priceBook,rarityBook};
+  }
+  function bfiPriceStatus(model,phase='3Ph',options={}){
+    const customer=options.customer||quotationCustomer(),cat=pricingCategory(options,customer);
+    const {identity,product,available,priceBook,rarityBook}=bfiCatalogueIdentity(model,phase,options);
+    if(!customer)return {ok:false,reason:'NO_CUSTOMER',identity};
+    if(!cat)return {ok:false,reason:'NO_CATEGORY',identity,customer};
     if(!product)return {ok:false,reason:'MODEL_NOT_FOUND',identity,customer,category:cat};
-    const available=Array.isArray(product.phases)&&product.phases.length?product.phases:['1Ph','3Ph'],variant=available.includes(identity.phase)?identity.phase:(available.includes('3Ph')?'3Ph':available[0]);
-    const priceBook=identity.material==='SS316'?(product.bfinPricesByCurrency||{}):(product.pricesByCurrency||{}),rarityBook=identity.material==='SS316'?(product.bfinRarityByCurrency||{}):(product.rarityByCurrency||{}),allCandidates=currencyCandidates(priceBook,rarityBook,variant,'BFI');
+    const variant=available.includes(identity.phase)?identity.phase:(available.includes('3Ph')?'3Ph':available[0]);
+    const allCandidates=currencyCandidates(priceBook,rarityBook,variant,'BFI');
     if(!allCandidates.length&&!categoryRule(cat,'BFI').currencies.includes('STOCK'))return {ok:false,reason:'NO_SOURCE_PRICE',identity,product,variant,customer,category:cat,priceBook,rarityBook,allCandidates:[],allowedCurrencies:[]};
     const rule=categoryRule(cat,'BFI'),allowedCurrencies=[...new Set(rule.currencies||[])],allowed=new Set(allowedCurrencies),fixedCandidates=String(options.rarity||'').toLowerCase()==='fixed'?allCandidates:allCandidates.filter(row=>row.rarity==='fixed'),allowedCandidates=fixedCandidates.length?fixedCandidates:allCandidates.filter(row=>allowed.has(row.currency));
     if(!allowed.has('STOCK')&&!fixedCandidates.length&&(!allowed.size||!allowedCandidates.length))return {ok:false,reason:'CURRENCY_NOT_ENABLED',identity,product,variant,customer,category:cat,allCandidates,allowedCurrencies,allowedCandidates};
@@ -1288,5 +1403,5 @@ ${indent}Wiring for pumps & pressure transmitter within pump skid @ 1 Lot`;
     return window.KeySuiteManualPrice.quote(item,problem);
   }
 
-  window.KeySuitePricing={accessoryRarityCost,findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
+  window.KeySuitePricing={hasPumpSource,hasSourcePrice,accessoryRarityCost,findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
 })();

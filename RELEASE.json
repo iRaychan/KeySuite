@@ -1,12 +1,12 @@
 {
-  "version": "5.01.11",
-  "baseline": "5.01.10",
-  "upgrade_supported_from": "5.01.10",
+  "version": "5.01.12",
+  "baseline": "5.01.11",
+  "upgrade_supported_from": "5.01.11",
   "release_status": "local_review",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": false,
+  "new_database_migration_required": true,
   "staff_pricing_inheritance_available": false,
-  "supabase_data_seed_required": false,
+  "supabase_data_seed_required": true,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
@@ -20,12 +20,11 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Route HSC transfers through one selector handler and retain the selected pump and motor identity.",
-    "Align the Engine checkbox and label on the standalone Baseplate form.",
-    "Use the shared series preference for HSC, including HSC items in quotation BOMs.",
-    "Generate the Manifold Only quotation description with configured pressure tank details."
+    "Classify pump source availability independently of customer selling-price rules.",
+    "Add two KV 20 and seventeen KV 100 catalogue entries and an insert-only price-list migration."
   ],
   "known_issues": [
+    "The two added KV 20 variants need verified impeller mixes. KV 100 needs performance data. These models are catalogue-only.",
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
     "BGJ baseplate and Pulley & Belt costing formulas are pending.",
     "Serial-tracked receiving quantity corrections require serial reconciliation and are blocked in Edit Stock Batch.",
@@ -34,5 +33,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50111"
+  "asset_revision": "50112"
 }

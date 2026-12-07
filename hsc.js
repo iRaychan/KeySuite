@@ -20,6 +20,13 @@
     return priceListReady&&!!product&&data.materials.includes(material)&&
       currencies.some(currency=>Number(source(product,material,currency).price)>0);
   }
+  function hasSourcePrice(id,material){
+    const product=geometry.pumpFor(id);
+    if(!product||!data.materials.includes(material))return false;
+    const book=priceListReady?Object.fromEntries(currencies.map(currency=>
+      [currency,{[material]:source(product,material,currency).price}])):{};
+    return window.KeySuitePricing.hasSourcePrice(book,material,'HSC',{stockProductId:product.id});
+  }
   function brand(payload={}){
     const api=window.KeySuiteV40001;
     const id=payload.commercialIdentity?.brandId||payload.keysuite_selling_brand_id||payload.keysuite_brand_id||
@@ -262,5 +269,5 @@
       if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
     }
   });
-  window.KeySuiteHSC={findPrice,hasCataloguePrice,makePump,route,description,load};
+  window.KeySuiteHSC={findPrice,hasCataloguePrice,hasSourcePrice,makePump,route,description,load};
 })();

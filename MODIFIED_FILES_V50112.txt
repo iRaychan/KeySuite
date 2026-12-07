@@ -1,0 +1,37 @@
+Application and release metadata
+RELEASE.json
+index.html
+manifest.json
+release-version.js
+sw.js
+selector-es/index.html
+selector-iso/index.html
+selector-kv/index.html
+
+Cold Item and exact source classification
+pricing.js
+v40201-quick-selection.js
+stock-source-v50088.js
+hsc.js
+selector-bfi/index.html
+
+KV catalogue and Price List
+kv-price-data-v50017.js
+kv-pricelist-v50017.js
+kv-product-v50017.js
+supabase/functions/shared-kv/kv-data.js
+supabase/migrations/20261207163322_v50112_kv_catalogue.sql
+tools/import_kv_v50112.py
+
+Regression tests
+tests/v50104-engine-browser.cjs
+tests/v50112-catalogue-db.cjs
+tests/v50112-release.cjs
+
+Release documentation
+RELEASE_NOTES_V50112.md
+ROOT_CAUSE_V50112.md
+KV_WORKBOOK_COMPARISON_V50112.md
+MODIFIED_FILES_V50112.txt
+DEPLOYMENT_V50112.md
+REGRESSION_V50112.md

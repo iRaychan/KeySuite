@@ -294,12 +294,12 @@ async function quickSelectionTests(page){
     document.getElementById('dashboard').classList.add('active');
     const brand={id:'bgr',brand_name:'B.G.Reich',brand_type:'master'};
     window.KeySuiteV391={state:{coreReady:true,brands:[brand]},
-      brandFamilies:()=>[{family:'ES',label:'ES'},{family:'HSC',label:'HSC'},{family:'ISO',label:'ISO'},
+      brandFamilies:()=>[{family:'ES',label:'ES'},{family:'HSC',label:'HSC'},{family:'ISO',label:'ISO'},{family:'CHC',productGroup:'CHC_G2',label:'CHC C6'},
         {family:'ENGINE',label:'Engine'},{family:'MOTOR',label:'Motor'}]};
     window.KeySuiteAuthority={state:{loaded:true,access:{role:'owner'}},isBrandSeriesAllowed:()=>true};
     localStorage.setItem('keysuite-v39442-quick-pref-local',JSON.stringify({keys:['bgr|ENGINE','bgr|MOTOR','bgr|ES']}));
   });
-  for(const file of ['v388-dashboard-keycore.js','product-family-registry-v50047.js','v50033-series-registry.js','v40201-quick-selection.js'])
+  for(const file of ['customer-selection.js','pricing.js','v388-dashboard-keycore.js','product-family-registry-v50047.js','v50033-series-registry.js','v40201-quick-selection.js'])
     await page.addScriptTag({url:origin+'/'+file});
   await page.locator('#ks39442Pref summary').click();
   const grid=page.locator('#ks39442PrefGrid');
@@ -307,10 +307,11 @@ async function quickSelectionTests(page){
   assert.equal(await grid.locator('[data-pref-key="bgr|ENGINE"],[data-pref-key="bgr|MOTOR"]').count(),0);
   await page.getByRole('button',{name:'Select All Allowed',exact:true}).click();
   await page.getByRole('button',{name:'Save Preference',exact:true}).click();
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('keysuite-v39442-quick-pref-local')).keys),['bgr|ES','bgr|HSC','bgr|ISO']);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('keysuite-v39442-quick-pref-local')).keys),['bgr|ES','bgr|HSC','bgr|ISO','bgr|CHC_G2']);
   if(output)await grid.screenshot({path:path.join(output,'Quick-Pump-eligible-series.png')});
   await grid.locator('[data-pref-key="bgr|ISO"]').uncheck();
   await grid.locator('[data-pref-key="bgr|HSC"]').uncheck();
+  await grid.locator('[data-pref-key="bgr|CHC_G2"]').uncheck();
   await page.locator('#ksDashFlow').fill('30');
   await page.locator('#ksDashHead').fill('30');
   await page.locator('#ks42704IncludeCold').check();
@@ -320,9 +321,9 @@ async function quickSelectionTests(page){
   assert(!(await page.locator('#ksV39442Results').innerText()).includes('Engine'));
   await firstEs.getByText('Cold Item',{exact:true}).waitFor();
   const pumpName=await firstEs.locator('.ks39442-model-name b').textContent();
-  await page.evaluate(model=>{window.KEYSUITE_SECURE_DATA={esProducts:[{
+  await page.evaluate(model=>{KeySuitePricing.syncPriceListSettings({esProducts:[{
     id:model,model,variants:[{material:'CI / SS / SS / MS',priceUsd:450,rarity:'many'}]
-  }]};},pumpName);
+  }]});},pumpName);
   await page.locator('#ksDashSelect').click();
   await firstEs.getByText('Cold Item',{exact:true}).waitFor({state:'hidden'});
   await grid.locator('[data-pref-key="bgr|ES"]').uncheck();
@@ -334,8 +335,7 @@ async function quickSelectionTests(page){
   await result.waitFor({timeout:15000});
   assert(await result.getByText('Cold Item',{exact:true}).isVisible());
   await page.evaluate(()=>{
-    window.KeySuiteHSC={findPrice:(id,material)=>id==='hsc-250-200-520'&&material==='CI / SS / SS / MS'
-      ?{calc:{sourcePrice:4954,sourceCurrency:'USD',rarity:'many'}}:null};
+    window.KeySuiteHSC={hasSourcePrice:(id,material)=>id==='hsc-250-200-520'&&material==='CI / SS / SS / MS'};
   });
   for(const enabled of [false,true]){
     await page.locator('#ks42704IncludeCold').setChecked(enabled);
@@ -343,6 +343,43 @@ async function quickSelectionTests(page){
     await result.waitFor({timeout:15000});
     assert.equal(await result.getByText('Cold Item',{exact:true}).count(),0);
   }
+  await grid.locator('[data-pref-key="bgr|HSC"]').uncheck();
+  await grid.locator('[data-pref-key="bgr|CHC_G2"]').check();
+  await page.locator('#ksDashFlow').fill('32');
+  await page.locator('#ksDashHead').fill('48');
+  await page.evaluate(()=>{
+    const customer={id:'fixture',pricingCategoryId:'usd-only'};
+    window.KeySuiteApp={getPricingCustomer:()=>customer};
+    KeySuitePricing.syncPriceListSettings({
+      categories:[{id:'usd-only',productRules:{CHC_G2:{currencies:['USD'],margin:.15}}}],
+      products:['CHC 32-40','CHC 32-40-2'].map(model=>({id:model,model,pricesByCurrency:{RMB:{CHC:3468}}}))
+    });
+  });
+  const chc=page.locator('#ksV39442Results .ks39442-model-name b');
+  let hotOrder;
+  for(const enabled of [true,false]){
+    await page.locator('#ks42704IncludeCold').setChecked(enabled);
+    await page.locator('#ksDashSelect').click();
+    for(const model of ['CHC 32-40','CHC 32-40-2']){
+      const result=chc.getByText(model,{exact:true});
+      await result.waitFor({timeout:20000});
+      assert.equal(await result.locator('..').getByText('Cold Item',{exact:true}).count(),0);
+    }
+    const models=await chc.allTextContents();
+    if(enabled){
+      assert(models.length>2);
+      assert(await page.locator('#ksV39442Results').getByText('Cold Item',{exact:true}).count()>0);
+      hotOrder=models.filter(name=>['CHC 32-40','CHC 32-40-2'].includes(name));
+    }else assert.deepEqual(models,hotOrder);
+  }
+  assert.equal(await page.evaluate(()=>KeySuitePricing.findPrice('CHC 32-40')),null);
+  console.log('PASS CHC C6 at 32 m³/h @ 48 m with RMB prices and USD-only customer, both checkbox settings, no automatic costing.');
+  await grid.locator('[data-pref-key="bgr|CHC_G2"]').uncheck();
+  await grid.locator('[data-pref-key="bgr|HSC"]').check();
+  await page.locator('#ksDashFlow').fill('800');
+  await page.locator('#ksDashHead').fill('85');
+  await page.locator('#ksDashSelect').click();
+  await result.waitFor({timeout:15000});
   await page.evaluate(()=>{
     window.KeySuiteApp={showPage:id=>{
       document.querySelector('.page.active')?.classList.remove('active');
@@ -603,7 +640,7 @@ async function productTests(page) {
   await hscFrame.evaluate(()=>{$('flow').value='800';$('head').value='85';run();});
   if(correctiveOutput)await page.screenshot({path:path.join(correctiveOutput,'HSC-Selection-after.png')});
   await page.evaluate(()=>KeySuiteApp.showPage('selectorEs'));
-  const esFrame=page.frame({url:/selector-es\/index.html\?v=50111$/});
+  const esFrame=await (await page.locator('#selectorEsFrame').elementHandle()).contentFrame();
   assert(esFrame);
   await esFrame.evaluate(()=>{$('flow').value='30';$('head').value='30';run();});
   if(correctiveOutput)await page.screenshot({path:path.join(correctiveOutput,'ES-Selection-reference.png')});

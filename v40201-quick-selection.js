@@ -155,65 +155,31 @@ function priceModelKey(value,family=''){
   if(upper(family)==='CHC')text=text.replace(/^CHC[SN]\b/i,'CHC');
   return text.toLowerCase();
 }
-function dashboardPriceAvailable(e,data){
-  const secure=window.KEYSUITE_SECURE_DATA||{},pricing=window.KeySuitePricing;
-  const family=upper(e?.family),group=normalizeGroup(e?.productGroup||family);
-  const model=data?.base_model||data?.model;
-  const wanted=priceModelKey(model,family);
-  const customer=window.KeySuiteApp?.getPricingCustomer?.();
-  const category=customer&&(secure.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
-  const options={customer,v391_brand_id:e?.brand?.id,keysuite_product_group_code:group,
-    generation_code:chcGeneration(e),bareShaft:true};
-  const material=data?.keysuite_material||data?.material||data?.variant;
-  const matched=pool=>(pool||[]).find(x=>[x.model,x.base_model,x.id].some(v=>priceModelKey(v,family)===wanted));
-  let found, catalogue;
-  if(family==='HSC'){
-    const id=data.hsc_product_id||model,configuration=material||'CI / SS / SS / MS';
-    found=window.KeySuiteHSC?.findPrice(id,configuration,options);
-    if(!found&&!category?.productRules?.HSC?.currencies?.length)
-      return window.KeySuiteHSC?.hasCataloguePrice?.(id,configuration)===true;
-  }else if(family==='ES'){
-    catalogue=matched(secure.esProducts);
-    found=catalogue&&pricing?.findEsPrice(catalogue.id,material||'CI / SS / SS / MS',options);
-  }else if(family==='ISO'){
-    catalogue=window.KeySuiteISO?.findProduct?.(model);
-    found=catalogue&&window.KeySuiteISO?.findPrice(catalogue.id,material||'CI / SS / SS / MS',options);
-  }else if(family==='CHC'){
-    catalogue=matched(group==='CHC_G1'?secure.chcG1Products:secure.products);
-    found=pricing?.findPrice(model,options);
-  }else if(family==='BFI'){
-    catalogue=matched(secure.bfiProducts);
-    found=pricing?.findBfiPrice(model,data.motor_phase||'3Ph',{...options,material});
-  }else if(family==='BGF'){
-    found=pricing?.findBgfPrice(model,options);
-  }else if(family==='CR'){
-    found=pricing?.findCrPrice(model,options);
-  }else if(family==='KV'){
-    found=pricing?.findKvPrice(model,{...options,material:material||'KV'});
-  }else if(family==='BSW'){
-    found=window.KeySuiteBSW?.findPrice(model,{...options,variant:material});
-  }else if(typeof data?.price_available==='boolean'){
-    return data.price_available;
-  }
-  const calc=found?.calc;
-  if(!calc&&!category){
-    if(typeof data?.price_available==='boolean')return data.price_available;
-    const positive=value=>value!=null&&Number(value)>0;
-    const configurationKey=value=>upper(value).replace(/[^A-Z0-9]/g,'');
-    const configuration=configurationKey(material);
-    const materialMatches=key=>!configuration||configurationKey(key)===configuration;
-    return (catalogue?.variants||[]).some(v=>materialMatches(v.material)&&[v.priceUsd,v.priceRmb,v.priceMyr].some(positive))||
-      Object.values(catalogue?.pricesByCurrency||{}).some(book=>
-        Object.entries(book||{}).some(([key,value])=>materialMatches(key)&&positive(value)));
-  }
-  return Number(calc?.sourcePrice)>0||(calc?.sourceCurrency==='STOCK'&&calc?.sourcePrice===0);
+function dashboardPriceAvailable(entry,item,selection){
+  const family=upper(entry.family);
+  const material=selectedMaterial(item)||selectedMaterial(selection);
+  return window.KeySuitePricing?.hasPumpSource(family,item.base_model||item.model,{
+    material,
+    generation_code:chcGeneration(entry),
+    productId:item.hsc_product_id||item.es_product_id||item.iso_product_id,
+    phase:item.motor_phase??selection.motor_phase,
+    variant:item.variant,
+    floatSwitch:item.float_switch??selection.float_switch
+  })===true;
 }
+const selectedMaterial=item=>item?.keysuite_material||item?.material_variant||item?.material||item?.variant;
 function applyDashboardStockPriority(e,data,includeColdItems=false){
   if(!data)return null;
   const all=[data,...(Array.isArray(data.alternatives)?data.alternatives:[])],seen=new Set(),tagged=[];
-  all.forEach(item=>{const key=priceModelKey(item?.base_model||item?.model,e?.family);if(!key||seen.has(key))return;seen.add(key);const priced=dashboardPriceAvailable(e,item);tagged.push({...item,price_available:priced,stock_status:priced?'hot':'cold'})});
-  const hot=tagged.filter(x=>x.price_available),cold=tagged.filter(x=>!x.price_available),visible=includeColdItems?[...hot,...cold]:(hot.length?hot:cold);
-  if(includeColdItems)return tagged.length?{...tagged[0],alternatives:tagged.slice(1)}:null;
+  all.forEach(item=>{
+    const model=priceModelKey(item?.base_model||item?.model,e?.family);
+    const key=[model,selectedMaterial(item)||selectedMaterial(data),item?.motor_phase??data.motor_phase,item?.float_switch??data.float_switch].join('|');
+    if(!model||seen.has(key))return;
+    seen.add(key);
+    const priced=dashboardPriceAvailable(e,item,data);
+    tagged.push({...item,price_available:priced,stock_status:priced?'hot':'cold'});
+  });
+  const hot=tagged.filter(x=>x.price_available),visible=includeColdItems||!hot.length?tagged:hot;
   if(!visible.length)return null;
   return {...visible[0],alternatives:visible.slice(1)};
 }
@@ -444,8 +410,7 @@ async function processNext(requestId){if(state.pending?.requestId!==requestId)re
   const req=state.pending;
   // BSV has catalogue specifications but no verified hydraulic dataset in this build.
   const results=e.family==='G'?window.KeySuiteGPerformance?.dutyMatches(window.KeySuiteG?.models()||[],req.flowM3h,req.headM)||[]:[];
-  const candidates=results.map(p=>({model:p.model,motor_kw:p.kw,pole:p.pole,motor_efficiency_class:'IE1',
-    price_available:!window.KeySuitePricing?.gPriceProblem?.(p.id,window.KeySuitePricing?.findGPrice?.(p.id))}));
+  const candidates=results.map(p=>({model:p.model,motor_kw:p.kw,pole:p.pole,motor_efficiency_class:'IE1'}));
   const data=candidates.length?applyDashboardStockPriority(e,{...candidates[0],alternatives:candidates.slice(1)},req.includeColdItems):null;
   state.responded[key]=true;
   state.results[key]={suitable:!!data,data};

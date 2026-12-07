@@ -825,9 +825,17 @@ function keybfiPriceCatalogue(){
 }
 function keybfiBasePriceModel(value){return String(value||'').trim().replace(/[TE]+$/i,'').toLowerCase()}
 function keybfiHasInputPrice(value){
- const wanted=keybfiBasePriceModel(value?.model||value),row=keybfiPriceCatalogue().find(x=>keybfiBasePriceModel(x?.model||x?.id)===wanted);if(!row)return false;
- const books=row.pricesByCurrency&&typeof row.pricesByCurrency==='object'?row.pricesByCurrency:{};
- return Object.values(books).some(book=>book&&typeof book==='object'&&Object.values(book).some(price=>Number(price)>0));
+ const model=value?.model||value,phase=motorPhase.value||'3Ph';
+ const material=keybfiMaterialCode(document.getElementById('pumpMaterial')?.value);
+ try {
+   const pricing=window.parent?.KeySuitePricing;
+   if(pricing?.hasPumpSource)return pricing.hasPumpSource('BFI',model,{material,phase});
+ } catch (_) { /* Standalone or cross-origin selector. */ }
+ const wanted=keybfiBasePriceModel(model),row=keybfiPriceCatalogue().find(x=>keybfiBasePriceModel(x?.model||x?.id)===wanted);
+ const book=material==='SS316'?row?.bfinPricesByCurrency:row?.pricesByCurrency;
+ return ['USD','RMB','MYR'].some(currency=>{
+   const price=Number(book?.[currency]?.[phase]);return Number.isFinite(price)&&price>0;
+ });
 }
 function keybfiApplyStockPriority(candidates,hotAlreadyAvailable=false){
  const rows=Array.isArray(candidates)?candidates.filter(Boolean):[],hot=rows.filter(keybfiHasInputPrice),cold=rows.filter(x=>!keybfiHasInputPrice(x));

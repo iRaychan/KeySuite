@@ -6,10 +6,6 @@
    const data=window.KEYSUITE_SECURE_DATA,client=window.KeySuiteAuth?.getClient?.();
    const generation=++request;
    if(!data||!client)return;
-   if(!data.categories?.some(c=>Object.values(c.productRules||{}).some(r=>r.currencies?.includes('STOCK')))){
-     snapshots.delete(data);
-     return;
-   }
    try {
      const result=await client.rpc('keysuite_quotation_costs_v50088');
      if(generation!==request||data!==window.KEYSUITE_SECURE_DATA)return;
@@ -17,7 +13,7 @@
      snapshots.set(data,{rows:result.data,at:Date.now()});
    }catch{if(generation===request)snapshots.delete(data);}
  }
- function lookup(family,variant,options){
+ function lookup(family,variant,options,brandId,{requireAvailable=false}={}){
    const snapshot=snapshots.get(window.KEYSUITE_SECURE_DATA);
    if(!snapshot||Date.now()-snapshot.at>30000)return null;
    const code=family==='CHC'?'CHC_G2':family;
@@ -26,6 +22,7 @@
      (options.stockProductId?r.item_key===code+':'+options.stockProductId:
        r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:!!options.stockConfigurationId))&&
      (!options.stockConfigurationId||options.stockConfigurationId===r.id)&&
+     (!requireAvailable||Number(r.available)>0&&(options.stockConfigurationId||r.variant_only))&&
      (!['B','BCP','BGJ','ENGINE','HSC'].includes(code)||Number(r.available)>0&&(options.stockConfigurationId||r.variant_only)));
    if(!matches.length||new Set(matches.map(row=>row.item_key)).size!==1)return null;
    const priced=matches.filter(row=>row.cost!=null);
