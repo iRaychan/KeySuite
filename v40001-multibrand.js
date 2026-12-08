@@ -1368,9 +1368,8 @@
     refreshNavigationForCustomer();
   });
   window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>{
-    const cid=String(event?.detail?.customerId||navigationCustomerId()||'');
-    refreshNavigationForCustomer();
-    if(cid)ensureNavigationCustomerPreference(cid,true).then(refreshNavigationForCustomer);
+    if(event.detail?.customerId)return; // The preference event refreshes navigation after the secure read.
+    setTimeout(()=>{if(!navigationCustomerId())refreshNavigationForCustomer()},0);
   });
   // Price Preference is now the Customer Brand/Series assignment source for the Left Panel.
   window.addEventListener('KEYSUITE_CUSTOMER_BRAND_PREFERENCE_CHANGED',event=>{

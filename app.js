@@ -505,29 +505,71 @@ async function saveQuoteRemote(q,{quiet=false}={}){
 }
 
 function purgeDeletedQuoteCaches(id,no=''){
- const logical=String(id||''),canonicalNo=canonicalQuotationNumber(no),keep=q=>String(q?.id||'')!==logical&&(!canonicalNo||canonicalQuotationNumber(q?.no)!==canonicalNo);
+ const logical=String(id||''),canonicalNo=canonicalQuotationNumber(no);
+ const keep=q=>String(q?.id||'')!==logical||(canonicalNo&&canonicalQuotationNumber(q?.no)!==canonicalNo);
+ const scope=quotationHistoryApi().identity();
+ const tombstones=historyDeletionTombstones.get(scope)||[];
+ tombstones.push({id:logical,number:canonicalNo});
+ historyDeletionTombstones.set(scope,tombstones);
  const local=store.get('ks_quotes',[]),backup=store.get(QUOTATION_BACKUP_KEY,[]);
  if(Array.isArray(local))store.set('ks_quotes',local.filter(keep));
  if(Array.isArray(backup))store.set(QUOTATION_BACKUP_KEY,backup.filter(keep));
  const summaryKey=`ks_history_summary_v50087:${currentCompanyId()}|${currentEmail()}`,summary=store.get(summaryKey,[]);if(Array.isArray(summary))store.set(summaryKey,summary.filter(keep));
  if(Array.isArray(secureQuotes))secureQuotes=secureQuotes.filter(keep);
+ const history=historyServerState();
+ if(history){
+  const deleted=[...history.rows,...history.recent].find(q=>!keep(q));
+  history.rows=history.rows.filter(keep);
+  history.recent=history.recent.filter(keep);
+  if(deleted){history.metrics.count=Math.max(0,history.metrics.count-1);history.metrics.value-=Number(deleted.total)||0}
+ }
  return keep
 }
-async function deleteQuoteRemote(id,metadata={}){
+const historyDeletes=new Set(),uncertainHistoryDeletes=new Set(),historyDeletionTombstones=new Map();
+async function deleteQuoteRemote(id,targetNo){
  const client=quotationClient();if(!client||quotationSyncMode!=='supabase')throw new Error('Secure history must be available before deleting.');
- const quote=metadata.quote||quotes().find(q=>String(q.id)===String(id));
- const targetNo=canonicalQuotationNumber(metadata.no||quote?.no);
- const result=await client.rpc('keysuite_delete_quotation_v42502',{p_company_id:currentCompanyId(),p_logical_id:String(id),p_legacy_id:String(quote?.remoteStorageId||id),p_quotation_no:targetNo});
- if(result.error)throw result.error;
- purgeDeletedQuoteCaches(id,targetNo);await loadSecureQuotes();
+ const scope=quotationHistoryApi().identity(),key=`${scope}|${id}|${targetNo}`;
+ const args={p_company_id:currentCompanyId(),p_id:String(id),p_no:targetNo};
+ const assertScope=()=>{if(scope!==quotationHistoryApi().identity())throw new Error('The signed-in quotation account changed.')};
+ const reconcile=async()=>{
+  assertScope();
+  const {data,error}=await client.rpc('keysuite_history_has_quote_v50113',args);
+  if(error)throw error;
+  assertScope();
+  if(typeof data!=='boolean')throw new Error('Unable to verify whether the quotation still exists.');
+  uncertainHistoryDeletes.delete(key);
+  return data;
+ };
+ if(uncertainHistoryDeletes.has(key)&&!await reconcile()){purgeDeletedQuoteCaches(id,targetNo);return}
+ try{
+  const {data,error}=await client.rpc('keysuite_delete_quotation_v50113',args);
+  if(error)throw error;
+  assertScope();
+  if(!(Number(data)>0))throw new Error('The database did not confirm deletion of this quotation.');
+ }catch(error){
+  const code=String(error?.code||'');
+  const network=!code&&/abort|network|fetch|connection|timed out|gateway/i.test(String(error?.message||error));
+  if(!network&&!['504','502','503'].includes(code))throw error;
+  uncertainHistoryDeletes.add(key);
+  let exists;
+  try{exists=await reconcile()}catch(check){throw new Error(`${error.message||error}. Deletion is unconfirmed: ${check.message||check}`)}
+  if(exists)throw error;
+ }
+ assertScope();
+ purgeDeletedQuoteCaches(id,targetNo);
 }
 function cachedQuotationRows(){const backup=store.get(QUOTATION_BACKUP_KEY,[]),legacyBackup=store.get('ks_quotes_backup_v236',[]),local=store.get('ks_quotes',[]),rows=[...(Array.isArray(backup)?backup:[]),...(Array.isArray(legacyBackup)?legacyBackup:[]),...(Array.isArray(local)?local:[])];return dedupeQuotationRows(rows).rows}
 async function loadSecureQuotes(){
  const serial=++historyRequestSerial,scope=`${currentCompanyId()}|${currentEmail()}`,client=quotationClient();quotationHistoryLoading=true;renderQuotationHistoryNotice();renderHistoryPagination();
+ const priorDeletes=(historyDeletionTombstones.get(scope)||[]).length;
  try{
   if(!client)throw new Error('Secure quotation connection is unavailable.');
   const result=await quotationHistoryApi().load(quotationHistoryFilters(),historyCursor);
   if(!result||serial!==historyRequestSerial||scope!==`${currentCompanyId()}|${currentEmail()}`)return secureQuotes;
+  const deleted=(historyDeletionTombstones.get(scope)||[]).slice(priorDeletes);
+  const keep=row=>!deleted.some(target=>target.id===String(row.id)&&target.number===canonicalQuotationNumber(row.no));
+  result.rows=result.rows.filter(keep);
+  result.recent=result.recent.filter(keep);
   quotationSyncMode='supabase';quotationSyncError='';
   const documents=(historyLoadedScope===scope?secureQuotes||[]:[]).filter(q=>!q.summaryOnly&&visibleQuotationRows([q]).length);historyLoadedScope=scope;
   const fullIds=new Set(documents.map(q=>String(q.id)));
@@ -800,14 +842,14 @@ function syncStartCustomer(customerId){
  const id=customerId===undefined?($('qCustomer')?.value||quotationPricingCustomerId||''):String(customerId||'');
  hidden.value=id;
  if($('qCompanyChoice'))$('qCompanyChoice').value=customerCompanyGroup(id)?.key||'';
- if(String(window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__??'')!==id){
-   window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__=id;
-   try{window.dispatchEvent(new CustomEvent('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',{detail:{customerId:id}}))}catch(_){}
- }
  const customer=customers().find(x=>x.id===id),status=$('startCustomerStatus'),search=$('startCustomerSearch');
  if(search)search.value=customer?.company||'';
  refreshStartContacts(id,$('qContact')?.value||'');
  if(status)status.textContent=customer?'Linked with Quotation':'No customer selected';updateDashboardStartSummary();
+ if(String(window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__??'')!==id){
+   window.__KEYSUITE_LAST_DASHBOARD_CUSTOMER_ID__=id;
+   window.dispatchEvent(new CustomEvent('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',{detail:{customerId:id}}));
+ }
 }
 function syncStartContact(){
  const select=$('startContact');if(!select)return;
@@ -838,7 +880,7 @@ async function switchDashboardCustomer(customerId){
    }
    if(!await saveQuote({silent:true})){syncStartCustomer(currentId);return false}
  }
- newQuote();applyQuotationCustomerSelection(nextId);
+ newQuote({nextCustomerId:nextId});applyQuotationCustomerSelection(nextId,{refreshPrices:false});
  const next=customers().find(x=>x.id===nextId);
  if(next&&$('startCustomerStatus'))$('startCustomerStatus').textContent=`New quotation started for ${next.company}`;
  return true;
@@ -1720,21 +1762,33 @@ function loadQuote(id){
  loadQuotationAdjustments(q.adjustments);
  const items=q.items?.length?q.items:[{model:q.model||'',qty:q.qty||1,unitPrice:q.unitPrice||0,description:q.description||''}];setQuoteItems(items);showPage('quotation');setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.(quotationPricingCustomerId,false);syncStartCustomer(quotationPricingCustomerId);updateQuotationStateUi()
 }
-function deleteQuote(id){if(!canDeleteQuotationHistory()){alert('Your role is not allowed to delete quotation history.');return}if(!confirm('Delete this quotation?'))return;const target=quotes().find(x=>String(x.id)===String(id)),targetNo=canonicalQuotationNumber(target?.no);deleteQuoteRemote(id,{quote:target,no:targetNo}).catch(error=>{console.error(error);alert(`Quotation could not be deleted from secure history: ${error.message||error}`);loadSecureQuotes()});refreshAll()}
-function newQuote(){
+async function deleteQuote(id,button){
+ if(!canDeleteQuotationHistory()){alert('Your role is not allowed to delete quotation history.');return}
+ const row=filteredQuotes().find(q=>String(q.id)===String(id));
+ const number=canonicalQuotationNumber(row?.no);
+ if(!number||historyDeletes.has(id)||!confirm('Delete this quotation?'))return;
+ historyDeletes.add(id);
+ button.disabled=true;button.textContent='Deleting…';
+ try{await deleteQuoteRemote(id,number)}
+ catch(error){alert(`Quotation could not be deleted from secure history: ${error.message||error}`)}
+ finally{historyDeletes.delete(id);refreshQuotes()}
+}
+function newQuote({nextCustomerId=''}={}){
  quotationSessionId=newUuid();window.KeySuiteAssembly?.resetForNewQuotation?.();window.KeySuiteTemplates?.resetSelection?.();
  editingQuoteId=null;quotationStatus='new';quotationRevisionOf='';quotationRevisionRootId='';quotationRevisionNumber=0;quotationAudit=[];quotationPricingCustomerId='';quotationPricingCustomerSnapshot=null;
  $('preparedBy').value=currentProfile().display_name||currentAccess().display_name||'';$('preparedByDesignation').value=currentProfile().designation||'';window.ksSignatoryName=currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=currentProfile().signature_image||'';
  quotationReferenceAllocated=false;lockedQuotePrefix=assignedQuotationPrefix();quoteNumberSuffix='';setQuoteNoValue('');$('qDate').value=new Date().toISOString().slice(0,10);assignNewQuotationReference();$('qRevisionDate').value='';$('showRevision').checked=false;$('qDocumentType').value='Quotation';$('project').value='';$('project2').value='';syncProjectFields('quotation');$('customerReference').value='';$('delivery').value='Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value='';$('validity').value='14 days';$('priceBasis').value='Ex - K.L. only, nett in Ringgit Malaysia.';$('remarks').value='';
  loadQuotationAdjustments();
  setQuoteItems([{}]);$('qCustomer').value='';$('qContact').innerHTML='<option value="">Select contact person</option>';$('qContactInfo').textContent='-';$('payment').value='Cash before delivery';if($('qPrintedCompany'))$('qPrintedCompany').value='';if($('qPrintedContact'))$('qPrintedContact').value='';
- calcTotal();updateCustomerSummary();setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.('',false);syncStartCustomer('');applyQuotationTemplateDefaults(window.KeySuiteTemplates?.getSelectedSnapshot?.(),true);updateQuotationStateUi();
+ calcTotal();updateCustomerSummary();setQuoteCustomerCollapsed(true);
+ if(!nextCustomerId){window.KeySuitePricing?.selectCustomer?.('',false);syncStartCustomer('')}
+ applyQuotationTemplateDefaults(window.KeySuiteTemplates?.getSelectedSnapshot?.(),true);updateQuotationStateUi();
 }
 function quoteDisplayCustomerName(q){return q.printedCompany||q.customerName||q.customer_name||q.company||customerName(q.customerId)||q.pricingCustomerSnapshot?.company||customerName(q.pricingCustomerId)||''}
 function refreshQuotes(){
  const all=quotes();populateQuotationHistoryFilters(all);const arr=filteredQuotes(all),showUser=canManageQuotationHistory(),canDelete=canDeleteQuotationHistory(),userHead=$('historyUserHead');if(userHead)userHead.style.display=showUser?'table-cell':'none';
- $('quoteRows').innerHTML=arr.map(q=>{const itemCount=q.itemCount??(q.items?.length||1),userCell=showUser?`<td>${esc(quoteCreatorName(q))}</td>`:'',sealed=String(q.status||'').toLowerCase()==='sealed',pdf=sealed?`<button class="btn quotation-history-pdf" data-pdf-q="${esc(q.id)}" title="PDF — sealed quotation">PDF</button>`:'',del=canDelete?`<button class="btn danger" data-del-q="${esc(q.id)}">Delete</button>`:'';return `<tr><td>${esc(q.no)}</td><td>${esc(quotationHistoryDate(q))}${q.revisionOf||quoteRevisionNumberFromNo(q.no)?`<small style="display:block">Original: ${esc(q.originalDate||q.date)}</small>`:''}</td><td>${esc(q.documentType||'Quotation')}</td><td>${esc(quoteDisplayCustomerName(q))}</td>${userCell}<td>${itemCount}</td><td>${money(q.total)}</td><td><div class="quotation-history-actions"><span class="quotation-history-pdf-slot">${pdf}</span><button class="btn secondary" data-open-q="${esc(q.id)}">Open</button>${del}</div></td></tr>`}).join('')||`<tr><td colspan="${showUser?8:7}" class="muted">No quotations match the selected filters.</td></tr>`;
- document.querySelectorAll('[data-open-q]').forEach(b=>b.onclick=()=>{if(quotationSyncMode==='supabase')ensureHistoryDocument(b.dataset.openQ).then(q=>loadQuote(q.id)).catch(e=>alert(e.message||e));else loadQuote(b.dataset.openQ)});document.querySelectorAll('[data-pdf-q]').forEach(b=>b.onclick=()=>openHistoryQuotationPdf(b.dataset.pdfQ));document.querySelectorAll('[data-del-q]').forEach(b=>b.onclick=()=>deleteQuote(b.dataset.delQ));
+ $('quoteRows').innerHTML=arr.map(q=>{const itemCount=q.itemCount??(q.items?.length||1),userCell=showUser?`<td>${esc(quoteCreatorName(q))}</td>`:'',sealed=String(q.status||'').toLowerCase()==='sealed',pdf=sealed?`<button class="btn quotation-history-pdf" data-pdf-q="${esc(q.id)}" title="PDF — sealed quotation">PDF</button>`:'',del=canDelete?`<button class="btn danger" data-del-q="${esc(q.id)}"${historyDeletes.has(String(q.id))?' disabled':''}>${historyDeletes.has(String(q.id))?'Deleting…':'Delete'}</button>`:'';return `<tr><td>${esc(q.no)}</td><td>${esc(quotationHistoryDate(q))}${q.revisionOf||quoteRevisionNumberFromNo(q.no)?`<small style="display:block">Original: ${esc(q.originalDate||q.date)}</small>`:''}</td><td>${esc(q.documentType||'Quotation')}</td><td>${esc(quoteDisplayCustomerName(q))}</td>${userCell}<td>${itemCount}</td><td>${money(q.total)}</td><td><div class="quotation-history-actions"><span class="quotation-history-pdf-slot">${pdf}</span><button class="btn secondary" data-open-q="${esc(q.id)}">Open</button>${del}</div></td></tr>`}).join('')||`<tr><td colspan="${showUser?8:7}" class="muted">No quotations match the selected filters.</td></tr>`;
+ document.querySelectorAll('[data-open-q]').forEach(b=>b.onclick=()=>{if(quotationSyncMode==='supabase')ensureHistoryDocument(b.dataset.openQ).then(q=>loadQuote(q.id)).catch(e=>alert(e.message||e));else loadQuote(b.dataset.openQ)});document.querySelectorAll('[data-pdf-q]').forEach(b=>b.onclick=()=>openHistoryQuotationPdf(b.dataset.pdfQ));document.querySelectorAll('[data-del-q]').forEach(b=>b.onclick=()=>deleteQuote(b.dataset.delQ,b));
  $('recentQuotes').innerHTML=(historyServerState()?.recent||all.slice().sort(compareQuotationHistoryNewest).slice(0,5)).map(q=>{const first=q.items?.[0]?.model||q.model||'';return `<tr><td>${esc(q.no)}</td><td>${esc(quoteDisplayCustomerName(q))}</td><td>${esc(first)}</td><td>${money(q.total)}</td><td>${esc(q.documentType||'Quotation')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">No quotations yet.</td></tr>';
  if($('mCustomers'))$('mCustomers').textContent=customers().length;if($('mQuotes'))$('mQuotes').textContent=historyServerState()?.metrics?.count??all.length;if($('mValue'))$('mValue').textContent=money(historyServerState()?.metrics?.value??all.reduce((sum,q)=>sum+q.total,0));if($('mPending'))$('mPending').textContent=historyServerState()?.metrics?.count??all.length;renderQuotationHistoryNotice();renderHistoryPagination();
 }

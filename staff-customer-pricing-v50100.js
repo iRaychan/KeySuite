@@ -44,15 +44,27 @@
   };
 
   let pending;
-  function refreshLiveCustomer(id) {
+  async function refreshLiveCustomer(id) {
     const customer=window.KeySuiteApp?.getCustomerById?.(id);
-    if(customer?.staffPricingMode!=='live'||pending)return;
-    pending=refresh(id).catch(error=>console.warn('Staff customer pricing refresh failed',error))
-      .finally(()=>{pending=null;});
+    if(customer?.staffPricingMode!=='live')return;
+    const client=window.KeySuiteAuth?.getClient?.(),secure=window.KEYSUITE_SECURE_DATA;
+    if(!client||!secure)throw new Error('Secure customer pricing is unavailable.');
+    if(pending?.client===client&&pending?.secure===secure)return pending.task;
+    const task=(async()=>{
+      const [{data,error}]=await Promise.all([client.rpc('keysuite_get_customer_pricing_v222'),window.KeySuiteCustomerStore.load()]);
+      if(error)throw error;
+      if(window.KEYSUITE_SECURE_DATA!==secure||window.KeySuiteAuth?.getClient?.()!==client)throw new Error('The signed-in account changed.');
+      const customerPricingRows=window.KeySuiteCustomerSettings.normalizeRows(data);
+      secure.customerPricingRows=customerPricingRows;
+      window.KeySuitePricing.syncPriceListSettings({customerPricingRows,customerPricing:null});
+    })();
+    pending={client,secure,task};
+    try{await task}finally{if(pending?.task===task)pending=null}
   }
-  window.addEventListener('focus',()=>refreshLiveCustomer(window.KeySuiteApp?.getPricingCustomerId?.()));
+  window.KeySuiteStaffCustomerPricing.refreshLiveCustomer=refreshLiveCustomer;
+  const report=error=>console.warn('Staff customer pricing refresh failed',error);
+  window.addEventListener('focus',()=>refreshLiveCustomer(window.KeySuiteApp?.getPricingCustomerId?.()).catch(report));
   window.addEventListener('KEYSUITE_ROLE_PRICE_SCOPE_CHANGED',()=>{
-    refreshLiveCustomer(document.getElementById('companySettingsCompanySelect')?.value||window.KeySuiteApp?.getPricingCustomerId?.());
+    refreshLiveCustomer(document.getElementById('companySettingsCompanySelect')?.value||window.KeySuiteApp?.getPricingCustomerId?.()).catch(report);
   });
-  window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>refreshLiveCustomer(event.detail?.customerId));
 })();

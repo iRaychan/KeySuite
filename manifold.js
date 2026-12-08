@@ -29,7 +29,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const money=value=>`RM ${Number(value||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   const validCurrency=value=>['USD','RMB','MYR'].includes(String(value||'').toUpperCase())?String(value).toUpperCase():'MYR';
-  const validRarity=value=>['many','common','rare'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
+  const validRarity=value=>['many','common','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
   const fieldFor=currency=>({USD:'priceUsd',RMB:'priceRmb',MYR:'priceMyr'})[validCurrency(currency)];
   const products=section=>(secureData.manifoldProducts||[]).filter(row=>row.section===section).sort((a,b)=>Number(a.source_row||0)-Number(b.source_row||0));
   const permissionLevel=()=>window.KeySuitePermissions?.level?.('manage_price_list',String(access?.role||window.KEYSUITE_ACCESS?.role||'viewer').toLowerCase())||'none';
@@ -116,7 +116,7 @@
   function selectedConfig(){return {
     material:String($('manifoldMaterial')?.value||'GI').toUpperCase(),connection:normalizeConnection($('manifoldConnection')?.value||'FLANGE_16'),
     suctionDn:String($('manifoldSuctionDn')?.value||'DN25'),dischargeDn:String($('manifoldDischargeDn')?.value||'DN25'),
-    headerDn:String($('manifoldHeaderDn')?.value||''),pumpQty:Math.max(1,Math.min(6,Number($('manifoldPumpQty')?.value)||2)),tankSize:String($('manifoldTankSize')?.value||''),pumpFamily:'',rarity:validRarity($('manifoldRarity')?.value),options:getGlobalOptions()
+    headerDn:String($('manifoldHeaderDn')?.value||''),pumpQty:Math.max(1,Math.min(6,Number($('manifoldPumpQty')?.value)||2)),tankSize:String($('manifoldTankSize')?.value||''),pumpFamily:'',options:getGlobalOptions()
   }}
 
   function fallbackSizingDn(pumpDn,pumpQty){const values=SIZING_FALLBACK[String(pumpDn||'').toUpperCase()]||[];return String(values[Math.max(1,Math.min(6,Number(pumpQty)||1))-1]||'')}
@@ -141,30 +141,54 @@
     // accessory unit price x configured pump quantity. The result is then added on top of
     // the already-calculated Manifold base selling price; it never replaces that base price.
     const accessoryBreakdown={suctionStrainer:null,suctionFlexible:null,dischargeFlexible:null},accessoryQty=Math.max(1,Math.min(6,Number(config.pumpQty)||1)),accessoryDn=String(config.suctionDn||'DN25'),accessoryPriceCode=automaticAccessoryCode(config.material,config.pumpFamily,accessoryDn),accessoryConnection=automaticAccessoryConnection(config.pumpFamily,accessoryDn),strainerPriceCode=accessoryPriceCode,strainerConnection=accessoryConnection,flexiblePriceCode=accessoryPriceCode,flexibleConnection=accessoryConnection;
-    function accessoryEntry(section){const row=accessoryPriceMyr(rowBy(section,accessoryDn),accessoryPriceCode);return row?{...row,dn:accessoryDn,qty:accessoryQty,connection:accessoryConnection,unitMyr:Number(row.baseMyr||0),totalMyr:Number(row.baseMyr||0)*accessoryQty}:null}
+    function accessoryEntry(section){
+      const product=rowBy(section,accessoryDn),row=accessoryPriceMyr(product,accessoryPriceCode),rarity=validRarity(product?.rarity);
+      return row?{...row,rarity,dn:accessoryDn,qty:accessoryQty,connection:accessoryConnection,unitMyr:Number(row.baseMyr||0),totalMyr:Number(row.baseMyr||0)*accessoryQty}:null;
+    }
     if(opts.suctionStrainer){accessoryBreakdown.suctionStrainer=accessoryEntry('strainer');if(!accessoryBreakdown.suctionStrainer)missing.push(`Strainer ${accessoryDn} ${strainerPriceCode}`)}
     if(opts.suctionFlexible){accessoryBreakdown.suctionFlexible=accessoryEntry('flexible');if(!accessoryBreakdown.suctionFlexible)missing.push(`Flexible ${accessoryDn} ${flexiblePriceCode}`)}
     if(opts.dischargeFlexible){accessoryBreakdown.dischargeFlexible=accessoryEntry('flexible');if(!accessoryBreakdown.dischargeFlexible)missing.push(`Flexible ${accessoryDn} ${flexiblePriceCode}`)}
     const accessoryAddonMyr=Object.values(accessoryBreakdown).reduce((sum,row)=>sum+Number(row?.totalMyr||0),0);
 
-    const baseMissing=missing.filter(label=>!/^Flexible\b|^Strainer\b/i.test(label)),book={USD:{TOTAL:null},RMB:{TOTAL:null},MYR:{TOTAL:null}},parts={};
+    const baseMissing=missing.filter(label=>!/^Flexible\b|^Strainer\b/i.test(label)),book={USD:{TOTAL:null},RMB:{TOTAL:null},MYR:{TOTAL:null}},parts={},sourceParts={};
+    const baseRows=[branchSuction,branchDischarge,header,...(tankVariant?[tank]:[])];
+    const rarities=baseRows.map(row=>validRarity(row?.rarity));
+    const rarity=rarities.every(value=>value===rarities[0])?rarities[0]:'mixed';
     if(!baseMissing.length)['USD','RMB','MYR'].forEach(currency=>{
       const suction=priceOf(suctionVariant,currency),discharge=priceOf(dischargeVariant,currency),headerPrice=priceOf(headerVariant,currency),tankPrice=tankVariant?priceOf(tankVariant,currency):0;
       const required=[suction,discharge,headerPrice];if(tankVariant)required.push(tankPrice);if(required.some(value=>value===null))return;
       const branchPerPump=(suction+discharge)/2,branchTotal=branchPerPump*config.pumpQty,total=branchTotal+headerPrice+(tankPrice||0);
       book[currency].TOTAL=total;parts[currency]={suction,discharge,branchPerPump,branchTotal,header:headerPrice,tank:tankPrice||0,total};
+      sourceParts[currency]=[suction*config.pumpQty/2,discharge*config.pumpQty/2,headerPrice,...(tankVariant?[tankPrice]:[])].map((price,i)=>({price,rarity:rarities[i]}));
     });
     const basePriceable=Object.values(book).some(row=>row.TOTAL!==null&&Number.isFinite(Number(row.TOTAL))),accessoriesPriceable=!missing.some(label=>/^Flexible\b|^Strainer\b/i.test(label)),priceable=basePriceable&&accessoriesPriceable;
-    return {book,parts,pumpDn,manifoldDn,autoManifoldDn,branchCode:code,strainerPriceCode,strainerConnection,flexiblePriceCode,flexibleConnection,header,headerVariant,tank,tankVariant,options:opts,accessoryBreakdown,accessoryAddonMyr,missing,basePriceable,priceable};
+    return {book,parts,sourceParts,rarity,pumpDn,manifoldDn,autoManifoldDn,branchCode:code,strainerPriceCode,strainerConnection,flexiblePriceCode,flexibleConnection,header,headerVariant,tank,tankVariant,options:opts,accessoryBreakdown,accessoryAddonMyr,missing,basePriceable,priceable};
   }
 
   function findConfiguredPrice(config={},options={}){
     const normalized={material:String(config.material||'GI').toUpperCase(),connection:normalizeConnection(config.connection||'FLANGE_16'),suctionDn:String(config.suctionDn||'DN25'),dischargeDn:String(config.dischargeDn||'DN25'),headerDn:String(config.headerDn||''),pumpQty:Math.max(1,Math.min(6,Number(config.pumpQty)||2)),tankSize:String(config.tankSize||''),pumpFamily:normalizePumpFamily(config.pumpFamily),rarity:validRarity(config.rarity),options:normalizeOptions(config.options||getGlobalOptions())};
     const customer=options.customer||pricingCustomer(),category=options.category||categoryFor(customer);if(!customer||!category)return null;
     const source=sourceBook(normalized);if(!source?.priceable)return null;
-    const baseCalc=window.KeySuitePricing?.calculatePrice?.(source.book,'TOTAL',category,'MANIFOLD',{...options,customer,rarity:normalized.rarity,pricingMode:options.pricingMode||'quotation'});if(!baseCalc)return null;
-    const accessoryAddonMyr=Number(source.accessoryAddonMyr||0),baseManifoldFinalPrice=Number(baseCalc.finalPrice||0),calc={...baseCalc,baseManifoldFinalPrice,accessoryAddonMyr,beforeFuel:Number(baseCalc.beforeFuel??baseCalc.finalPrice)+accessoryAddonMyr,unroundedPrice:Number(baseCalc.unroundedPrice??baseManifoldFinalPrice)+accessoryAddonMyr,finalPrice:baseManifoldFinalPrice+accessoryAddonMyr};
+    normalized.rarity=source.rarity;
+    const baseCalc=calculateManifoldBase(source,category,customer,options);if(!baseCalc)return null;
+    // The accessory book stores selling add-ons. Keep Common at the saved price
+    // and apply the relative rarity factor without adding a second shared charge.
+    const accessories=Object.values(source.accessoryBreakdown).filter(Boolean);
+    for(const row of accessories){
+      if(row.rarity==='fixed')continue;
+      row.unitMyr=window.KeySuitePricing.accessoryRarityCost(row.unitMyr,row.rarity,category,'MANIFOLD','common');
+      row.totalMyr=row.unitMyr*row.qty;
+    }
+    const accessoryAddonMyr=accessories.reduce((sum,row)=>sum+row.totalMyr,0);
+    const displayRarity=accessories.some(row=>row.rarity!==source.rarity)?'mixed':source.rarity;
+    const baseManifoldFinalPrice=Number(baseCalc.finalPrice||0),calc={...baseCalc,rarity:displayRarity,baseManifoldFinalPrice,accessoryAddonMyr,beforeFuel:Number(baseCalc.beforeFuel??baseCalc.finalPrice)+accessoryAddonMyr,unroundedPrice:Number(baseCalc.unroundedPrice??baseManifoldFinalPrice)+accessoryAddonMyr,finalPrice:baseManifoldFinalPrice+accessoryAddonMyr};
     return {product:{id:'MANIFOLD-CALCULATOR',model:`${normalized.material} Manifold ${source.manifoldDn}`},material:'TOTAL',variant:'TOTAL',calc,category,customer,family:'MANIFOLD',configuration:normalized,source,sourceExtra:{configuration:normalized,base_manifold_price:baseManifoldFinalPrice,accessory_addon_myr:accessoryAddonMyr,accessory_breakdown:source.accessoryBreakdown}};
+  }
+  function calculateManifoldBase(source,category,customer,options){
+    return window.KeySuitePricing?.calculatePrice?.(source.book,'TOTAL',category,'MANIFOLD',{
+      ...options,customer,rarity:source.rarity==='mixed'?'many':source.rarity,
+      sourceParts:source.sourceParts,pricingMode:options.pricingMode||'quotation'
+    });
   }
 
   function connectionLabel(value){return ({THREAD_8:'Thread @ 10 Bar',FLANGE_16:'Flange @ 16 Bar',FLANGE_25:'Flange @ 25 Bar'})[normalizeConnection(value)]||value}
@@ -190,7 +214,7 @@
   }
   function itemFrom(found,options={}){
     const auto=!!options.auto,model=`Manifold ${dnInches(found.source.manifoldDn)}" · ${found.configuration.pumpQty} ${found.configuration.pumpQty===1?'Pump':'Pumps'} · ${connectionLabel(found.configuration.connection)}`;
-    return {model,bomDescription:model,description:description(found,{includeCw:!!options.includeCw}),qty:1,unitPrice:found.calc.finalPrice,pricingSource:{product_family:'MANIFOLD',product_id:'MANIFOLD-CALCULATOR',material:'TOTAL',variant:'TOTAL',rarity:found.calc.rarity,pricing_mode:found.calc.pricingMode||'quotation',customer_id:found.customer?.id||'',category_id:found.category?.id||'',source_currency:found.calc.sourceCurrency,currency_multiplier:found.calc.multiplier,source_price:found.calc.sourcePrice,base_myr:found.calc.baseMyr,margin:found.calc.margin,normal:found.calc.normal,rare:found.calc.rare,transport:found.calc.transport,commission:found.calc.commission,set_discount:found.calc.setDiscount,final_discount:found.calc.finalDiscount,include_commission:found.calc.includeCommission,include_set_discount:found.calc.includeSetDiscount,include_final_discount:found.calc.includeFinalDiscount,include_fuel_charge:found.calc.includeFuelCharge,distance_km:found.calc.distanceKm,fuel_price:found.calc.fuelPrice,fuel_base_price:found.calc.fuelBasePrice,fuel_efficiency:found.calc.fuelEfficiency,return_journey:found.calc.returnJourney,journey_multiplier:found.calc.journeyMultiplier,fuel_charge:found.calc.fuelCharge,unrounded_price:found.calc.unroundedPrice,calculated_price:found.calc.finalPrice,base_manifold_price:Number((found.calc.baseManifoldFinalPrice??found.calc.finalPrice)||0),accessory_addon_myr:Number(found.calc.accessoryAddonMyr||0),accessory_breakdown:found.source?.accessoryBreakdown||{},configuration:found.configuration,...(auto?{auto_sized_manifold:true}:{})},productFamily:'MANIFOLD',assemblyLevel:'SYSTEM_COMPONENT',assemblySection:'manifold',manifoldData:{...found.configuration,manifoldDn:found.source.manifoldDn,strainerConnection:found.source.strainerConnection,flexibleConnection:found.source.flexibleConnection,autoSelected:auto}};
+    return {model,bomDescription:model,description:description(found,{includeCw:!!options.includeCw}),qty:1,unitPrice:found.calc.finalPrice,pricingSource:{...window.KeySuitePricing.sourceSnapshot(found),product_family:'MANIFOLD',product_id:'MANIFOLD-CALCULATOR',material:'TOTAL',variant:'TOTAL',rarity:found.calc.rarity,pricing_mode:found.calc.pricingMode||'quotation',customer_id:found.customer?.id||'',category_id:found.category?.id||'',source_currency:found.calc.sourceCurrency,currency_multiplier:found.calc.multiplier,source_price:found.calc.sourcePrice,base_myr:found.calc.baseMyr,margin:found.calc.margin,normal:found.calc.normal,rare:found.calc.rare,transport:found.calc.transport,commission:found.calc.commission,set_discount:found.calc.setDiscount,final_discount:found.calc.finalDiscount,include_commission:found.calc.includeCommission,include_set_discount:found.calc.includeSetDiscount,include_final_discount:found.calc.includeFinalDiscount,include_fuel_charge:found.calc.includeFuelCharge,distance_km:found.calc.distanceKm,fuel_price:found.calc.fuelPrice,fuel_base_price:found.calc.fuelBasePrice,fuel_efficiency:found.calc.fuelEfficiency,return_journey:found.calc.returnJourney,journey_multiplier:found.calc.journeyMultiplier,fuel_charge:found.calc.fuelCharge,unrounded_price:found.calc.unroundedPrice,calculated_price:found.calc.finalPrice,base_manifold_price:Number((found.calc.baseManifoldFinalPrice??found.calc.finalPrice)||0),accessory_addon_myr:Number(found.calc.accessoryAddonMyr||0),accessory_breakdown:found.source?.accessoryBreakdown||{},configuration:found.configuration,...(auto?{auto_sized_manifold:true}:{})},productFamily:'MANIFOLD',assemblyLevel:'SYSTEM_COMPONENT',assemblySection:'manifold',manifoldData:{...found.configuration,manifoldDn:found.source.manifoldDn,strainerConnection:found.source.strainerConnection,flexibleConnection:found.source.flexibleConnection,autoSelected:auto}};
   }
   function unpricedItemFrom(config,source,options={}){
     const normalized={material:String(config.material||'GI').toUpperCase(),connection:normalizeConnection(config.connection||'FLANGE_16'),suctionDn:String(config.suctionDn||'DN25'),dischargeDn:String(config.dischargeDn||'DN25'),headerDn:String(config.headerDn||''),pumpQty:Math.max(1,Math.min(6,Number(config.pumpQty)||2)),tankSize:String(config.tankSize||''),pumpFamily:normalizePumpFamily(config.pumpFamily),rarity:validRarity(config.rarity),options:normalizeOptions(config.options||getGlobalOptions())};
@@ -200,7 +224,8 @@
   function buildConfiguredItem(config={},options={}){
     const found=findConfiguredPrice(config,options);if(found)return itemFrom(found,{includeCw:options.includeCw!==false,auto:!!options.auto});
     const normalized={material:String(config.material||'GI').toUpperCase(),connection:normalizeConnection(config.connection||'FLANGE_16'),suctionDn:String(config.suctionDn||'DN25'),dischargeDn:String(config.dischargeDn||'DN25'),headerDn:String(config.headerDn||''),pumpQty:Math.max(1,Math.min(6,Number(config.pumpQty)||2)),tankSize:String(config.tankSize||''),pumpFamily:normalizePumpFamily(config.pumpFamily),rarity:validRarity(config.rarity),options:normalizeOptions(config.options||getGlobalOptions())},source=sourceBook(normalized);if(!source)return null;
-    const customer=options.customer||pricingCustomer(),category=options.category||categoryFor(customer),baseCalc=source.basePriceable&&customer&&category?window.KeySuitePricing?.calculatePrice?.(source.book,'TOTAL',category,'MANIFOLD',{...options,customer,rarity:normalized.rarity,pricingMode:options.pricingMode||'quotation'}):null;
+    normalized.rarity=source.rarity;
+    const customer=options.customer||pricingCustomer(),category=options.category||categoryFor(customer),baseCalc=source.basePriceable&&customer&&category?calculateManifoldBase(source,category,customer,options):null;
     return unpricedItemFrom(normalized,source,{...options,baseUnitPrice:Number(baseCalc?.finalPrice||0)});
   }
 
@@ -254,7 +279,7 @@
   function message(text,type='info'){const box=$('manifoldPriceListMessage');if(!box)return;box.textContent=text||'';box.className=text?`auth-message show ${type}`:'auth-message'}
   function priceInput(product,variant,currency,label){const value=priceOf(variant,currency);return `<div class="currency-price-input"><span>${currency}</span><input type="number" min="0" step="0.01" value="${value===null?'':Number(value).toFixed(2)}" data-manifold-product="${esc(product.id)}" data-manifold-variant="${esc(variantKey(variant))}" aria-label="${esc(label)}"></div>`}
   function saveButton(product){return `<button class="btn icon-save-button" type="button" data-save-manifold="${esc(product.id)}" title="Save ${esc(product.model)}" aria-label="Save ${esc(product.model)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5z"></path><path d="M8 4v6h8V4"></path><path d="M8 20v-6h8v6"></path></svg></button>`}
-  function raritySelect(product){return `<select data-manifold-rarity="${esc(product.id)}"><option value="many" ${product.rarity==='many'?'selected':''}>Many</option><option value="common" ${product.rarity==='common'?'selected':''}>Common</option><option value="rare" ${product.rarity==='rare'?'selected':''}>Rare</option></select>`}
+  function raritySelect(product){return `<select data-manifold-rarity="${esc(product.id)}">${['many','common','rare','fixed'].map(rarity=>`<option value="${rarity}" ${product.rarity===rarity?'selected':''}>${rarity[0].toUpperCase()+rarity.slice(1)}</option>`).join('')}</select>`}
   function renderPriceTable(){
     const host=$('manifoldPriceTableHost');if(!host)return;const currency=currentCurrency();let rows=products(activeTable).map(product=>activeTable==='strainer'?normalizeStrainerVariants(product):ensureAccessoryVariants(product));if(activeTable==='header'){const prefix=headerMaterial+' ';rows=rows.filter(product=>String(product.model||'').toUpperCase().startsWith(prefix))}let html='';
     if(['branch','flexible','strainer'].includes(activeTable)){
@@ -291,10 +316,10 @@
 
   function bind(){if(bound)return;bound=true;
     $('manifoldPressureTank')?.addEventListener('change',event=>{$('manifoldPressureTankQtyField').hidden=!event.target.value;});
-    ['manifoldConnection','manifoldSuctionDn','manifoldDischargeDn','manifoldHeaderDn','manifoldPumpQty','manifoldTankSize','manifoldRarity'].forEach(id=>$(id)?.addEventListener('change',updateProduct));
+    ['manifoldConnection','manifoldSuctionDn','manifoldDischargeDn','manifoldHeaderDn','manifoldPumpQty','manifoldTankSize'].forEach(id=>$(id)?.addEventListener('change',updateProduct));
     $('manifoldMaterial')?.addEventListener('change',()=>{refreshHeaderOptions();updateProduct()});
     document.querySelectorAll('#productManifold [data-manifold-option]').forEach(input=>input.addEventListener('change',()=>{const next=getGlobalOptions();next[input.dataset.manifoldOption]=!!input.checked;setGlobalOptions(next,{source:'product'});updateProduct()}));
-    ['manifoldMaterial','manifoldConnection','manifoldHeaderDn','manifoldPumpQty','manifoldRarity'].forEach(id=>applyDefaultState($(id)));
+    ['manifoldMaterial','manifoldConnection','manifoldHeaderDn','manifoldPumpQty'].forEach(id=>applyDefaultState($(id)));
     $('manifoldAddAssembly')?.addEventListener('click',()=>addTo('assembly'));$('manifoldAddQuotation')?.addEventListener('click',()=>addTo('quotation'));
     $('manifoldPriceCurrency')?.addEventListener('change',event=>{localStorage.setItem('ks_manifold_price_currency',validCurrency(event.target.value));renderPriceList()});
     $('manifoldHeaderMaterial')?.addEventListener('change',event=>{headerMaterial=String(event.target.value||'GI').toUpperCase()==='SS'?'SS':'GI';localStorage.setItem('ks_manifold_header_material',headerMaterial);renderPriceList()});

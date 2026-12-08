@@ -73,6 +73,8 @@
   const companyId=()=>String(window.KEYSUITE_PROFILE?.company_id||window.KEYSUITE_ACCESS?.company_id||api()?.state?.brands?.[0]?.company_id||'');
 
   const cache=new Map();
+  const pendingReads=new Map();
+  let authorityGeneration=0;
   let dashboardCustomerId='';
   let detailCustomerId='';
   let formulaWrapped=false;
@@ -281,7 +283,16 @@
     if(result.error)throw result.error;
     return result.data;
   }
-  async function loadPreference(cid,{force=false}={}){
+  function loadPreference(cid,{force=false}={}){
+    cid=String(cid||'');
+    if(pendingReads.has(cid))return pendingReads.get(cid);
+    const task=readPreference(cid,force,authorityGeneration);
+    pendingReads.set(cid,task);
+    const clear=()=>{if(pendingReads.get(cid)===task)pendingReads.delete(cid)};
+    task.then(clear,clear);
+    return task;
+  }
+  async function readPreference(cid,force,generation){
     cid=String(cid||'');if(!cid)return defaultPreference();
     if(cache.has(cid)&&!force)return cache.get(cid);
     let raw=null,exists=false,readError='';
@@ -298,6 +309,7 @@
     const normalized=normalizePreference(raw,exists);
     normalized._readError=readError;
     normalized._source='supabase';
+    if(generation!==authorityGeneration)return {...normalized,_readError:'Account permissions changed.'};
     cache.set(cid,normalized);
     try{window.dispatchEvent(new CustomEvent('KEYSUITE_CUSTOMER_BRAND_PREFERENCE_CHANGED',{detail:{customerId:cid,source:'supabase',error:readError}}))}catch(_){}
     return normalized;
@@ -684,6 +696,18 @@
     const pref=cache.get(String(cid));if(!pref||pref._readError)return null;
     return new Set(pref.price_keys||[]).has(key);
   }
+  function selectionPriceScope(entries,cid){
+    const pref=cache.get(String(cid));
+    if(!pref||pref._readError)return [];
+    const selected=new Set(pref.price_keys||[]),available=new Set(allPriceEntries().map(entry=>entry.key));
+    const tracked=new Set(priceGroups());
+    return entries.filter(entry=>{
+      const group=normalizedPriceGroup(entry.productGroup||entry.family);
+      if(!tracked.has(group))return true;
+      const key=priceKeyOf(entry.brand.id,group);
+      return available.has(key)&&selected.has(key)&&roleAllowsPrice(entry.brand.id,group);
+    });
+  }
   async function checkPriceAccess(brandId,group,cid){
     if(!brandId||!cid)return false;
     const priceGroup=normalizedPriceGroup(group);
@@ -797,7 +821,6 @@
   function bind(){
     document.addEventListener('click',e=>{
       if(e.target?.closest?.('#ksDashSelect')){prepareDashboardRun();return}
-      const customer=e.target?.closest?.('[data-start-customer-id]');if(customer){const cid=String(customer.dataset.startCustomerId||'');setTimeout(()=>loadDashboardCustomer(cid,{force:true}),0);return}
       const detail=e.target?.closest?.('[data-view-c]');if(detail){const cid=String(detail.dataset.viewC||'');detailCustomerId=cid;setTimeout(()=>renderCustomerDetailPreference(cid),0);return}
       if(e.target?.closest?.('#startCustomerClear')){setTimeout(()=>loadDashboardCustomer('',{force:true}),0);return}
       if(e.target?.closest?.('[data-page="brandManagement"],#v391BrandsCard,#v392LogoBrandSelect'))setTimeout(refresh,0);
@@ -805,7 +828,6 @@
     },true);
     document.addEventListener('change',e=>{
       const t=e.target;if(!t)return;
-      if(t.matches('#qCustomer')){setTimeout(()=>loadDashboardCustomer(selectedDashboardCustomer(),{force:true}),0);return}
       if(t.matches('#companySettingsCompanySelect')){setTimeout(()=>{decorateCustomerMarginUi();renderKeyCustomerPreference(String(t.value||''))},0);return}
       if(t.matches('#ks39442PrefGrid input[data-v41504-price-key]')){
         const key=String(t.dataset.v41504PriceKey||''),row=t.closest('.v41504-pref-row'),selection=$('ks39442PrefGrid')?.querySelector(`[data-v41504-price-parent="${CSS.escape(key)}"]`);
@@ -817,6 +839,8 @@
     },true);
     window.addEventListener('KEYSUITE_AUTHORITY_CHANGED',()=>{
       cache.clear();
+      pendingReads.clear();
+      authorityGeneration++;
       setTimeout(()=>{
         refresh();
         const cid=selectedDashboardCustomer();
@@ -838,7 +862,7 @@
     setTimeout(()=>{const s=$('v392SaveLogo');if(s)s.onclick=saveLogo;refresh()},1200);
   }
 
-  window.KeySuiteV40001CustomerBrandSettings={version:VERSION,loadPreference,savePreference,loadDashboardCustomer,renderDashboardPreference,refresh,isPriceAllowed,isSelectionAllowed,isTeskMeteringEnabled,isTeskChemicalSelectionEnabled,currentPreferenceCustomerId,currentDashboardCustomerId:selectedDashboardCustomer,effectiveLogo:brandId=>norm(byId(brandId)?.logo_data)||norm(bgReich()?.logo_data)||''};
+  window.KeySuiteV40001CustomerBrandSettings={version:VERSION,loadPreference,selectionPriceScope,savePreference,loadDashboardCustomer,renderDashboardPreference,refresh,isPriceAllowed,isSelectionAllowed,isTeskMeteringEnabled,isTeskChemicalSelectionEnabled,currentPreferenceCustomerId,currentDashboardCustomerId:selectedDashboardCustomer,effectiveLogo:brandId=>norm(byId(brandId)?.logo_data)||norm(bgReich()?.logo_data)||''};
   window.KeySuiteV3964CustomerBrandSettings=window.KeySuiteV40001CustomerBrandSettings;
   window.KeySuiteV40001CustomerBrandSettings.mountStaffPricePreferences=mountStaffPricePreferences;
   window.KeySuiteV40001CustomerBrandSettings.checkPriceAccess=checkPriceAccess;

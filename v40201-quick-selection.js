@@ -24,7 +24,7 @@ const DEFAULT_CHC_MATERIAL='SS304 (Cast Iron Connection)';
 const FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','HSC','ISO'];
 const normalizeGroup=v=>upper(v).replace(/\s+/g,'_');
 const hydraulicFamily=v=>{const g=normalizeGroup(v);return g==='CHC'||g==='CHC_G1'||g==='CHC_G2'?'CHC':g==='CR'?'CR':g==='KV'?'KV':g==='BFI'?'BFI':g==='ES'?'ES':g==='ISO'?'ISO':['BGF','BSW','HSC'].includes(g)?g:''};
-const state={requestId:0,pending:null,results:{},responded:{},savedKeys:new Set(),prefLoaded:false,queue:[],currentEntry:null,currentFamily:null,familyTimer:null,preferenceLoading:false,customerPriceLoading:false,customerPriceError:'',customerPriceErrorCid:'',enhancedCHC:false,enhancedKeys:new Set(),includeColdItems:false};
+const state={requestId:0,pending:null,results:{},responded:{},savedKeys:new Set(),prefLoaded:false,queue:[],currentEntry:null,currentFamily:null,familyTimer:null,preferenceLoading:false,enhancedCHC:false,enhancedKeys:new Set(),includeColdItems:false};
 const isKeylargo=b=>norm(b?.brand_key).toLowerCase()==='keylargo';
 const isMaster=b=>String(b?.brand_type||'').toLowerCase()==='master'||norm(b?.brand_key).toLowerCase()==='b.g.reich'||norm(b?.brand_name).toLowerCase()==='b.g.reich';
 const brands=()=>{const rows=((api()?.state?.brands)||[]).filter(b=>b&&b.active!==false&&!isKeylargo(b));return window.brandDisplayOrder?.(rows)||rows.sort((a,b)=>window.compareBrandPriority(a,b))};
@@ -82,61 +82,42 @@ function noHydraulicStatus(brandId){
   return 'No hydraulic Selection series configured for this Brand.';
 }
 const customerPrefApi=()=>window.KeySuiteV40001CustomerBrandSettings||window.KeySuiteV3964CustomerBrandSettings||null;
-function customerPriceScope(){
-  const pref=customerPrefApi(),cid=String(pref?.currentDashboardCustomerId?.()||$('startCustomer')?.value||'');
-  if(!cid){
-    state.customerPriceError='';state.customerPriceErrorCid='';
-    // V4.21.03: no Dashboard customer means Quick Selection follows the signed-in user's
-    // Role Brand Assigned scope only. Do not require a customer Price Preference.
-    return {cid:'',ready:true,entries:entries(),error:''};
-  }
-  if(!pref)return {cid,ready:false,entries:[],error:''};
-
-  // Customer changed: discard an error belonging to the previous customer.
-  if(state.customerPriceErrorCid&&state.customerPriceErrorCid!==cid){
-    state.customerPriceError='';state.customerPriceErrorCid='';
-  }
-
-  let pending=false;
-  const allowed=entries().filter(e=>{
-    const ok=pref.isPriceAllowed?.(e.brand.id,e.productGroup||e.family,cid);
-    if(ok==null)pending=true;
-    return ok===true;
+let customerSettings=null;
+const dashboardCustomerId=()=>String($('startCustomer')?.value||customerPrefApi()?.currentDashboardCustomerId?.()||'');
+function prepareCustomerSettings(cid=dashboardCustomerId(),retry=false){
+  if(!cid){customerSettings=null;return null}
+  if(!retry&&customerSettings?.cid===cid)return customerSettings;
+  const request={cid,ready:false,error:'',checkRequested:false};
+  customerSettings=request;
+  request.task=new Promise(resolve=>setTimeout(resolve,0)).then(async()=>{
+    if(customerSettings!==request||dashboardCustomerId()!==cid)return;
+    const pref=customerPrefApi();
+    if(!pref?.loadPreference)throw new Error('Customer Brand / Series preferences are unavailable.');
+    const [preference]=await Promise.all([
+      pref.loadPreference(cid,{force:true}),
+      window.KeySuiteStaffCustomerPricing?.refreshLiveCustomer?.(cid)
+    ]);
+    if(preference?._readError)throw new Error(preference._readError);
+    if(customerSettings===request&&dashboardCustomerId()===cid)request.ready=true;
+  }).catch(error=>{request.error=norm(error?.message||error)}).finally(()=>{
+    if(customerSettings!==request||dashboardCustomerId()!==cid)return;
+    renderPreference();
+    if(request.checkRequested&&request.ready){runSelected();return}
+    renderResults(true);
+    const status=$('ksDutyStatus');
+    if(status)status.textContent=request.error?'Customer settings could not be loaded. Press Check Pumps to retry.':'Customer settings loaded. Press Check Pumps.';
   });
-
-  // V4.17.04: if the central Supabase read already failed, stop retrying.
-  // V4.17.03 would call loadPreference() again on every render. Because the
-  // failed preference remained cached, each retry resolved immediately and
-  // triggered another render, creating a tight Promise/render loop that froze
-  // the Quick Selection page after a customer was selected.
-  if(state.customerPriceErrorCid===cid&&state.customerPriceError){
-    return {cid,ready:true,entries:allowed,error:state.customerPriceError};
-  }
-
-  if(pending&&!state.customerPriceLoading){
-    state.customerPriceLoading=true;
-    Promise.resolve(pref.loadPreference?.(cid))
-      .then(loaded=>{
-        const error=norm(loaded?._readError);
-        if(error){
-          state.customerPriceErrorCid=cid;
-          state.customerPriceError=error;
-        }else if(state.customerPriceErrorCid===cid){
-          state.customerPriceErrorCid='';
-          state.customerPriceError='';
-        }
-      })
-      .catch(error=>{
-        state.customerPriceErrorCid=cid;
-        state.customerPriceError=norm(error?.message||error||'Customer Price Preference could not be loaded.');
-      })
-      .finally(()=>{
-        state.customerPriceLoading=false;
-        renderPreference();
-        renderResults(true);
-      });
-  }
-  return {cid,ready:!pending,entries:allowed,error:''};
+  return request;
+}
+function customerPriceScope(){
+  const cid=dashboardCustomerId();
+  if(!cid)return {cid,ready:true,entries:entries(),error:''};
+  const settings=prepareCustomerSettings(cid);
+  if(!settings.ready)return {cid,ready:false,entries:[],error:settings.error};
+  const pref=customerPrefApi(),all=entries();
+  const allowed=pref?.selectionPriceScope?.(all,cid)||
+    all.filter(entry=>pref?.isPriceAllowed?.(entry.brand.id,entry.productGroup||entry.family,cid)===true);
+  return {cid,ready:true,entries:allowed,error:''};
 }
 const selectedEntries=()=>customerPriceScope().entries.filter(e=>state.savedKeys.has(e.key));
 function aliasModel(model,e){const raw=norm(model),series=seriesFor(e.brand,e.family,e.productGroup);if(!raw)return raw;if(e.family==='CHC')return raw.replace(/^(?:CHCS|CHCN|CHC)\b/i,series);if(e.family==='BFI'&&series&&series!=='BFI')return raw.replace(/^BFIN?\b/i,series);if(e.family==='ES'&&!isMaster(e.brand)&&series!=='ES')return raw.replace(/^ES\b/i,series);return raw}
@@ -330,18 +311,7 @@ function renderPreference(){
     grid.innerHTML=`<div class="ks39444-brand-state error"><b>Customer Price Preference could not be loaded.</b><div class="muted" style="margin-top:4px">${esc(scope.error)}</div><button class="btn secondary" type="button" id="ks41704RetryCustomerPrice">Retry</button></div>`;
     $('ks41704RetryCustomerPrice')?.addEventListener('click',async()=>{
       const btn=$('ks41704RetryCustomerPrice');if(btn){btn.disabled=true;btn.textContent='Retrying…'}
-      state.customerPriceError='';state.customerPriceErrorCid='';state.customerPriceLoading=true;
-      try{
-        const loaded=await customerPrefApi()?.loadPreference?.(scope.cid,{force:true});
-        const error=norm(loaded?._readError);
-        if(error){state.customerPriceErrorCid=scope.cid;state.customerPriceError=error}
-      }catch(error){
-        state.customerPriceErrorCid=scope.cid;
-        state.customerPriceError=norm(error?.message||error||'Customer Price Preference could not be loaded.');
-      }finally{
-        state.customerPriceLoading=false;
-        renderPreference();renderResults(true);
-      }
+      await prepareCustomerSettings(scope.cid,true)?.task;
     });
     return;
   }
@@ -418,7 +388,14 @@ async function processNext(requestId){if(state.pending?.requestId!==requestId)re
   renderResults(false);processNext(requestId);return;
 }
 const ready=await waitFrameReady(e,requestId);if(state.pending?.requestId!==requestId)return;if(!ready){state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selector unavailable'};state.currentEntry=null;state.currentFamily=null;processNext(requestId);return}const req=state.pending,enhanced=enhancedEligible(e)&&Array.isArray(req.enhancedKeys)&&req.enhancedKeys.includes(e.key);const sent=sendOnce(e,{type:'KEYSUITE_DASHBOARD_SELECT',requestId:req.requestId,flowM3h:req.flowM3h,headM:req.headM,rawFlow:req.rawFlow,rawHead:req.rawHead,rawFlowText:req.rawFlowText,rawHeadText:req.rawHeadText,flowUnit:req.flowUnit,headUnit:req.headUnit,quickSelection:true,enhanced,includeColdItems:req.includeColdItems===true});if(!sent){state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selector unavailable'};state.currentEntry=null;state.currentFamily=null;processNext(requestId);return}state.familyTimer=setTimeout(()=>{if(state.pending?.requestId!==requestId||entryKey(state.currentEntry)!==key)return;state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selection timeout'};state.currentEntry=null;state.currentFamily=null;processNext(requestId)},6500)}
-function runSelected(){if(!canQuick())return;if(!api()?.state?.coreReady){renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Brand data must load before Quick Pump Selection.';return}if(!state.prefLoaded){loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent='Select at least one Brand / Series.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';processNext(req.requestId)}
+function runSelected(){if(!canQuick())return;
+  const cid=dashboardCustomerId();
+  if(cid){
+    let request=prepareCustomerSettings(cid);
+    if(request?.error)request=prepareCustomerSettings(cid,true);
+    if(!request?.ready){request.checkRequested=true;const status=$('ksDutyStatus');if(status)status.textContent='Loading customer settings before checking pumps…';return}
+  }
+if(!api()?.state?.coreReady){renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Brand data must load before Quick Pump Selection.';return}if(!state.prefLoaded){loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent='Select at least one Brand / Series.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';processNext(req.requestId)}
 
 function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(enhancedAliasModel(data?.model,e,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.onclick=()=>openCurve(e,data);return b}
 function renderResults(final=false){const host=$('ksV39442Results'),status=$('ksDutyStatus');if(!host)return;host.innerHTML='';const selected=selectedEntries(),available=customerPriceScope().entries;let shown=0;selected.forEach(e=>{const r=state.results[e.key];if(!r?.suitable||!r.data)return;shown++;const series=visibleSeriesLabel(e,available),isEnhanced=enhancedEligible(e)&&!!r.data.enhanced,seriesLabel=`${e.brand.brand_name} · ${series}${isEnhanced?' · Enhanced':''}`,sec=document.createElement('section');sec.className='ks39442-series';sec.innerHTML=`<button class="ks39442-series-head" type="button">${esc(seriesLabel)} ▼</button><div class="ks39442-series-body"><div class="ks39442-columns"><span>Pump Model</span><span>Motor kW</span><span>Pole</span><span>Eff</span></div><div class="ks39442-section">Most Suitable</div><div class="ks39442-rec"></div><div class="ks39442-section">Alternative Models</div><div class="ks39442-alt"></div></div>`;const body=sec.querySelector('.ks39442-series-body'),head=sec.querySelector('.ks39442-series-head');head.onclick=()=>{body.hidden=!body.hidden;head.textContent=`${seriesLabel}${body.hidden?' ▸':' ▼'}`};const defaultEff=effClass(r.data,(normalizeGroup(e.productGroup)==='CHC_G1'||e.family==='BFI')?'IE2':'IE3');sec.querySelector('.ks39442-rec').appendChild(modelButton(e,r.data,defaultEff));const alts=Array.isArray(r.data.alternatives)?r.data.alternatives:[];alts.forEach(a=>sec.querySelector('.ks39442-alt').appendChild(modelButton(e,a,defaultEff)));if(!alts.length)sec.querySelector('.ks39442-alt').innerHTML='<div class="muted" style="font-size:12px">No alternative model.</div>';host.appendChild(sec)});if(shown){if(status&&!state.currentEntry)status.textContent=`${shown} Brand / Series result${shown===1?'':'s'} available.`;return}const wait=state.pending&&state.queue.length+Number(!!state.currentEntry)>0;if(!final&&wait){if(status)status.textContent='Checking selected pump series…';return}if(status&&!state.currentEntry)status.textContent='No suitable model found for the selected Brand / Series.'}
@@ -537,11 +514,18 @@ function mark(){const version=window.KEYSUITE_VERSION||'4.28.75';document.title=
 function setup(){style();mark();if(!ensureUi()||!bind())return false;removeMaterialControls();if(api()?.state?.coreReady){if(!state.prefLoaded)loadPreference();else{renderPreference();renderResults(true)}}else renderBrandState();return true}
 window.addEventListener('message',message,true);
 window.addEventListener('KEYSUITE_BRANDS_READY',()=>{state.prefLoaded=false;if(canQuick())loadPreference()});
-window.addEventListener('KEYSUITE_AUTHORITY_CHANGED',()=>{state.prefLoaded=false;state.savedKeys=new Set();state.enhancedKeys=new Set();state.includeColdItems=false;setup();if(canQuick()&&api()?.state?.coreReady)loadPreference()});
+window.addEventListener('KEYSUITE_AUTHORITY_CHANGED',()=>{customerSettings=null;cancelPending();state.results={};state.prefLoaded=false;state.savedKeys=new Set();state.enhancedKeys=new Set();state.includeColdItems=false;setup();if(canQuick()&&api()?.state?.coreReady)loadPreference()});
+window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>{
+  cancelPending();state.results={};state.responded={};
+  $('ksV39442Results')?.replaceChildren();
+  prepareCustomerSettings(String(event.detail?.customerId||''));
+  const status=$('ksDutyStatus');
+  if(status)status.textContent=customerSettings?'Loading customer settings…':'Enter Flow and Head, then press Check Pumps.';
+  setTimeout(()=>{if(canQuick())renderPreference()},0);
+});
 window.addEventListener('KEYSUITE_CUSTOMER_BRAND_PREFERENCE_CHANGED',event=>{
-  const cid=String(event?.detail?.customerId||''),error=norm(event?.detail?.error);
-  if(error){state.customerPriceErrorCid=cid;state.customerPriceError=error}
-  else if(cid&&state.customerPriceErrorCid===cid){state.customerPriceErrorCid='';state.customerPriceError=''}
+  if(String(event.detail?.customerId||'')!==dashboardCustomerId()||!customerSettings?.ready)return;
+  cancelPending();state.results={};state.responded={};
   if(canQuick()){renderPreference();renderResults(true)}
 });
 window.addEventListener('KEYSUITE_BRANDS_ERROR',()=>{state.prefLoaded=false;renderBrandState()});

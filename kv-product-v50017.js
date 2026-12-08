@@ -34,19 +34,18 @@
     const list=$('kvProductModelOptions'),host=$('kvProductModelGrid'),seriesHost=$('kvProductSeriesList');
     if(list)list.innerHTML=all.map(row=>`<option value="${esc(row.model)}"></option>`).join('');
     if(seriesHost){
-      seriesHost.innerHTML=series.map(name=>`<button class="${name===selectedSeries?'active':''}" type="button" data-kv-series="${esc(name)}">${esc(name)}</button>`).join('');
-      seriesHost.querySelectorAll('[data-kv-series]').forEach(button=>button.onclick=()=>{selectedSeries=button.dataset.kvSeries;render()});
+      seriesHost.innerHTML=series.map(name=>`<button class="${name===selectedSeries?'active':''}" aria-pressed="${name===selectedSeries}" type="button" data-kv-series="${esc(name)}">${esc(name)}</button>`).join('');
+      seriesHost.querySelectorAll('[data-kv-series]').forEach(button=>button.onclick=()=>{
+        selectedSeries=button.dataset.kvSeries;render();if(host)host.scrollTop=0;
+        seriesHost.querySelector('button.active')?.focus({preventScroll:true});
+      });
     }
     if($('kvProductSeriesTitle'))$('kvProductSeriesTitle').textContent=selectedSeries?`${selectedSeries} Models`:'KV Models';
     if($('kvProductModelCount'))$('kvProductModelCount').textContent=`${rows.length} model${rows.length===1?'':'s'}`;
     if(!host)return;
     host.innerHTML=rows.length?rows.map(row=>{
-      const name=esc(row.model),curve=hasCurve(row),d=row.dimensions||{};
-      const specs=curve?'':`<div class="muted">Curve data pending · ${esc(row.max_operating_pressure_bar)} bar · ${esc(row.weight_kg)} kg</div>
-        <details><summary>Specifications</summary>
-        <div>Motor ${esc(row.motor_hp)} HP · L × W ${esc(d.L)} × ${esc(d.W)} mm · H ${esc(d.H)} mm</div>
-        <div>B1 ${esc(d.B1)} mm · B2 ${esc(d.B2)} mm · D1 ${esc(d.D1)} mm · D2 ${esc(d.D2)} mm</div></details>`;
-      return `<div class="product-model-row"><div><h3>${name}</h3><div class="muted">${Number(row.motor_kw).toFixed(2)} kW · ${row.stages} stages · ${esc(row.connection)}</div>${specs}</div>
+      const name=esc(row.model),curve=hasCurve(row);
+      return `<div class="product-model-row"><div><h3>${name}</h3><div class="muted">${Number(row.motor_kw).toFixed(2)} kW · ${row.stages} stages · ${esc(row.connection)}</div></div>
         <div class="product-model-actions">
         <button class="btn secondary product-action-button" type="button" data-kv-curve="${name}" ${curve?'':'disabled title="Verified hydraulic data required"'}>Curve</button>
         <button class="btn action-assembly product-action-button" type="button" data-kv-assembly="${name}">Assembly</button>

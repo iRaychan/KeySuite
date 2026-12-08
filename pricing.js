@@ -307,7 +307,11 @@
     if(!chosen)return null;
     const accessory=options.sourceAccessory;
     const isFixedAccessory=normalizeRarity(accessory?.rarity)==='fixed';
-    const fixedAddon=isFixedAccessory?Math.max(0,Number(accessory.amount)||0):0;
+    const sourceParts=options.sourceParts?.[chosen.currency];
+    const mixedParts=sourceParts?.length&&new Set(sourceParts.map(part=>part.rarity)).size>1?sourceParts:null;
+    const fixedParts=mixedParts?.filter(part=>part.rarity==='fixed')||[];
+    const mixedFixedMyr=fixedParts.reduce((sum,part)=>sum+part.price*chosen.multiplier,0);
+    const fixedAddon=(isFixedAccessory?Math.max(0,Number(accessory.amount)||0):0)+mixedFixedMyr/(1-configuredRate);
     const commercialAddon=isFixedAccessory?0:Number(accessory?.amount)||0;
     const fixedFields={fixedAddon,fixedAddonLabel:accessory?.label};
     if(requested==='fixed'||chosen.rarity==='fixed'){
@@ -321,11 +325,17 @@
     const candidates=enabled;
     const company=companyFactors(pricingMode,cat,family,priceContext.customer),rarity=normalizeRarity(options.rarity||chosen.rarity),fixedPrice=false;
     const addon=accessoryRarityCost(commercialAddon,accessory?.rarity,cat,family,rarity);
-    const adjustedBase=Math.max(0,chosen.baseMyr+(Number.isFinite(options.sourceCostAdjustmentMyr)?options.sourceCostAdjustmentMyr:0)+addon);
+    const adjustedBase=Math.max(0,chosen.baseMyr-mixedFixedMyr+(Number.isFinite(options.sourceCostAdjustmentMyr)?options.sourceCostAdjustmentMyr:0)+addon);
     const afterBrand=brandMarginStage(adjustedBase,configuredRate);
     if(afterBrand==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
     const marginPrice=afterBrand/Math.max(.0001,1-rule.margin);
-    const {afterNormal,afterRare}=rarityStages(marginPrice,rarity,rule);
+    let {afterNormal,afterRare}=rarityStages(marginPrice,rarity,rule);
+    if(mixedParts){
+      const stages=mixedParts.filter(part=>part.rarity!=='fixed').map(part=>
+        rarityStages(part.price*chosen.multiplier/(1-configuredRate)/Math.max(.0001,1-rule.margin),part.rarity,rule));
+      afterNormal=stages.reduce((sum,part)=>sum+part.afterNormal,0);
+      afterRare=stages.reduce((sum,part)=>sum+part.afterRare,0);
+    }
 
     const trimming=['ES','ISO','BSV','BSW'].includes(normalizedFamily(family))?Math.max(0,Number(rule.trimming)||0):0;
     const withTrimming=afterRare+trimming;
@@ -758,10 +768,20 @@
     const bare=options.bareShaft===true||options.keysuite_bare_shaft===true,hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),pole=Number(options.pole??product.pole??2)||2,efficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||'IE3')||'IE3',voltage=Number(options.motor_voltage||415)||415,phase=String(options.motor_phase||'3Ph'),frequency=Number(options.frequency_hz||50)||50,connection=String(options.connection||product.connection||'-');
     const variant=String(options.material||options.keysuite_material||'KV').toUpperCase();
     const quoteMaterials={KVC:'SS304 (Cast Iron Connection)',KV:'SS304',KVN:'SS316',KVD:'Duplex 2205',KVSD:'Duplex 2507'};
+    const verifiedPole=Number(options.pole??product.pole);
+    const verifiedEff=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||product.motor_efficiency_class);
+    const verifiedVoltage=Number(options.motor_voltage??product.motor_voltage);
+    const verifiedPhase=options.motor_phase||product.motor_phase;
+    const verifiedFrequency=Number(options.frequency_hz??product.frequency_hz);
+    const verifiedElectrical=[verifiedVoltage>0?`${verifiedVoltage}V`:'',verifiedPhase,verifiedFrequency>0?`${verifiedFrequency}Hz`:''].filter(Boolean);
+    const catalogueMotor=[hp>0?`${hp}HP`:'',verifiedPole>0?`${verifiedPole}Pole`:'',verifiedEff,'Motor'].filter(Boolean).join(' ');
     const motor=options.catalogueOnly||product.catalogueOnly
-      ? (hp>0?`c/w\t${hp}HP Motor`:'')
+      ? (hp>0?`c/w\t${catalogueMotor}${verifiedElectrical.length?' ('+verifiedElectrical.join(' / ')+')':''}`:'')
       : `c/w\t${hp>0?(Number.isInteger(hp)?hp:hp.toFixed(2)):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`;
-    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':motor,`Suction & Discharge: ${connection}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / Mechanical Seal`].filter(Boolean).join('\n');
+    const connectionSides=connection.split(/\s+[x×]\s+/i);
+    const suction=options.suction_dn||product.suction_dn||connectionSides[0];
+    const discharge=options.discharge_dn||product.discharge_dn||connectionSides[1]||connectionSides[0];
+    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':motor,`Suction & Discharge: ${suction} x ${discharge}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / Mechanical Seal`].filter(Boolean).join('\n');
   }
   function kvPriceIdentity(model,options){
     const catalogue=secureData.kvProducts?.length?secureData.kvProducts:(window.KeySuiteKVPriceData?.models||[]),rawModel=String(model||'').trim(),wanted=rawModel.replace(/^(?:KVC|KVN|KVSD|KVD|KV)\b/i,'KV').toLowerCase(),product=catalogue.find(row=>String(row.model||'').trim().toLowerCase()===wanted);
@@ -1247,7 +1267,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n'),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='KeySuite_V1.20_Visible_Pricing.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
 
-  function selectCustomer(id,rerender=true){companyId=id||'';syncCompanyCategory();fillSelects();if(rerender){renderSummary();renderTable()}}
+  function selectCustomer(id,rerender=true){companyId=id||'';syncCompanyCategory();if(rerender){fillSelects();renderSummary();renderTable()}}
   function refreshCustomers(){const list=customersList(),quoteId=quotationCustomer()?.id||'';if(quoteId&&list.some(x=>x.id===quoteId))companyId=quoteId;else if(companyId&&!list.some(x=>x.id===companyId))companyId='';if(!companyId&&list.length)companyId=list[0].id;syncCompanyCategory();fillSelects();renderSummary();renderTable()}
 
   function bind(){
@@ -1346,11 +1366,12 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const pressureBar=Number(product?.pressureBar||0);
     const quantity=Math.max(0,Number(qty)||1);
     const clean=value=>Number.isInteger(value)?value.toFixed(0):String(value);
-    return `c/w\t${clean(litres)} litres (${clean(pressureBar)} bar) non-jkkp approved tank @ ${clean(quantity)} ${quantity===1?'unit':'units'}`;
+    const approval=product?.jkkpApproved===true?'JKKP approved ':product?.jkkpApproved===false?'non-jkkp approved ':'';
+    return `c/w\t${clean(litres)} litres (${clean(pressureBar)} bar) ${approval}tank @ ${clean(quantity)} ${quantity===1?'unit':'units'}`;
   }
   function buildGwsAssemblyItem(model,pressure,options={}){
     const found=findGwsPrice(model,pressure,{...options,pricingMode:'assembly'});if(!found)return null;
-    return {model:gwsQuoteTitle(found.product),description:gwsAssemblyDescription(found.product,1),qty:1,unitPrice:found.calc.finalPrice,pricingSource:sourceSnapshot(found),productFamily:'GWS',tankData:{sizeLitres:Number(found.product?.sizeLitres||0),pressureBar:Number(found.product?.pressureBar||0)}};
+    return {model:gwsQuoteTitle(found.product),description:gwsAssemblyDescription(found.product,1),qty:1,unitPrice:found.calc.finalPrice,pricingSource:sourceSnapshot(found),productFamily:'GWS',tankData:{sizeLitres:Number(found.product?.sizeLitres||0),pressureBar:Number(found.product?.pressureBar||0),jkkpApproved:found.product?.jkkpApproved}};
   }
 
   function keyplcPriceBook(product){
