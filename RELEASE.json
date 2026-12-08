@@ -1,7 +1,7 @@
 {
-  "version": "5.01.14",
-  "baseline": "5.01.13",
-  "upgrade_supported_from": "5.01.13",
+  "version": "5.01.14.001",
+  "baseline": "5.01.14",
+  "upgrade_supported_from": "5.01.14",
   "release_status": "local_review_partial",
   "technical_pdf_service_required": false,
   "new_database_migration_required": false,
@@ -20,6 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "Repair shared KV RPM lookup and report curve loading failures.",
     "Activate KV 100 and two KV 20 variants using V1.8 family data and commercial model suffix."
   ],
   "known_issues": [
@@ -33,5 +34,5 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50114"
+  "asset_revision": "50114001"
 }

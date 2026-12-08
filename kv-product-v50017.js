@@ -2,13 +2,31 @@
 (()=>{'use strict';
   const $=id=>document.getElementById(id),esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),db=()=>window.KeySuiteKVData||{models:[],curves:{}};
   let frameReady=false,queued=null,selectedSeries='',curveRequestSequence=0,activeCurveRequest=null;
+  let curveLoadTimer;
+  function clearCurveLoadTimer(){
+    clearTimeout(curveLoadTimer);
+    $('kvProductCurveLoadError')?.remove();
+  }
+  function watchCurveLoad(frame,host,requestId){
+    clearCurveLoadTimer();
+    curveLoadTimer=setTimeout(()=>{
+      if(activeCurveRequest?.requestId!==requestId||frame.parentNode!==host)return;
+      delete host.dataset.ks3963Loading;
+      const alert=document.createElement('div');
+      alert.id='kvProductCurveLoadError';
+      alert.className='notice';
+      alert.setAttribute('role','alert');
+      alert.textContent='The KV curve did not load. Reopen the curve to retry.';
+      host.prepend(alert);
+    },10000);
+  }
   function options(){return {material:$('kvProductMaterial')?.value||'KV',seal:$('kvProductSeal')?.value||'Carbon V Silicon Carbide (Ca SiC)',elastomer:$('kvProductElastomer')?.value||'Viton',bare:!!$('kvProductBareShaft')?.checked}}
   const catalogue=()=>[...db().models,...(db().catalogue_only_models||[])];
   const hasCurve=row=>!!row&&db().models.includes(row)&&!!db().curves?.[row.series];
   function rowFor(model){return catalogue().find(row=>String(row.model).toLowerCase()===String(model||'').toLowerCase())||null}
   function displayModel(model,material=options().material){return String(model||'').replace(/^KV\b/i,String(material||'KV').toUpperCase())}
   function payloadFor(model){const row=rowFor(model);if(!row)return null;const opts=options(),curve=db().curves?.[row.series]||{},shown=displayModel(row.model,opts.material);return {source:'KeySuite-KV-Product-V5.00.27',family:'KV',product:'KV',model:row.model,base_model:row.model,display_model:shown,quotation_model:shown,series:row.series,stages:row.stages,connection:row.connection,motor_kw:Number(row.motor_kw||0),motor_hp:Number(row.motor_hp||0),...(hasCurve(row)?{speed_rpm:Number(curve.speed_rpm||2900),pole:2,frequency_hz:50,motor_efficiency_class:'IE3',motor_phase:'3Ph',motor_voltage:415}:{catalogueOnly:true}),product_mode:true,keysuite_product_group_code:'KV',keysuite_price_group_code:'KV',keysuite_material:opts.material,keysuite_seal:opts.seal,keysuite_elastomer:opts.elastomer,keysuite_bare_shaft:opts.bare,keysuite_supply_mode:opts.bare?'BARE':'COMPLETE',keysuite_dimension_override:row.dimensions||null,max_operating_pressure_bar:row.max_operating_pressure_bar,weight_kg:row.weight_kg}}
-  function ensureFrame(){const frame=$('productKvSelectorFrame');if(!frame)return frame;const current=frame.getAttribute('src')||'about:blank';if(current==='about:blank'||!current.includes('selector-kv/index.html')){frameReady=false;frame.src=frame.dataset.src||'selector-kv/index.html?product=1&v=50114'}return frame}
+  function ensureFrame(){const frame=$('productKvSelectorFrame');if(!frame)return frame;const current=frame.getAttribute('src')||'about:blank';if(current==='about:blank'||!current.includes('selector-kv/index.html')){frameReady=false;frame.src=frame.dataset.src||'selector-kv/index.html?product=1&v=50114001'}return frame}
   function clearPinnedModelIdentity(frame){
     if(!frame?.contentWindow)return;
     for(const key of ['__KEYSUITE_MODEL_PRESENTATION_CONTEXT','__KEYSUITE_PDF_PRESENTATION_SNAPSHOT','keysuiteExportPayload']){
@@ -21,8 +39,8 @@
     }
   }
   function post(model,action='view',requestId=activeCurveRequest?.requestId||''){const frame=ensureFrame();if(!frame)return;const message={type:'KEYSUITE_PRODUCT_MODEL',model,action,requestId,options:options()};if(frameReady){queued=null;frame.contentWindow.postMessage(message,'*')}else queued=message}
-  function cleanupCurve(){const frame=$('productKvSelectorFrame');queued=null;if(frame){frame.style.display='none';frame.style.visibility='hidden';frame.style.opacity='0';frame.dataset.active='0'}const dialog=$('productCurveDialog');if(dialog?.dataset.keysuiteCurveFamily==='KV')delete dialog.dataset.keysuiteCurveFamily}
-  function openCurve(model){if(!hasCurve(rowFor(model)))return;const frame=$('productKvSelectorFrame'),host=$('productCurveHost'),dialog=$('productCurveDialog');if(!frame||!host||!dialog)return;if(frame.parentNode!==host)host.appendChild(frame);ensureFrame();const requestId=`kv-product-${++curveRequestSequence}`;activeCurveRequest={requestId,model:String(model||'')};frame.dataset.kvCurveRequestId=requestId;frame.dataset.kvCurveModel=activeCurveRequest.model;clearPinnedModelIdentity(frame);post(model,'view',requestId);host.querySelectorAll('iframe').forEach(other=>{other.style.display=other===frame?'block':'none';other.dataset.active=other===frame?'1':'0'});frame.style.visibility='visible';frame.style.opacity='1';dialog.dataset.keysuiteCurveFamily='KV';$('productCurveTitle').textContent=displayModel(model);dialog.showModal()}
+  function cleanupCurve(){clearCurveLoadTimer();const frame=$('productKvSelectorFrame');queued=null;if(frame){frame.style.display='none';frame.style.visibility='hidden';frame.style.opacity='0';frame.dataset.active='0'}const dialog=$('productCurveDialog');if(dialog?.dataset.keysuiteCurveFamily==='KV')delete dialog.dataset.keysuiteCurveFamily}
+  function openCurve(model){if(!hasCurve(rowFor(model)))return;const frame=$('productKvSelectorFrame'),host=$('productCurveHost'),dialog=$('productCurveDialog');if(!frame||!host||!dialog)return;if(frame.parentNode!==host)host.appendChild(frame);ensureFrame();const requestId=`kv-product-${++curveRequestSequence}`;activeCurveRequest={requestId,model:String(model||'')};frame.dataset.kvCurveRequestId=requestId;frame.dataset.kvCurveModel=activeCurveRequest.model;clearPinnedModelIdentity(frame);watchCurveLoad(frame,host,requestId);post(model,'view',requestId);host.querySelectorAll('iframe').forEach(other=>{other.style.display=other===frame?'block':'none';other.dataset.active=other===frame?'1':'0'});frame.style.visibility='visible';frame.style.opacity='1';dialog.dataset.keysuiteCurveFamily='KV';$('productCurveTitle').textContent=displayModel(model);dialog.showModal()}
   function route(model,route){const payload=typeof model==='object'?model:payloadFor(model);if(payload)routeSelection(payload,route)}
   function render(){
     const natural=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
@@ -64,6 +82,11 @@
     const quoteRow=window.KeySuiteApp?.addExternalQuoteItem?.(item);if(quoteRow)window.KeySuiteApp.showPage('quotation');
   }
   window.addEventListener('message',event=>{const frame=$('productKvSelectorFrame'),message=event.data||{};if(event.source!==frame?.contentWindow)return;if(message.type==='KEYSUITE_PRODUCT_FRAME_READY'){frameReady=true;if(queued){const next=queued;queued=null;frame.contentWindow.postMessage(next,'*')}}});
+  window.addEventListener('message',event=>{
+    const frame=$('productKvSelectorFrame'),message=event.data;
+    if(event.source!==frame?.contentWindow||message?.type!=='KEYSUITE_PRODUCT_CURVE_STATE')return;
+    if(message.requestId===activeCurveRequest?.requestId&&message.model===activeCurveRequest.model)clearCurveLoadTimer();
+  });
   document.addEventListener('input',event=>{if(event.target?.id==='kvProductModelInput')render()});document.addEventListener('change',event=>{if(['kvProductMaterial','kvProductSeal','kvProductElastomer','kvProductBareShaft'].includes(event.target?.id)){render();const frame=$('productKvSelectorFrame');if(frameReady&&frame?.closest('#productCurveHost')){const model=activeCurveRequest?.model||'';$('productCurveTitle').textContent=displayModel(model);clearPinnedModelIdentity(frame);post(model,'view')}}});
   window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{if(event.detail?.page!=='productKv')cleanupCurve()});
   window.KeySuiteKVProduct={version:'5.00.43',render,pageShown:id=>{if(id==='productKv')render();else cleanupCurve()},payloadFor,routeSelection,cleanupCurve,clearPinnedModelIdentity,activeCurveRequest:()=>activeCurveRequest?{...activeCurveRequest}:null};
