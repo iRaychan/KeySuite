@@ -328,7 +328,7 @@ body.product-frame main{display:block;max-width:none;padding:8px}body.product-fr
   <section class="card" id="alternativesCard"><div id="alternatives" class="alternatives-panel"></div></section>
 </div>
 </main>
-<script src="../supabase/functions/shared-kv/kv-data.js?v=50113"></script>
+<script src="../supabase/functions/shared-kv/kv-data.js?v=50114"></script>
 <script src="../kv-fixes-v50026.js?v=50026"></script>
 <script src="../supabase/functions/shared-kv/kv-selector-core.js?v=50060"></script>
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
@@ -1549,6 +1549,10 @@ function updateKeyKVCurveStatus(best){
 }
 
 function renderSelected(){
+ const baseRpm=kvSelectedBaseRpm();
+ const speedField=document.getElementById('speedInput');
+ if(speedField){speedField.dataset.baseRpm=String(baseRpm);const info=document.querySelector('.frequency-info');if(info)info.textContent=`0 Hz = 0 RPM · 50 Hz = ${baseRpm} RPM · 60 Hz = ${Math.round(baseRpm*1.2)} RPM (Max)`;}
+
  KeySuiteOperatingSpeed.configure(document.getElementById("speedInput"),document.getElementById("speedUnit"));
  const base=selectionState.models[selectionState.selectedIndex];
  if(!base)return;
@@ -1639,10 +1643,10 @@ function updateEnhancedModeUI(){
 }
 
 function updateSpeedConversion(){
-  return KeySuiteOperatingSpeed.convert(speedInput,speedUnit,hzHidden,calculatedLabel,calculatedValue);
+  return KeySuiteOperatingSpeed.convert(speedInput,speedUnit,hzHidden,calculatedLabel,calculatedValue,kvSelectedBaseRpm());
 }
 function changeSpeedUnit(){
-  return KeySuiteOperatingSpeed.changeUnit(speedInput,speedUnit,hzHidden,calculatedLabel,calculatedValue);
+  return KeySuiteOperatingSpeed.changeUnit(speedInput,speedUnit,hzHidden,calculatedLabel,calculatedValue,kvSelectedBaseRpm());
 }
 function keykvApplyLiveCurveSpeed(){
  if(keykvEnhancedEnabled())return;
@@ -1732,7 +1736,8 @@ alternatives.innerHTML='';
   try{if(window.parent&&window.parent!==window){const d=window.parent.document,productMode=new URLSearchParams(location.search).get('product')==='1';p={keysuite_material:d.getElementById(productMode?'kvProductMaterial':'kvPumpMaterial')?.value,keysuite_seal:d.getElementById(productMode?'kvProductSeal':'kvSealFaces')?.value,keysuite_elastomer:d.getElementById(productMode?'kvProductElastomer':'kvSealElastomer')?.value,keysuite_connection_type:d.getElementById('kvConnectionType')?.value,keysuite_bare_shaft:!!d.getElementById(productMode?'kvProductBareShaft':'kvBareShaft')?.checked}}}catch(_){}
   return {keysuite_material:p.keysuite_material||o.keysuite_material||'KV',keysuite_seal:p.keysuite_seal||o.keysuite_seal||'Car / Sic',keysuite_elastomer:p.keysuite_elastomer||o.keysuite_elastomer||'Viton',keysuite_connection_type:p.keysuite_connection_type||o.keysuite_connection_type||'round',keysuite_bare_shaft:p.keysuite_bare_shaft===true||(!p.keysuite_material&&!!o.keysuite_bare_shaft)}
  }
- function syncControlsFromState(){
+ function kvSelectedBaseRpm(){const m=selectionState.models?.[selectionState.selectedIndex];return Number(DB.curves?.[m?.series]?.speed_rpm)||2900;}
+function syncControlsFromState(){
   try{flow.value=(selectionState.rawFlowText!==undefined&&selectionState.rawFlowText!==''?selectionState.rawFlowText:(selectionState.rawFlow??selectionState.q??''));head.value=(selectionState.rawHeadText!==undefined&&selectionState.rawHeadText!==''?selectionState.rawHeadText:(selectionState.rawHead??selectionState.h??''));fu.value=selectionState.flowUnit||'m3h';hu.value=selectionState.headUnit||'m';
    motorEff.value=selectionState.motorEffClass||'IE3';motorPhase.value=selectionState.motorPhase||'3Ph';updateMotorVoltageRange();
    const enhanced=!!selectionState.enhanced;if(enhancedMode)enhancedMode.checked=enhanced;updateEnhancedModeUI();

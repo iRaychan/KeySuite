@@ -1,10 +1,10 @@
 {
-  "version": "5.01.13",
-  "baseline": "5.01.12",
-  "upgrade_supported_from": "5.01.12",
+  "version": "5.01.14",
+  "baseline": "5.01.13",
+  "upgrade_supported_from": "5.01.13",
   "release_status": "local_review_partial",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,19 +20,18 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Import the KV V1.7 tank sizing recommendations and align KV model rows.",
-    "Use component pricing types for Manifold and add secure by-ID history deletion.",
-    "Load Dashboard customer settings asynchronously and fix Category search and overflow."
+    "Activate KV 100 and two KV 20 variants using V1.8 family data and commercial model suffix."
   ],
   "known_issues": [
-    "The two added KV 20 variants need verified impeller mixes. KV 100 needs performance data. These models are catalogue-only.",
+    "KV V1.8 curves integrated for 19 formerly catalogue-only models; browser and authenticated staging validation pending. Existing older KV 20 suffix configurations require separate review.",
     "Release qualification requires authenticated staging coverage across all quote and assembly entry points.",
     "BGJ baseplate and Pulley & Belt costing formulas are pending.",
     "Serial-tracked receiving quantity corrections require serial reconciliation and are blocked in Edit Stock Batch.",
     "Fourteen CR and eight CHC G2 catalogue motors lack a compatible original HP/kW/stool entry in their workbooks. Their catalogue equipment remains available.",
-    "B and BCP have zero source prices in the supplied workbooks. An eligible price must be configured before automatic costing."
+    "B and BCP have zero source prices in the supplied workbooks. An eligible price must be configured before automatic costing.",
+    "No new migration in this patch; any unapplied V5.01.13 migration remains required separately. Enhanced-mode RPM labels and browser UI not qualified."
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50113"
+  "asset_revision": "50114"
 }

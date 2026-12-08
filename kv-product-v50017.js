@@ -8,7 +8,7 @@
   function rowFor(model){return catalogue().find(row=>String(row.model).toLowerCase()===String(model||'').toLowerCase())||null}
   function displayModel(model,material=options().material){return String(model||'').replace(/^KV\b/i,String(material||'KV').toUpperCase())}
   function payloadFor(model){const row=rowFor(model);if(!row)return null;const opts=options(),curve=db().curves?.[row.series]||{},shown=displayModel(row.model,opts.material);return {source:'KeySuite-KV-Product-V5.00.27',family:'KV',product:'KV',model:row.model,base_model:row.model,display_model:shown,quotation_model:shown,series:row.series,stages:row.stages,connection:row.connection,motor_kw:Number(row.motor_kw||0),motor_hp:Number(row.motor_hp||0),...(hasCurve(row)?{speed_rpm:Number(curve.speed_rpm||2900),pole:2,frequency_hz:50,motor_efficiency_class:'IE3',motor_phase:'3Ph',motor_voltage:415}:{catalogueOnly:true}),product_mode:true,keysuite_product_group_code:'KV',keysuite_price_group_code:'KV',keysuite_material:opts.material,keysuite_seal:opts.seal,keysuite_elastomer:opts.elastomer,keysuite_bare_shaft:opts.bare,keysuite_supply_mode:opts.bare?'BARE':'COMPLETE',keysuite_dimension_override:row.dimensions||null,max_operating_pressure_bar:row.max_operating_pressure_bar,weight_kg:row.weight_kg}}
-  function ensureFrame(){const frame=$('productKvSelectorFrame');if(!frame)return frame;const current=frame.getAttribute('src')||'about:blank';if(current==='about:blank'||!current.includes('selector-kv/index.html')){frameReady=false;frame.src=frame.dataset.src||'selector-kv/index.html?product=1&v=50021'}return frame}
+  function ensureFrame(){const frame=$('productKvSelectorFrame');if(!frame)return frame;const current=frame.getAttribute('src')||'about:blank';if(current==='about:blank'||!current.includes('selector-kv/index.html')){frameReady=false;frame.src=frame.dataset.src||'selector-kv/index.html?product=1&v=50114'}return frame}
   function clearPinnedModelIdentity(frame){
     if(!frame?.contentWindow)return;
     for(const key of ['__KEYSUITE_MODEL_PRESENTATION_CONTEXT','__KEYSUITE_PDF_PRESENTATION_SNAPSHOT','keysuiteExportPayload']){
@@ -45,7 +45,7 @@
     if(!host)return;
     host.innerHTML=rows.length?rows.map(row=>{
       const name=esc(row.model),curve=hasCurve(row);
-      return `<div class="product-model-row"><div><h3>${name}</h3><div class="muted">${Number(row.motor_kw).toFixed(2)} kW · ${row.stages} stages · ${esc(row.connection)}</div></div>
+      return `<div class="product-model-row"><div><h3>${name}</h3><div class="muted">${Number(row.motor_kw).toFixed(2)} kW · ${row.stages} stages · ${esc(row.series==='KV 100'?`${row.connection} x ${row.connection}`:row.connection)}</div></div>
         <div class="product-model-actions">
         <button class="btn secondary product-action-button" type="button" data-kv-curve="${name}" ${curve?'':'disabled title="Verified hydraulic data required"'}>Curve</button>
         <button class="btn action-assembly product-action-button" type="button" data-kv-assembly="${name}">Assembly</button>
