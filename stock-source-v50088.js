@@ -18,7 +18,7 @@
    if(!snapshot||Date.now()-snapshot.at>30000)return null;
    const code=family==='CHC'?'CHC_G2':family;
    if(!(options.stockVariant||variant)&&!options.stockConfigurationId)return null;
-   const matches=snapshot.rows.filter(r=>r.variant===(options.stockVariant||variant)&&
+   const matches=snapshot.rows.filter(r=>Number(r.available)>0&&r.variant===(options.stockVariant||variant)&&
      (options.stockProductId?r.item_key===code+':'+options.stockProductId:
        r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:!!options.stockConfigurationId))&&
      (!options.stockConfigurationId||options.stockConfigurationId===r.id)&&

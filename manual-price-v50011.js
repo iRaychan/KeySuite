@@ -5,12 +5,15 @@
   const isMissingCost=reason=>/^Cannot quote: No enabled costing source is available\b/i.test(reason);
   function identity(item){
     const s=item.pricingSource||item.pricing_source||item.source||{},pump=item.pumpData||{};
-    const family=String(s.v391_product_family||s.product_family||item.productFamily||pump.family||'').toUpperCase();
+    const actual=String(s.product_family||item.productFamily||'').toUpperCase();
+    const component=['BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS','ENGINE','MOTOR'].includes(actual);
+    const family=component?actual:String(s.v391_product_family||actual||pump.family||'').toUpperCase();
     let group=family==='HSC'?'HSC':s.v41413_price_group_code||s.v41413_product_group_code||pump.keysuite_price_group_code||pump.keysuite_product_group_code||family;
     if(group==='CHC')group=String(s.generation_code||pump.generation_code||pump.keysuite_generation_code).toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
     if(group==='TANK')group='GWS';
+    if(component)group=actual;
     const active=window.KeySuiteV391?.state;
-    let brand=(group==='MOTOR'?s.associated_pump_brand_id:'')||item.commercialIdentity?.brandId||item.brandId||pump.keysuite_brand_id||s.v391_brand_id||
+    let brand=item.commercialIdentity?.brandId||item.brandId||s.v391_brand_id||pump.keysuite_brand_id||(group==='MOTOR'?window.KeySuiteV391?.defaultPricingBrand?.('MOTOR'):'')||
       (family===String(active?.selectedFamily||'').toUpperCase()?active.selectedBrandId:'');
     if(['BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(group))brand='KEYLARGO';
     if(group==='GWS')brand='GWS';
@@ -32,7 +35,9 @@
     }
     const {brand,group}=identity(window.KeySuiteCommercialIdentity?.stamp(item)||item);
     if(group==='MANUAL'||item.technicalOnly===true)return true;
-    return api.checkPriceAccess(brand,group,customerId);
+    const allowed=await api.checkPriceAccess(brand,group,customerId);
+    if(!allowed)throw new Error(`Pricing access denied for ${item.model||item.bomDescription||group} (${group}). Check staff Brand / Series assignment and customer Price Preference.`);
+    return true;
   }
   async function check(item,customerId){
     try{

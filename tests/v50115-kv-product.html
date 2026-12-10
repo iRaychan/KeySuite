@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>KV hotfix browser checks</title>
+<h1>KV hotfix browser checks</h1>
+<div id="kvProductSeriesList"></div>
+<div id="kvProductModelGrid"></div>
+<dialog id="productCurveDialog"><h2 id="productCurveTitle"></h2><div id="productCurveHost"></div></dialog>
+<iframe id="productKvSelectorFrame" src="about:blank" data-src="../selector-kv/index.html?product=1"></iframe>
+<pre id="results" aria-live="polite"></pre>
+<script src="../supabase/functions/shared-kv/kv-data.js"></script>
+<script src="../kv-product-v50017.js"></script>
+<script>
+const frame = document.querySelector('iframe');
+const dialog = document.querySelector('dialog');
+const results = document.querySelector('#results');
+const baseline = new URLSearchParams(location.search).has('baseline');
+if (baseline) frame.dataset.src = 'baseline/selector-kv/index.html?product=1';
+const models = [
+  ['KV 20', 'KV 20-30-1', 2900, [2, 1]],
+  ['KV 20', 'KV 20-40-1', 2900, [3, 1]],
+  ['KV 28', 'KV 28-50', 2900],
+  ['KV 100', 'KV 100-60', 2950],
+  ['KV 100', 'KV 100-100-1', 2950],
+  ['KV 4', 'KV 4-40', 2900]
+];
+function check(ok, message) { if (!ok) throw Error(message); }
+function report(message) { results.textContent += message + '\n'; }
+function acknowledgement(requestId, timeout = 2500) {
+  return new Promise((resolve, reject) => {
+    const handler = e => {
+      if (e.source !== frame.contentWindow || e.data?.type !== 'KEYSUITE_PRODUCT_CURVE_STATE' || e.data.requestId !== requestId) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', handler);
+      resolve(e.data);
+    };
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', handler);
+      reject(Error('No curve acknowledgement'));
+    }, timeout);
+    window.addEventListener('message', handler);
+  });
+}
+async function run() {
+  for (const [series, model, rpm, mix] of (baseline ? models.slice(0,1) : models)) {
+    try {
+      document.querySelector(`[data-kv-series="${series}"]`).click();
+      const button = document.querySelector(`[data-kv-curve="${model}"]`);
+      check(button && !button.disabled, 'Curve button unavailable');
+      button.click();
+      const state = await acknowledgement(frame.dataset.kvCurveRequestId);
+      const doc = frame.contentDocument;
+      check(state.valid && state.model === model, 'Wrong model acknowledgement');
+      check(doc.querySelector('.selection-model')?.textContent.includes(model), 'Wrong selected model');
+      check(doc.querySelector('.chart-main svg path[d], .chart-main svg polyline[points]'), 'Missing plotted SVG curve');
+      const speed = doc.getElementById('speedInput');
+      const unit = doc.getElementById('speedUnit');
+      check(Number(speed.dataset.baseRpm) === rpm, 'Wrong base RPM');
+      unit.value = 'rpm';
+      unit.dispatchEvent(new Event('change'));
+      check(Number(speed.value) === rpm, 'Incorrect 50 Hz to RPM conversion');
+      speed.value = String(Math.round(rpm * .9));
+      speed.dispatchEvent(new Event('input'));
+      check(Number(doc.getElementById('hz').value) === 45, 'Incorrect RPM to Hz conversion');
+      if (mix) {
+        const row = KeySuiteKVData.models.find(row => row.model === model);
+        check(row.fullImpellers === mix[0] && row.smallImpellers === mix[1], 'Wrong impeller counts');
+      }
+      report('PASS ' + model + ' · plotted curve and speed conversion · ' + rpm + ' RPM');
+    } catch(error) {
+      report((baseline ? 'BASELINE ' : 'FAIL ') + model + ' · ' + error.message);
+    } finally { dialog.close(); }
+  }
+  if (!baseline) {
+    try {
+      const request = acknowledgement('missing-model');
+      frame.contentWindow.postMessage({type:'KEYSUITE_PRODUCT_MODEL',model:'KV missing',requestId:'missing-model'},location.origin);
+      const state = await request;
+      check(state.valid === false && frame.contentDocument.querySelector('[role="alert"]'), 'Missing failure acknowledgement or alert');
+      report('PASS invalid model · negative acknowledgement and visible error');
+    } catch(error) { report('FAIL error handling · ' + error.message); }
+  }
+  report('DONE');
+}
+document.addEventListener('DOMContentLoaded',run);
+</script>

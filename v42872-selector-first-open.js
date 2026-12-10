@@ -19,7 +19,7 @@
   const isActive=page=>section(page)?.classList.contains('active');
   const generation=value=>String(value||'').toUpperCase()==='G1'?'G1':'G2';
   const expectedChcPath=value=>generation(value)==='G1'?'selector-g1/index.html':'selector/index.html';
-  const persistentSelector=page=>page==='selectorCr'||page==='selectorKv';
+  const persistentSelector=page=>page==='selectorCr'||page==='selectorKv'||page==='selectorBgf';
 
   function notifyResize(target){
     try{target?.contentWindow?.dispatchEvent(new Event('resize'))}catch(_){}

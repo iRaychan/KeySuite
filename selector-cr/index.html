@@ -202,6 +202,15 @@ body.product-frame main{display:block;max-width:none;padding:8px}body.product-fr
 @media (pointer:coarse) and (orientation:landscape) and (max-height:600px){.brand-wrap{flex-wrap:nowrap!important}.keysuite-header-actions{width:auto!important;margin-left:auto!important}}
 </style>
 <script src="../pdf-optimization.js?v=42510"></script>
+<style id="v50115-selector-geometry">
+html body:not(.product-frame) > header .brand-wrap{max-width:1220px!important;display:flex;flex-wrap:wrap;width:100%}
+html body:not(.product-frame) main{display:grid;max-width:1220px!important;width:100%;grid-template-columns:330px minmax(0,1fr);margin:20px auto;padding:0 15px 18px;gap:17px;align-items:start}
+html body:not(.product-frame) .result-area,html body:not(.product-frame) .curve-grid,html body:not(.product-frame) #out{min-width:0;max-width:100%;width:100%}
+html body:not(.product-frame) .curve-grid{grid-template-columns:minmax(0,1.55fr) minmax(310px,.85fr)}
+html body:not(.product-frame) .keysuite-header-actions{flex-wrap:wrap;max-width:100%;min-width:0}
+@media(max-width:1050px){html body:not(.product-frame) main{grid-template-columns:300px minmax(0,1fr)}html body:not(.product-frame) .curve-grid{grid-template-columns:1fr}}
+@media(max-width:850px){html body:not(.product-frame) main{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <header>

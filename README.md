@@ -1,4 +1,6 @@
-Current release: V5.00.36. Read CHANGELOG_AND_TESTS_V5.00.36.md and DEPLOYMENT_V5.00.36.md. Two new migrations are supplied and have NOT been applied.
+# KeySuite V5.01.15 — corrective review candidate
+
+Start with [release notes](KeySuite_V5.01.15_RELEASE_NOTES.md), [test report](KeySuite_V5.01.15_TEST_REPORT.md), [upgrade instructions](UPGRADE_V50115.md) and [migration instructions](V50115_MIGRATION_README.md). This build has one new migration, not applied to production. It is **not production-ready**. All earlier release descriptions below are historical references.
 
 # KeySuite V5.00.35
 

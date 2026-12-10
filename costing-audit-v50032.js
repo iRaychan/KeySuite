@@ -12,10 +12,14 @@
  function itemsOf(input,bom){const list=Array.isArray(input)?input:(input?.items||[input]);return (window.KeySuitePricing?.flattenAssemblyItems?.(list,1,[],!!bom&&!bom.recorded)||list).map(item=>window.KeySuiteCommercialIdentity?.stamp(item)||item)}
  function ensureDialog(){let d=document.getElementById('costingAuditDialog');if(d)return d;d=document.createElement('dialog');d.id='costingAuditDialog';d.className='costing-audit-dialog';d.innerHTML='<div class="cost-audit-head"><div><h2>Costing Audit</h2><p>Read-only source-cost and calculation trace</p></div><button class="dialog-close" aria-label="Close">×</button></div><div id="costingAuditBody"></div>';d.querySelector('.dialog-close').onclick=()=>d.close();document.body.appendChild(d);return d}
  function snapshotCalc(source){const base=num(source.base_myr),motor=num(source.motor_source_adjustment)||0;return {sourceCurrency:source.source_currency,sourcePrice:num(source.source_price),multiplier:num(source.currency_multiplier),baseMyr:base,fixedAddon:num(source.fixed_addon_myr)||0,fixedAddonLabel:source.fixed_addon_label,sourceAccessoryAdjustment:num(source.source_accessory_adjustment)||0,adjustedBase:num(source.adjusted_base_myr)??(base==null?null:base+motor),motorSourceAdjustment:motor,brandMargin:num(source.brand_margin)||0,afterBrand:num(source.after_brand_margin_price),margin:num(source.margin),normal:num(source.normal),rare:num(source.rare),trimming:num(source.trimming)||0,transport:num(source.transport)||0,commission:num(source.commission),setDiscount:num(source.set_discount),finalDiscount:num(source.final_discount),includeCommission:source.include_commission===true,includeSetDiscount:source.include_set_discount===true,includeFinalDiscount:source.include_final_discount===true,includeFuelCharge:source.include_fuel_charge===true,marginPrice:num(source.margin_price),afterNormal:num(source.after_normal),afterRare:num(source.after_rare),withTrimming:num(source.with_trimming),withTransport:num(source.with_transport),afterCommission:num(source.after_commission),afterSetDiscount:num(source.after_set_discount),beforeFuel:num(source.before_fuel),fuelCharge:num(source.fuel_charge)||0,sealAddon:num(source.seal_addon_myr),unroundedPrice:num(source.unrounded_price),finalPrice:num(source.calculated_price),snapshotFallback:true}}
- function priced(item,mode,bom=null){
+ function priced(item,mode,bom=null,index=-1){
   const source=sourceOf(item),pricing=window.KeySuitePricing;
   const customer=bom?.customer, category=customer&&(window.KEYSUITE_SECURE_DATA?.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
   let found=null;
+  const leaf=bom?.calculatedLeaves?.[index];
+  const captured=mode==='assembly'&&leaf&&leaf.id===item.id&&Number(leaf.qty)===Number(item.qty)?leaf:null;
+  if(captured){const snap=sourceOf(captured),calc=snapshotCalc(snap);return {item,source:snap,calc:{...calc,componentBaseBeforeFuel:calc.beforeFuel,beforeFuel:captured.unitPrice},qty:Math.max(0,num(item.qty)??1)};}
+  if(mode==='assembly'&&bom?.recorded&&!captured){return {item,source,calc:snapshotCalc(source),qty:Math.max(0,num(item.qty)??1),recordedIncomplete:true};}
   if(source.manual_override!==true&&source.product_family&&String(source.product_family).toUpperCase()!=='MANUAL'){
    try{found=bom?pricing?.repriceAssemblyLeaf?.(item,mode,{customer,category}):pricing?.repriceSource?.(source,mode,{customer,category})}catch(_){}
   }
@@ -87,8 +91,9 @@
    runningTotal+=row.lineTotal;
    return `<tr><th>${esc(row.model||'Item')}</th><td>${money(row.qty)}</td><td>RM ${money(row.unitBeforeFuel)}</td><td>RM ${money(row.fuelSharePerUnit)}</td><td>RM ${money(row.unitPrice)}</td><td>RM ${money(row.lineTotal)}</td><td>RM ${money(runningTotal)}</td>${bom.fuelComparison?`<td>RM ${money(row.fullFuelPerUnit)}</td><td>RM ${money(row.fullLineTotal)}</td>`:''}</tr>`;
   }).join('');
-  const note=bom.usedStoredPrices?'The live BOM calculation is unavailable. This table uses the unit prices currently shown on the BOM.':`The Assembly final sums these BOM lines. Shared fuel of RM ${money(bom.fuelCharge)} is split equally across eligible positive-quantity BOM lines, then divided by line quantity. The BOM rounds each unit price up before multiplying by quantity. The calculation trails below show stand-alone component prices.`;
-  return `<p class="muted">${note}</p><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>BOM item</th><th>Qty</th><th>Unit before fuel</th><th>Shared fuel per unit</th><th>Shared unit price</th><th>Shared line total</th><th>Assembly running total</th>${bom.fuelComparison?'<th>Non-shared fuel per unit</th><th>Non-shared line total</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const incomplete=bom.recorded&&!bom.calculatedLeaves?' <strong>Historical BOM: exact component calculation stages were not captured. The original saved BOM totals are authoritative; underlying recorded component snapshots may not reconcile.</strong>':'';
+  const note=bom.usedStoredPrices?'The live BOM calculation is unavailable. This table uses the unit prices currently shown on the BOM.':`The Assembly final sums these BOM lines. Shared fuel of RM ${money(bom.fuelCharge)} is split equally across eligible positive-quantity BOM lines, then divided by line quantity. The BOM rounds each unit price up before multiplying by quantity. The Assembly trails use the captured component calculations for each BOM leaf; Individual uses stand-alone prices. A grouped Pumpset row is the sum of its underlying components.`;
+  return `<p class="muted">${note}${incomplete}</p><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>BOM item</th><th>Qty</th><th>Unit before fuel</th><th>Shared fuel per unit</th><th>Shared unit price</th><th>Shared line total</th><th>Assembly running total</th>${bom.fuelComparison?'<th>Non-shared fuel per unit</th><th>Non-shared line total</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
  }
  function fuelComparisonTable(bom,quote,manual){
   if(bom?.incompleteReason)return '';
@@ -108,7 +113,7 @@
   ];
   const rows=entries.map(([label,a,b],i)=>`<tr${i===entries.length-1?' class="cost-final"':''}><th>${label}</th><td${manual?'':' class="cost-converted"'}>${a}</td><td>${b}</td></tr>`).join('');
   return `<section class="fuel-charge-comparison"><h3>Fuel Charge Comparison</h3><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>Calculation</th><th>Shared${manual?'':' (actual)'}</th><th>Non-shared (hypothetical)</th></tr></thead><tbody>${rows}</tbody></table></div>
-   <p class="muted">Non-shared applies the full applicable charge per eligible unit using the same Assembly inputs and discount rules.${bom.recorded?' This comparison uses the captured BOM. The source and stand-alone trails can reflect current pricing.':''}</p>
+   <p class="muted">Non-shared applies the full applicable charge per eligible unit using the same Assembly inputs and discount rules.${bom.recorded?' This comparison uses the captured BOM. Individual is a current stand-alone comparison; the recorded Assembly price is not recalculated.':''}</p>
    <div class="cost-audit-summary"><b>Actual Fuel Charge Mode:</b> ${manual?'Manual override':configured>0?'Shared':'Shared (zero charge)'} · <b>Actual Pricing Route:</b> Assembly · <b>Actual Calculated Selling Price:</b> RM ${money(shared.final)} · <b>Saved Quotation Price:</b> RM ${money(quote)} · <b>Difference:</b> RM ${money(quote==null?null:quote-shared.final)}</div></section>`;
  }
  async function open(input={},title='Costing Audit',bom=null){
@@ -116,7 +121,7 @@
   const items=itemsOf(input,bom);
   const customerId=bom?.customer?.id||input.customer_id||window.KeySuiteApp?.getPricingCustomerId?.();
   if(!await window.KeySuiteManualPrice.checkHscComponents(items,customerId))return;
-  const assembly=items.map(x=>priced(x,'assembly',bom)),individual=items.map(x=>priced(x,'quotation',bom)),d=ensureDialog(),body=d.querySelector('#costingAuditBody');d.querySelector('h2').textContent=title;
+  const assembly=items.map((x,i)=>priced(x,'assembly',bom,i)),individual=items.map((x,i)=>priced(x,'quotation',bom,i)),d=ensureDialog(),body=d.querySelector('#costingAuditBody');d.querySelector('h2').textContent=title;
   const sourceValues=entry=>{
     const candidates=entry.calc?.availableCandidates||entry.calc?.candidates||entry.source.available_candidates||[];
     const chosen=entry.calc?.sourceCurrency;
@@ -181,7 +186,7 @@
     const customer=(window.KeySuiteApp?.getCustomers?.()||[]).find(c=>String(c.id)===String(saved.customer_id));
     const manual=saved.assembly_price_manual===true||(quote!=null&&Math.abs(quote-comparison.shared.final)>.01);
     open({items:saved.assembly_items,unitPrice:quote,quote_price_manual:manual},model+' Costing Audit',
-      {rows:comparison.details,total:comparison.shared.final,fuelCharge:comparison.configured,fuelComparison:comparison,customer,recorded:true});
+      {rows:comparison.details,total:comparison.shared.final,fuelCharge:comparison.configured,fuelComparison:comparison,customer,recorded:true,calculatedLeaves:saved.calculated_leaves||null});
    };
    clone.before(cost);
   });

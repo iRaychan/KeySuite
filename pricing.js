@@ -101,7 +101,7 @@
   }
   function formula(cat=category(),family='CHC',rarity='many',mode='quotation',customer=selectedCustomer()){
     const rule=categoryRule(cat,family),company=companyFactors(mode,cat,family,customer),level=normalizeRarity(rarity),pricingMode=normalizePricingMode(mode);
-    const selected=rule.currencies||[];if(!selected.length)return `${familyLabel(family)} · ${pricingMode==='assembly'?'Assembly':'Quotation'} = No Price List Source selected → Price unavailable`;const sourceText=selected.length===1?(selected[0]==='STOCK'?'STOCK × 1.000':selected[0]==='MYR'?'MYR':`${selected[0]} × ${selected[0]} rate`):`Highest of ${selected.map(v=>v==='STOCK'?'STOCK × 1.000':v==='MYR'?'MYR':`(${v} × ${v} rate)`).join(', ')}`;
+    const selected=rule.currencies||[];if(level==='fixed')return `${familyLabel(family)} Fixed · ${pricingMode==='assembly'?'Assembly':'Quotation'} = Valid Fixed MYR → exact selling price regardless of enabled sources, no commercial adjustments or rounding`;if(!selected.length)return `${familyLabel(family)} · ${pricingMode==='assembly'?'Assembly':'Quotation'} = No Price List Source selected → Price unavailable`;const sourceText=selected.length===1?(selected[0]==='STOCK'?'STOCK × 1.000':selected[0]==='MYR'?'MYR':`${selected[0]} × ${selected[0]} rate`):`Highest of ${selected.map(v=>v==='STOCK'?'STOCK × 1.000':v==='MYR'?'MYR':`(${v} × ${v} rate)`).join(', ')}`;
     if(level==='fixed')return `${familyLabel(family)} Fixed · ${pricingMode==='assembly'?'Assembly':'Quotation'} = ${sourceText} → Fixed final selling price (no Margin / Normal / Rare / Transport / Commission / Set Discount / Final Discount / Fuel / RM10 rounding)`;
     const parts=[sourceText,'÷ (1 − Brand Margin)','÷ (1 − Margin)'];
     if(level==='common'||level==='rare')parts.push('÷ (1 − Normal)');if(level==='rare')parts.push('÷ (1 − Rare)');if(['ES','ISO'].includes(normalizedFamily(family)))parts.push('+ Trimming');parts.push('+ Transport');if(company.includeCommission)parts.push('÷ (1 − Customer Commission)');if(pricingMode==='quotation'&&company.includeSetDiscount)parts.push('÷ (1 − Customer Set Discount)');if(company.includeFinalDiscount)parts.push('÷ (1 − Customer Final Discount)');if(company.includeFuelCharge)parts.push('+ Fuel Charge');parts.push('Round up to RM10');
@@ -289,8 +289,9 @@
     const pricingBrandId=marginPricingBrand(family,options);
     const configuredRate=window.KeySuiteV391?.customerBrandMargin?.(priceContext.customer?.id,pricingBrandId)??0;
     const brandMarginError='Cannot quote: Brand Margin must be a valid percentage from 0% to below 100%.';
-    if(brandMarginStage(1,configuredRate)==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
-    const stockEnabled=categoryRule(cat,family).currencies.includes('STOCK')&&!options.convertedSource;
+    const fixedMyrCandidate=allCandidates.find(row=>row.currency==='MYR'&&row.sourcePrice>0&&(normalizeRarity(options.rarityBook?.MYR?.[variant])==='fixed'||requested==='fixed'||(row.rarity==='fixed'&&!options.rarityBook?.MYR?.[variant])));
+    if(!fixedMyrCandidate&&brandMarginStage(1,configuredRate)==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
+    const stockEnabled=!fixedMyrCandidate&&categoryRule(cat,family).currencies.includes('STOCK')&&!options.convertedSource;
     let stockWarning='',stockAvailable=null,stockCheck=null;
     if(stockEnabled){
       const row=window.KeySuiteStockCost?.lookup(family,variant,options,pricingBrandId);
@@ -302,7 +303,9 @@
       }else stockWarning='STOCK unavailable for this exact product and configuration.';
       window.KeySuiteStockCost?.notice(stockWarning);
     }
-    const enabled=allCandidates.filter(row=>categoryRule(cat,family).currencies.includes(row.currency)||options.convertedSource===true);
+    // A positive, explicitly Fixed MYR record is a final selling price, not a cost source.
+    const fixedMyr=fixedMyrCandidate;
+    const enabled=fixedMyr?[fixedMyr]:allCandidates.filter(row=>categoryRule(cat,family).currencies.includes(row.currency)||options.convertedSource===true);
     const chosen=enabled.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
     if(!chosen)return null;
     const accessory=options.sourceAccessory;
@@ -311,14 +314,14 @@
     const mixedParts=sourceParts?.length&&new Set(sourceParts.map(part=>part.rarity)).size>1?sourceParts:null;
     const fixedParts=mixedParts?.filter(part=>part.rarity==='fixed')||[];
     const mixedFixedMyr=fixedParts.reduce((sum,part)=>sum+part.price*chosen.multiplier,0);
-    const fixedAddon=(isFixedAccessory?Math.max(0,Number(accessory.amount)||0):0)+mixedFixedMyr/(1-configuredRate);
+    const fixedAddon=(isFixedAccessory?Math.max(0,Number(accessory.amount)||0):0)+mixedFixedMyr;
     const commercialAddon=isFixedAccessory?0:Number(accessory?.amount)||0;
     const fixedFields={fixedAddon,fixedAddonLabel:accessory?.label};
     if(requested==='fixed'||chosen.rarity==='fixed'){
       const adjustedBase=Math.max(0,chosen.baseMyr+(options.sourceCostAdjustmentMyr||0)+accessoryRarityCost(commercialAddon,accessory?.rarity,cat,family,'fixed'));
-      const finalPrice=brandMarginStage(adjustedBase,configuredRate);
+      const finalPrice=fixedMyr?fixedMyr.sourcePrice:brandMarginStage(adjustedBase,configuredRate);
       if(finalPrice==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
-      return {...fixedFields,stockCheck,stockAvailable,stockWarning,family,variant,rarity:'fixed',pricingMode,fixedPrice:true,pricingBrandId,sellingBrandId,brandMargin:configuredRate,adjustedBase,afterBrand:finalPrice,candidates:enabled,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,margin:0,normal:0,rare:0,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,marginPrice:finalPrice,afterNormal:finalPrice,afterRare:finalPrice,withTransport:finalPrice,afterCommission:finalPrice,afterSetDiscount:finalPrice,beforeFuel:finalPrice,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier:priceContext.returnJourney?2:1,fuelCharge:0,unroundedPrice:finalPrice,finalPrice:finalPrice+fixedAddon};
+      return {...fixedFields,stockCheck,stockAvailable,stockWarning,family,variant,rarity:'fixed',pricingMode,fixedPrice:true,pricingBrandId,sellingBrandId,brandMargin:fixedMyr?0:configuredRate,adjustedBase:fixedMyr?fixedMyr.sourcePrice:adjustedBase,afterBrand:finalPrice,availableCandidates:allCandidates,candidates:enabled,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:fixedMyr?1:chosen.multiplier,baseMyr:fixedMyr?fixedMyr.sourcePrice:chosen.baseMyr,margin:0,normal:0,rare:0,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,marginPrice:finalPrice,afterNormal:finalPrice,afterRare:finalPrice,withTransport:finalPrice,afterCommission:finalPrice,afterSetDiscount:finalPrice,beforeFuel:finalPrice,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier:priceContext.returnJourney?2:1,fuelCharge:0,unroundedPrice:finalPrice,finalPrice:finalPrice+fixedAddon};
     }
     if(!cat)return null;
     const rule=categoryRule(cat,family),allowed=new Set(rule.currencies||[]);if(!allowed.size)return null;
@@ -387,7 +390,7 @@
       return '';
     }
     const customer=quotationCustomer(),invalid=pricingSourceBrandMarginError(source,customer);
-    if(invalid)return invalid;
+    if(invalid&&source.fixed_price!==true&&normalizeRarity(source.rarity)!=='fixed')return invalid;
     const cat=(secureData.categories||[]).find(row=>String(row.id)===String(source.category_id||''))||categoryForCustomer(customer)||category();
     const rule=cat?categoryRule(cat,family):null;
     const multiplier=Number(source.currency_multiplier??source.multiplier??1),sourcePrice=Number(source.source_price??0);
@@ -417,7 +420,7 @@
     const nested=source.assembly_items||source.items||[];if(nested.length){for(const entry of nested){const reason=pricingSourceMarginBlockReason(entry);if(reason)return reason}if(family==='ASSEMBLY'||family==='MANUAL'||!family)return ''}
     if(source.manual_override===true||!family||family==='MANUAL')return '';
     const invalid=pricingSourceBrandMarginError(source,quotationCustomer());
-    if(invalid)return invalid;
+    if(invalid&&source.fixed_price!==true&&normalizeRarity(source.rarity)!=='fixed')return invalid;
     if(source.fixed_price===true||normalizeRarity(source.rarity)==='fixed')return '';
     const customer=quotationCustomer(),cat=categoryForCustomer(customer)||(secureData.categories||[]).find(row=>String(row.id)===String(source.category_id||''))||category(),rule=cat?categoryRule(cat,family):null,margin=Number(rule?.margin??source.margin??0);
     return margin>0?'':'Margin is blank or 0%. Please update the Category Pricing Rule before adding this item.';
@@ -556,7 +559,8 @@
   }
   function chcSealDescription(seal='Car/Cer',elastomer='Viton'){
     const faces=normalizeChcSealFaces(seal),e=String(elastomer||'Viton').trim()||'Viton';
-    return faces==='Ca SiC'&&/^viton$/i.test(e)?'Mechanical Seal':`Mechanical Seal - ${faces} ${e}`;
+    const details=[faces==='Ca SiC'?'':faces==='SiC SiC'?'SiC v SiC':faces==='TC TC'?'TC v TC':faces,e&&(faces!=='Ca SiC'||!/^viton$/i.test(e))?e:''].filter(Boolean);
+    return details.length?`Mechanical Seal (${details.join(' / ')})`:'Mechanical Seal';
   }
   function applyChcSealAddon(calc,model,options={}){
     if(!calc||calc.fixedPrice)return calc;
@@ -719,7 +723,7 @@
   function crDescription(model,product={},options={}){
     const identity=crModelIdentity(model),bare=options.bareShaft===true||options.keysuite_bare_shaft===true,hp=Number(options.motor_hp??options.motorHp??product.motor_hp??product.hp),pole=Number(options.pole??product.pole??2)||2,efficiency=normalizedEfficiency(options.motor_efficiency_class||options.motorEfficiencyClass||'IE3')||'IE3';
     const voltage=Number(options.motor_voltage||415)||415,phase=String(options.motor_phase||'3Ph'),frequency=Number(options.frequency_hz||50)||50,connection=String(options.connection||product.connection||'-');
-    return [`B.G.Reich Vertical Multistage Pump Model: ${identity.raw||identity.base}`,bare?'(Bare shaft pump only)':`c/w\t${hp>0?(Number.isInteger(hp)?hp:hp.toFixed(2)):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`,`Suction & Discharge: ${connection}`,`Material: ${crMaterialDescription(identity.material,options.seal||options.keysuite_seal,options.elastomer||options.keysuite_elastomer)}`].join('\n');
+    return [`B.G.Reich Vertical Multistage Pump Model: ${identity.raw||identity.base}`,bare?'(Bare shaft pump only)':`c/w\t${hp>0?(Number(hp.toFixed(2))):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`,`Suction & Discharge: ${window.KeySuiteQuotationDescription?.connectionText(connection,options.connectionType||options.keysuite_connection_type,options.suction_dn,options.discharge_dn)||connection}`,`Material: ${crMaterialDescription(identity.material,options.seal||options.keysuite_seal,options.elastomer||options.keysuite_elastomer)}`].join('\n');
   }
   function crLegacyPriceModel(model){
     return String(model||'').replace(/^CR\s+155-(\d+)0(?=-|$)/i,(_,stage)=>`CR 155-${stage}`);
@@ -777,11 +781,11 @@
     const catalogueMotor=[hp>0?`${hp}HP`:'',verifiedPole>0?`${verifiedPole}Pole`:'',verifiedEff,'Motor'].filter(Boolean).join(' ');
     const motor=options.catalogueOnly||product.catalogueOnly
       ? (hp>0?`c/w\t${catalogueMotor}${verifiedElectrical.length?' ('+verifiedElectrical.join(' / ')+')':''}`:'')
-      : `c/w\t${hp>0?(Number.isInteger(hp)?hp:hp.toFixed(2)):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`;
+      : `c/w\t${hp>0?(Number(hp.toFixed(2))):'-'}HP ${pole}Pole ${efficiency} Motor (${voltage}V / ${phase} / ${frequency}Hz)`;
     const connectionSides=connection.split(/\s+[x×]\s+/i);
     const suction=options.suction_dn||product.suction_dn||connectionSides[0];
     const discharge=options.discharge_dn||product.discharge_dn||connectionSides[1]||connectionSides[0];
-    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':motor,`Suction & Discharge: ${suction} x ${discharge}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / Mechanical Seal`].filter(Boolean).join('\n');
+    return [`B.G.Reich Vertical Multistage Pump Model: ${String(model||product.model||'KV')}`,bare?'(Bare shaft pump only)':motor,`Suction & Discharge: ${window.KeySuiteQuotationDescription?.connectionText(connection,options.connectionType||options.keysuite_connection_type,suction,discharge)||suction+' x '+discharge}`,`Material: ${quoteMaterials[variant]||quoteMaterials.KV} / ${chcSealDescription(options.seal||options.keysuite_seal,options.elastomer||options.keysuite_elastomer)}`].filter(Boolean).join('\n');
   }
   function kvPriceIdentity(model,options){
     const catalogue=secureData.kvProducts?.length?secureData.kvProducts:(window.KeySuiteKVPriceData?.models||[]),rawModel=String(model||'').trim(),wanted=rawModel.replace(/^(?:KVC|KVN|KVSD|KVD|KV)\b/i,'KV').toLowerCase(),product=catalogue.find(row=>String(row.model||'').trim().toLowerCase()===wanted);
@@ -1029,7 +1033,7 @@
     const pricingMode=normalizePricingMode(mode);
     const family=String(source.product_family||source.family||'').toUpperCase(),fixed=source.fixed_price===true||normalizeRarity(source.rarity)==='fixed';
     const brandMarginError=pricingSourceBrandMarginError(source,customer);
-    if(brandMarginError)return {family,pricingMode,brandMarginError,finalPrice:null};
+    if(brandMarginError&&!fixed)return {family,pricingMode,brandMarginError,finalPrice:null};
     const pricingBrandId=marginPricingBrand(family,{...source,useSelectedBrand:false});
     const brandMargin=window.KeySuiteV391?.customerBrandMargin?.(customer.id,pricingBrandId)??0;
     const fixedAddon=Math.max(0,Number(source.fixed_addon_myr)||0);
@@ -1037,10 +1041,10 @@
     const storedFuel=Math.max(0,Number(source.fuel_charge)||0),storedUnrounded=Number(source.unrounded_price),storedFinal=Math.max(0,Number(source.calculated_price??item.unitPrice)||0);
     if(fixed){
       const adjustedBase=Number(source.base_myr)||(storedFinal-fixedAddon)*(1-Number(source.brand_margin||0));
-      const afterBrand=brandMarginStage(adjustedBase,brandMargin);
-      if(afterBrand==null)return {family,pricingMode,brandMarginError:'Cannot apply Brand Margin without a usable component cost. Reselect the BOM item.',finalPrice:null};
-      const finalPrice=afterBrand+Number(source.component_addon_myr||0);
-      return {...fixedFields,family,brandMargin,pricingBrandId,adjustedBase,afterBrand,variant:source.variant||source.material||'',rarity:'fixed',pricingMode,fixedPrice:true,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,beforeFuel:finalPrice,fuelCharge:0,unroundedPrice:finalPrice,finalPrice:finalPrice+fixedAddon,snapshotFallback:true};
+      const afterBrand=storedFinal-fixedAddon;
+      if(!Number.isFinite(afterBrand)||afterBrand<=0)return {family,pricingMode,brandMarginError:'Cannot apply Brand Margin without a usable component cost. Reselect the BOM item.',finalPrice:null};
+      const finalPrice=afterBrand;
+      return {...fixedFields,family,brandMargin:0,pricingBrandId,adjustedBase:afterBrand,afterBrand,variant:source.variant||source.material||'',rarity:'fixed',pricingMode,fixedPrice:true,transport:0,commission:0,setDiscount:0,finalDiscount:0,includeCommission:false,includeSetDiscount:false,includeFinalDiscount:false,includeFuelCharge:false,beforeFuel:finalPrice,fuelCharge:0,unroundedPrice:finalPrice,finalPrice:finalPrice+fixedAddon,snapshotFallback:true};
     }
     let withTransport=(Number.isFinite(storedUnrounded)&&storedUnrounded>0?storedUnrounded-storedFuel:storedFinal-storedFuel-fixedAddon);if(!(withTransport>0))return null;
     if(source.include_final_discount===true)withTransport*=Math.max(.0001,1-Number(source.final_discount||0));
@@ -1067,17 +1071,18 @@
   }
 
   function consolidateAssemblyPricing(components=[]){
-    let beforeFuelTotal=0,transportTotal=0,maxFuelCharge=0,fixedAddonTotal=0;
+    let beforeFuelTotal=0,transportTotal=0,maxFuelCharge=0,fixedAddonTotal=0,fixedUnitTotal=0;
     for(const component of components||[]){
       const qty=Math.max(0,Number(component?.qty||0)),calc=component?.calc||{},fixed=calc.fixedPrice===true;
       if(!qty)continue;
       const beforeFuel=Number(fixed?calc.finalPrice:(calc.beforeFuel??calc.unroundedPrice??calc.finalPrice)||0);
       const fixedAddon=Number(calc.fixedAddon)||0;
       fixedAddonTotal+=qty*fixedAddon;
+      if(fixed)fixedUnitTotal+=qty*Math.max(0,beforeFuel-fixedAddon);
       beforeFuelTotal+=qty*Math.max(0,beforeFuel-(fixed?fixedAddon:0));transportTotal+=qty*Math.max(0,Number(calc.transport)||0);maxFuelCharge=Math.max(maxFuelCharge,Math.max(0,Number(calc.fuelCharge)||0));
     }
     const unroundedPrice=beforeFuelTotal+maxFuelCharge;
-    return {beforeFuelTotal,transportTotal,maxFuelCharge,unroundedPrice,fixedAddonTotal,total:roundUp10(unroundedPrice)+fixedAddonTotal};
+    return {beforeFuelTotal,transportTotal,maxFuelCharge,unroundedPrice,fixedAddonTotal,fixedUnitTotal,total:roundUp10(unroundedPrice-fixedUnitTotal)+fixedUnitTotal+fixedAddonTotal};
   }
 
   function priceAssemblyForQuotation(items=[],options={}){
@@ -1086,7 +1091,7 @@
     const displayedComponentTotal=leaves.reduce((sum,item)=>sum+Math.max(0,Number(item?.qty||0))*Math.max(0,Number(item?.unitPrice||0)),0);
     for(const item of leaves){
       const source=typeof item?.pricingSource==='string'?(()=>{try{return JSON.parse(item.pricingSource)}catch(_){return {}}})():item?.pricingSource||{};
-      if(!source.product_family||String(source.product_family).toUpperCase()==='MANUAL'){
+      if(source.manual_override===true||!source.product_family||String(source.product_family).toUpperCase()==='MANUAL'){
         const qty=Math.max(0,Number(item?.qty||0)),unitPrice=Math.max(0,Number(item?.unitPrice||0));priced.push({id:item?.id||'',model:item?.model||'',qty,unitPrice,pricingSource:{product_family:'MANUAL',pricing_mode:'quotation'}});components.push({qty,calc:{fixedPrice:true,finalPrice:unitPrice,transport:0,fuelCharge:0}});continue;
       }
       const found=repriceAssemblyLeaf(item,'quotation',{customer,category:cat});
@@ -1102,7 +1107,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
       priced.push({id:item?.id||'',model:item?.model||'',qty,unitPrice:Number(found.calc.fixedPrice?found.calc.finalPrice-(found.calc.fixedAddon||0):found.calc.beforeFuel||0),pricingSource:snapshot});components.push({qty,calc:found.calc});
     }
     const consolidated=consolidateAssemblyPricing(components),total=consolidated.total;
-    return {total,items:priced,displayedComponentTotal,transportTotal:consolidated.transportTotal,fuelCharge:consolidated.maxFuelCharge,source:{product_family:'ASSEMBLY',pricing_mode:'quotation',customer_id:customer.id||'',category_id:cat.id||'',assembly_items:priced,displayed_component_total:displayedComponentTotal,transport_total:consolidated.transportTotal,fuel_charge:consolidated.maxFuelCharge,before_fuel_total:consolidated.beforeFuelTotal,fixed_addon_total:consolidated.fixedAddonTotal,unrounded_price:consolidated.unroundedPrice,calculated_price:total,pricing_rule:'COMPONENT_SET_DISCOUNT_SUM_TRANSPORT_MAX_FUEL'}};
+    return {total,items:priced,displayedComponentTotal,transportTotal:consolidated.transportTotal,fuelCharge:consolidated.maxFuelCharge,source:{product_family:'ASSEMBLY',pricing_mode:'quotation',customer_id:customer.id||'',category_id:cat.id||'',assembly_items:priced,displayed_component_total:displayedComponentTotal,transport_total:consolidated.transportTotal,fuel_charge:consolidated.maxFuelCharge,before_fuel_total:consolidated.beforeFuelTotal,fixed_addon_total:consolidated.fixedAddonTotal,fixed_unit_total:consolidated.fixedUnitTotal,unrounded_price:consolidated.unroundedPrice,calculated_price:total,pricing_rule:'COMPONENT_SET_DISCOUNT_SUM_TRANSPORT_MAX_FUEL'}};
   }
 
   function priceAssemblyForDisplay(items=[],options={}){
@@ -1110,7 +1115,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const priced=[],components=[],leaves=flattenAssemblyItems(items,1,[],true,options.pumps),displayedComponentTotal=leaves.reduce((sum,item)=>sum+Math.max(0,Number(item?.qty||0))*Math.max(0,Number(item?.unitPrice||0)),0);
     for(const item of leaves){
       const source=typeof item?.pricingSource==='string'?(()=>{try{return JSON.parse(item.pricingSource)}catch(_){return {}}})():item?.pricingSource||{};
-      if(!source.product_family||String(source.product_family).toUpperCase()==='MANUAL'){
+      if(source.manual_override===true||!source.product_family||String(source.product_family).toUpperCase()==='MANUAL'){
         const qty=Math.max(0,Number(item?.qty||0)),unitPrice=Math.max(0,Number(item?.unitPrice||0));priced.push({id:item?.id||'',model:item?.model||'',qty,unitPrice,pricingSource:{product_family:'MANUAL',pricing_mode:'assembly'}});components.push({qty,calc:{fixedPrice:true,finalPrice:unitPrice,transport:0,fuelCharge:0}});continue;
       }
       const found=repriceAssemblyLeaf(item,'assembly',{customer,category:cat});
@@ -1122,7 +1127,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const consolidated=consolidateAssemblyPricing(components),total=consolidated.total;
     return {total,items:priced,displayedComponentTotal,transportTotal:consolidated.transportTotal,fuelCharge:consolidated.maxFuelCharge,
       fuelEligible:components.some(({qty,calc})=>qty>0&&!calc.fixedPrice&&calc.includeFuelCharge!==false),
-      source:{product_family:'ASSEMBLY',pricing_mode:'assembly',customer_id:customer.id||'',category_id:cat.id||'',assembly_items:priced,displayed_component_total:displayedComponentTotal,transport_total:consolidated.transportTotal,fuel_charge:consolidated.maxFuelCharge,before_fuel_total:consolidated.beforeFuelTotal,fixed_addon_total:consolidated.fixedAddonTotal,unrounded_price:consolidated.unroundedPrice,calculated_price:total,pricing_rule:'COMPONENT_BEFORE_SET_DISCOUNT_SUM_TRANSPORT_MAX_FUEL'}};
+      source:{product_family:'ASSEMBLY',pricing_mode:'assembly',customer_id:customer.id||'',category_id:cat.id||'',assembly_items:priced,displayed_component_total:displayedComponentTotal,transport_total:consolidated.transportTotal,fuel_charge:consolidated.maxFuelCharge,before_fuel_total:consolidated.beforeFuelTotal,fixed_addon_total:consolidated.fixedAddonTotal,fixed_unit_total:consolidated.fixedUnitTotal,unrounded_price:consolidated.unroundedPrice,calculated_price:total,pricing_rule:'COMPONENT_BEFORE_SET_DISCOUNT_SUM_TRANSPORT_MAX_FUEL'}};
   }
 
   function compareAssemblyFuel(rows){
@@ -1139,10 +1144,10 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
       const fullFuelPerUnit=row.fuelEligible?row.fuelCharge:0;
       const fuelMembers=row.engineMembers?.filter(member=>member.fuelEligible).length||0;
       const roundedUnit=fuel=>{
-        if(!row.engineMembers)return roundUp10(unitBeforeFuel+fuel)+(row.fixedAddonTotal||0)/row.qty;
+        if(!row.engineMembers){const fixed=(row.fixedUnitTotal||0)/row.qty;return roundUp10(unitBeforeFuel-fixed+fuel)+fixed+(row.fixedAddonTotal||0)/row.qty;}
         return row.engineMembers.reduce((sum,member)=>{
           const lineFuel=member.fuelEligible?fuel/fuelMembers:0;
-          return sum+member.qty*(roundUp10(member.unitBeforeFuel+lineFuel/member.qty)+member.fixedAddon);
+          return sum+member.qty*((member.fixed?member.unitBeforeFuel:roundUp10(member.unitBeforeFuel+lineFuel/member.qty))+member.fixedAddon);
         },0);
       };
       const unitPrice=roundedUnit(fuelSharePerUnit);
@@ -1175,10 +1180,10 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
       // A transferred Engine set retains the per-component rounding of its Pumpset BOM.
       // Distribute the System fuel share over eligible members before rounding.
       const engineMembers=engineGroup?result.items.filter(part=>part.qty>0).map(part=>({
-        qty:part.qty/qty,unitBeforeFuel:part.unitPrice,fixedAddon:Number(part.pricingSource.fixed_addon_myr)||0,
+        qty:part.qty/qty,unitBeforeFuel:part.unitPrice,fixed:part.pricingSource.fixed_price===true||part.pricingSource.product_family==='MANUAL',fixedAddon:Number(part.pricingSource.fixed_addon_myr)||0,
         fuelEligible:part.pricingSource.pricing_mode==='assembly'&&part.pricingSource.include_fuel_charge===true&&!part.pricingSource.fixed_price
       })):undefined;
-      roots.push({id:item?.id||'',model:item?.bomDescription||item?.model||'',qty,beforeFuelLine:Number(result.source?.before_fuel_total||0),fuelCharge:Number(result.fuelCharge||0),fuelEligible:result.fuelEligible,fixedAddonTotal:Number(result.source?.fixed_addon_total)||0,transportTotal:Number(result.transportTotal||0),engineMembers});
+      roots.push({id:item?.id||'',model:item?.bomDescription||item?.model||'',qty,beforeFuelLine:Number(result.source?.before_fuel_total||0),fuelCharge:Number(result.fuelCharge||0),fuelEligible:result.fuelEligible,fixedAddonTotal:Number(result.source?.fixed_addon_total)||0,fixedUnitTotal:Number(result.source?.fixed_unit_total)||0,transportTotal:Number(result.transportTotal||0),engineMembers});
     }
     const fuelComparison=compareAssemblyFuel(roots);
     const {configured:fuelCharge,sharedPerLine:fuelSharePerBom,eligibleCount:bomCount}=fuelComparison;
@@ -1332,7 +1337,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
   }
   function esDescription(product,material,options={}){
     const seal=normalizeEsSeal(options.seal),elastomer=String(options.elastomer||ES_DEFAULT_ELASTOMER),sizes=esConnectionSizes(product?.model),isGland=/\bGP\b/i.test(String(material||''));
-    const lines=[`${window.KeySuiteCommercialIdentity?.cleanBrand(options.commercialIdentity?.brand??options.sellingBrand?.name??'')||''} End Suction Pump Model: ${String(product?.model||'').trim()}`.trim(),`Suction x Discharge: DN${sizes.suction} x DN${sizes.discharge}`,`Pump Material: ${esMaterialDescription(material)}`];
+    const lines=[`${window.KeySuiteCommercialIdentity?.cleanBrand(options.commercialIdentity?.brand??options.sellingBrand?.name??'')||''} End Suction Pump Model: ${String(product?.model||'').trim()}`.trim(),`Suction & Discharge: DN${sizes.suction} x DN${sizes.discharge}`,`Pump Material: ${esMaterialDescription(material)}`];
 
     if(!isGland&&seal!==ES_DEFAULT_SEAL)lines.push(`Mech Seal Material: ${seal}`);
     if(elastomer!==ES_DEFAULT_ELASTOMER)lines.push(`Elastomer: ${elastomer}`);

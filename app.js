@@ -264,10 +264,17 @@ function parseCapacityDescription(value){
  return {displayCapacity:true,capacityValue:match[1],capacityUnit:normalizeCapacityUnit(match[2]),headValue:match[3],headUnit:normalizeHeadUnit(match[4])};
 }
 function stripCapacityDescription(value){return String(value||'').replace(/\r\n?/g,'\n').split('\n').filter(row=>!/^Capacity:/i.test(row.trim())).join('\n').replace(/^\n+|\n+$/g,'')}
-function capacityStateFromData(data={},description=''){
+function capacityStateFromData(data={},description='',infer=false){
  const nested=data?.pumpsetData?.capacity||data?.pumpset_data?.capacity||{};
  data={...nested,...data};
  const parsed=parseCapacityDescription(description)||{};
+ const p=data.pumpData||{},e=p.export_state||{};
+ const q=p.raw_flow_text??e.rawFlowText??p.raw_flow??e.rawFlow;
+ const h=p.raw_head_text??e.rawHeadText??p.raw_head??e.rawHead;
+ if(infer&&!parsed.displayCapacity&&Number(q)>0&&Number(h)>0&&data.displayCapacity==null&&data.display_capacity==null){
+   parsed.displayCapacity=true;parsed.capacityValue=q;parsed.headValue=h;
+   parsed.capacityUnit=p.flow_unit??e.flowUnit;parsed.headUnit=p.head_unit??e.headUnit;
+ }
  return {displayCapacity:Boolean(data.displayCapacity??data.display_capacity??parsed.displayCapacity??false),capacityValue:String(data.capacityValue??data.capacity_value??parsed.capacityValue??''),capacityUnit:normalizeCapacityUnit(data.capacityUnit??data.capacity_unit??parsed.capacityUnit),headValue:String(data.headValue??data.head_value??parsed.headValue??''),headUnit:normalizeHeadUnit(data.headUnit??data.head_unit??parsed.headUnit)};
 }
 function capacityLine(state={}){const capacity=String(state.capacityValue??'').trim(),head=String(state.headValue??'').trim();if(!state.displayCapacity||!capacity||!head)return '';const flowUnit=normalizeCapacityUnit(state.capacityUnit),headUnit=normalizeHeadUnit(state.headUnit),flowText=`${capacityNumber(capacity,2)} ${capacityFlowLabel(flowUnit)}`,headText=`${capacityNumber(head,2)} ${capacityHeadLabel(headUnit)}`,metricFlow=flowUnit==='m³/hr'?'':` (${capacityNumber(flowM3h(capacity,flowUnit),1)} m³/hr)`,metricHead=headUnit==='Mtr'?'':` (${capacityNumber(headMtr(head,headUnit),1)} Mtr)`;return `Capacity: ${flowText}${metricFlow} @ ${headText}${metricHead}`}
@@ -323,7 +330,7 @@ function quoteProductFamily(data={}){const source=quotePricingSource(data),raw=d
 function isCouplingQuoteData(data={}){return !!(data.isCoupling||data.couplingData||quoteProductFamily(data)==='COUPLING'||/(?:Pin & Bush|Tyre|Flexible)?\s*Coupling Model:/i.test(String(data.model||'')))}
 function isMotorQuoteData(data={}){return !!(data.isMotor||data.motorData||quoteProductFamily(data)==='MOTOR'||/^(?:B\.G\.Reich\s+)?Motor Model:/i.test(String(data.model||'').trim()))}
 function hasCompleteQuoteCapacity(data={}){const state=capacityStateFromData(data,data.description||'');return !!(state.displayCapacity&&String(state.capacityValue).trim()&&String(state.headValue).trim())}
-function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP','BGJ'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
+function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;if(family==='ASSEMBLY'||['system','pumpset'].includes(String(data.sourceType||'').toLowerCase()))return false;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP','BGJ','ENGINE'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
 function couplingQuoteType(data={}){const raw=String(data?.couplingData?.resolvedType||data?.couplingData?.type||data?.couplingData?.selectionMode||'').toLowerCase(),model=String(data?.model||'');return raw==='tyre'||/^\s*Tyre\s+Coupling Model:/i.test(model)?'Tyre':'Pin & Bush'}
 function normalizeCouplingQuoteModel(value,data={}){const raw=stripQuotationBrand(value);if(data.componentQuote)return raw;const code=(raw.match(/Coupling Model:\s*(.+)$/i)?.[1]||raw).trim();return code?`${couplingQuoteType(data)} Coupling Model: ${code}`:raw}
 function stripStandaloneCouplingType(value){return String(value||'').replace(/\r\n?/g,'\n').split('\n').filter(row=>!/^(?:Pin\s*&\s*Bush|Tyre|Flexible)\s+Coupling$/i.test(row.trim())).join('\n').replace(/^\n+|\n+$/g,'')}
@@ -1229,11 +1236,8 @@ function quotationItemPrintRow(item,index,text,continued=false){
  const amounts=continued?'':`<div class="print-item-amounts">
    <span>${esc(printQty(item.qty,item.unit))}</span><span>${printAmount(item.unitPrice)}</span><span>${printAmount(item.qty*item.unitPrice)}</span>
  </div>`;
- const fixedPump=['B','BCP'].includes(quoteProductFamily(item));
- const escaped=esc(text);
- const detail=[heading?`<strong>${esc(heading)}</strong>`:'',
-   fixedPump?escaped.replace(/^([^\n]*Close-Coupled Pump Model:[^\n]*)/m,'<strong>$1</strong>'):
-   escaped.replace(/^(B\.G\.Reich Self Priming Pump Model: BGJ [^\n]+)$/m,'<strong>$1</strong>')].filter(Boolean).join('\n');
+ const escaped=esc(item.descriptionManuallyEdited||item.manualItem?text:text.replace(/^	{2,}/gm,'	'));
+ const detail=[heading?`<strong>${esc(heading)}</strong>`:'',escaped].filter(Boolean).join('\n');
  return `<tr class="print-quote-line" data-print-index="${index}"><td>${continued?'':index+1}</td><td class="print-quote-body" colspan="4">${amounts}<div class="print-item-desc">${detail}</div></td></tr>`;
 }
 function quoteClipboardKey(){return `keysuite:v50015:quote-item-clipboard:${currentCompanyId()}:${currentEmail().toLowerCase()}`}
@@ -1258,7 +1262,7 @@ function quoteItemRow(data={}, {restored=false}={}){
  });
  wrap.addEventListener('input',e=>{if(e.isTrusted&&e.target.matches('.item-price'))recordQuotationManualPrice(wrap,e.target);if(e.target.matches('.item-model'))wrap.dataset.modelManuallyEdited='true';if(e.target.matches('.item-description'))wrap.dataset.descriptionManuallyEdited='true';},true);
  const savedRemark=String(data.internalRemark??data.remark??'').trim();if(savedRemark)wrap.dataset.internalRemark=savedRemark;
- const normalizedDescription=normalizeDescriptionIndentation(data.description||''),rawDescription=motorItem?normalizedDescription:stripQuotationBrand(normalizedDescription),capacityState=data.manualItem?manualQuoteCapacityState(data):capacityStateFromData(data,rawDescription),shaftState=shaftStateFromData(data,rawDescription),description=restored||data.manualItem||data.descriptionManuallyEdited?String(data.description||''):couplingItem?shaftText(rawDescription,shaftState):motorItem?normalizeMotorQuotationDescription(rawDescription):capacityText(rawDescription,capacityState),baseModel=couplingItem?normalizeCouplingQuoteModel(data.model||'',data):stripQuotationBrand(data.model||''),cleanModel=restored||data.modelManuallyEdited?String(data.model||''):(!couplingItem&&!noCapacityItem)?capacityModelText(baseModel,capacityState):baseModel;
+ const normalizedDescription=normalizeDescriptionIndentation(data.description||''),rawDescription=motorItem?normalizedDescription:stripQuotationBrand(normalizedDescription),capacityState=data.manualItem?manualQuoteCapacityState(data):capacityStateFromData(data,rawDescription,!restored),shaftState=shaftStateFromData(data,rawDescription),description=restored||data.manualItem||data.descriptionManuallyEdited?String(data.description||''):couplingItem?shaftText(rawDescription,shaftState):motorItem?normalizeMotorQuotationDescription(rawDescription):capacityText(rawDescription,capacityState),baseModel=couplingItem?normalizeCouplingQuoteModel(data.model||'',data):stripQuotationBrand(data.model||''),cleanModel=data.modelManuallyEdited||(restored&&!(data.displayCapacity===true||data.display_capacity===true))?String(data.model||''):(!couplingItem&&!noCapacityItem&&!motorItem)?capacityModelText(baseModel,capacityState):baseModel;
  if(data.manualItem){wrap.dataset.manualBrand=String(data.brand??'');wrap.dataset.manualCapacityText=capacityState.caption;wrap.dataset.manualCapacityKey=manualQuoteCapacityKey(capacityState);if(capacityState.unstructured)wrap.dataset.unstructuredManualCapacity=capacityState.caption}
  const infoRow=couplingItem?`<div class="quote-capacity-row quote-shaft-row no-print"><label class="quote-capacity-toggle"><input class="item-display-shaft" type="checkbox" ${shaftState.displayShaftInfo?'checked':''}> Display Shaft Information</label><div><label>Pump Shaft (mm)</label><input class="item-pump-shaft" type="number" min="0" step="any" value="${esc(shaftState.pumpShaft)}"></div><div><label>Motor Shaft (mm)</label><input class="item-motor-shaft" type="number" min="0" step="any" value="${esc(shaftState.motorShaft)}"></div><div><label>Motor Pole</label><select class="item-motor-pole">${[2,4,6,8].map(pole=>`<option value="${pole}" ${Number(shaftState.motorPole)===pole?'selected':''}>${pole} Pole · ${motorSpeedForPole(pole).toLocaleString('en-MY')} rpm</option>`).join('')}</select></div></div>`:noCapacityItem&&!data.manualItem?'':`<div class="quote-capacity-row no-print"><label class="quote-capacity-toggle"><input class="item-display-capacity" type="checkbox" ${capacityState.displayCapacity?'checked':''}> Display Capacity</label><div><label>Capacity</label><div class="capacity-input-pair"><input class="item-capacity-value" type="number" min="0" step="any" value="${esc(capacityState.capacityValue)}"><select class="item-capacity-unit">${capacityOptions(CAPACITY_UNITS,capacityState.capacityUnit)}</select></div></div><span class="capacity-at">@</span><div><label>Head</label><div class="capacity-input-pair"><input class="item-head-value" type="number" min="0" step="any" value="${esc(capacityState.headValue)}"><select class="item-head-unit">${capacityOptions(HEAD_UNITS,capacityState.headUnit)}</select></div></div>${capacityState.unstructured?'<small class="muted" style="grid-column:1/-1">Saved capacity: '+esc(capacityState.caption)+'</small>':''}</div>`;
  wrap.innerHTML=`<div class="quote-item-head"><button type="button" class="item-status-indicator no-print" aria-label="Item status" data-tooltip="Checking item..."></button><span class="item-remark-indicator no-print" aria-hidden="true"></span><span class="drag-handle no-print" draggable="true" role="button" tabindex="0" aria-label="Drag item to reorder" title="Drag to reorder">☰</span><button type="button" class="collapse-item no-print" title="Expand item">▼</button><b>Item #<span class="item-number"></span></b><span class="item-summary-model">${esc(cleanModel||'New Item')}</span><span class="item-summary-qty">Qty: ${esc(printQty(data.qty??1,data.unit))}</span><span class="item-summary-total">RM 0.00</span></div><div class="quote-item-body"><div class="quote-item-grid"><div><label>Model / Item</label><input class="item-model" list="quotationModelItemOptions" value="${esc(cleanModel)}"></div><div class="quote-item-quantity-unit"><div><label>Quantity</label><input class="item-qty" aria-label="Quantity" type="number" min="1" value="${data.qty??1}"></div><div><label>Unit</label><input class="item-unit" aria-label="Unit" type="text" value="${esc(normalizeQuoteUnit(data.unit))}"></div></div><div><label>Unit Price (RM)</label><input class="item-price" type="number" min="0" step="0.01" value="${data.unitPrice??0}"></div></div>${infoRow}<div class="quote-item-custom-header no-print"><label><input class="item-display-header" type="checkbox" ${data.displayHeader?'checked':''}> Display Header</label><input class="item-custom-header" aria-label="Custom item header" value="${esc(data.itemHeader||'')}"></div><div style="margin-top:12px"><label>Description</label><textarea class="item-description" rows="5">${esc(description)}</textarea></div><div class="quote-total" style="margin-top:10px;font-size:16px">Item Total: <span class="item-total">RM 0.00</span></div><div class="item-body-actions no-print"><button type="button" class="btn secondary duplicate-quote-item" title="Duplicate this item on the same quotation">Clone</button><button type="button" class="btn secondary copy-quote-item" title="Copy this item for another quotation">Copy</button><button type="button" class="btn secondary remark-quote-item" title="Add internal remarks">Remarks</button><button type="button" class="btn danger remove-quote-item" title="Delete">Delete</button></div></div>`;
@@ -1868,7 +1872,7 @@ function chcSealFacesDisplay(value){
 }
 function chcSealDescription(seal='Car/Cer',elastomer='Viton'){
  const faces=chcSealFacesDisplay(seal),e=String(elastomer||'Viton').trim()||'Viton';
- return faces==='Ca SiC'&&/^viton$/i.test(e)?'Mechanical Seal':`Mechanical Seal - ${faces} ${e}`;
+ const spec=[faces==='Ca SiC'?'':faces==='SiC SiC'?'SiC v SiC':faces==='TC TC'?'TC v TC':faces,(faces!=='Ca SiC'||!/^viton$/i.test(e))?e:''].filter(Boolean);return spec.length?`Mechanical Seal (${spec.join(' / ')})`:'Mechanical Seal';
 }
 function chcBaseModelName(model){return String(model||'').trim().replace(/E+$/i,'').trim()}
 function chcEnhancedDisplayModel(model,enhanced=false){const base=chcBaseModelName(model);return enhanced&&base?base+'E':base}
@@ -1886,14 +1890,14 @@ function chcAssemblyQuoteItem(p={}){
  const dnMatch=rawConnection.match(/DN\s*\d+/ig)||[];
  const gMatch=rawConnection.match(/G\s*\d+(?:[½¼¾]|\s*1\/2|\s*1\/4|\s*3\/4)?/ig)||[];
  const connectionType=p.keysuite_connection_type||$('connectionType')?.value||'round';
- const suctionDischarge=connectionType==='oval'?`${gMatch[0]||rawConnection.match(/\(([^)]+)\)/)?.[1]||'G'} x ${gMatch[0]||rawConnection.match(/\(([^)]+)\)/)?.[1]||'G'}`:`${dnMatch[0]||rawConnection.split('(')[0].trim()||'DN'} x ${dnMatch[0]||rawConnection.split('(')[0].trim()||'DN'}`;
+ const suctionDischarge=window.KeySuiteQuotationDescription.connectionText(rawConnection,connectionType,p.suction_dn,p.discharge_dn);
  const hp=formatMotorHp(p.motor_hp);
  const frequencyText=enhanced?'60Hz':`${formatDutyNumber(Number(p.frequency_hz||50),1)}Hz`;
  const motorLine=`c/w\t${hp||'-'}HP 2Pole ${p.motor_efficiency_class||'IE3'} Motor (${p.motor_voltage||415}V / ${p.motor_phase||'3Ph'} / ${frequencyText})`;
  const materialLine=`${material} / ${chcSealDescription(seal,elastomer)}`;
  const dutyText=hasDutyPoint(p)?quotationDutyText(p):'';
  const modelDutyText=dutyText;
- const description=[dutyText?`Capacity: ${dutyText}`:'',`B.G.Reich Vertical Multistage Pump Model: ${displayQuotationModel||'-'}`,bare?'(Bare shaft pump only)':motorLine,`Suction & Discharge: ${suctionDischarge}`,`Material: ${materialLine}`,connectionType==='oval'?'** Oval Connection **':''].filter(Boolean).join('\n');
+ const description=[dutyText?`Capacity: ${dutyText}`:'',`B.G.Reich Vertical Multistage Pump Model: ${displayQuotationModel||'-'}`,bare?'(Bare shaft pump only)':motorLine,`Suction & Discharge: ${suctionDischarge}`,`Material: ${materialLine}`].filter(Boolean).join('\n');
  const identity=p.commercialIdentity;
  return {model:identity?.model||displayQuotationModel,pricingModel:quotationModel,
    description:identity?window.KeySuiteCommercialIdentity.description(description,identity):description};
@@ -2112,14 +2116,7 @@ async function routeSelectorMessage(event){
  }
  const connectionType=roundOnly?'round':p.keysuite_connection_type||connectionSelect.value;
  const gMatch=rawConnection.match(/G\s*\d+(?:[½¼¾]|\s*1\/2|\s*1\/4|\s*3\/4)?/ig)||[];
- let suctionDischarge;
- if(connectionType==='oval'){
-   const oval=gMatch[0]||rawConnection.match(/\(([^)]+)\)/)?.[1]||'G';
-   suctionDischarge=`${oval} x ${oval}`;
- }else{
-   const round=dnMatch[0]||rawConnection.split('(')[0].trim()||'DN';
-   suctionDischarge=`${round} x ${round}`;
- }
+ const suctionDischarge=window.KeySuiteQuotationDescription.connectionText(rawConnection,connectionType,p.suction_dn,p.discharge_dn);
  const hp=formatMotorHp(p.motor_hp);
  const frequencyText=enhanced?'60Hz':`${formatDutyNumber(Number(p.frequency_hz||50),1)}Hz`;
  const motorLine=`c/w\t${hp||'-'}HP 2Pole ${p.motor_efficiency_class||'IE3'} Motor (${p.motor_voltage||415}V / ${p.motor_phase||'3Ph'} / ${frequencyText})`;
@@ -2133,7 +2130,6 @@ async function routeSelectorMessage(event){
    bare?'(Bare shaft pump only)':motorLine,
    `Suction & Discharge: ${suctionDischarge}`,
    `Material: ${materialLine}`,
-   connectionType==='oval'?'** Oval Connection **':''
  ].filter(Boolean);
  const masterDescription=lines.join('\n');
  const description=p.commercialIdentity

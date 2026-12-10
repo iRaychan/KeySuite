@@ -71,7 +71,7 @@
     const problem=window.KeySuitePricing.quoteBlockReason(found?.calc);
     return {
       model:identity?.model??engine.model,bomDescription:engine.model,commercialIdentity:identity,
-      description:standalone?catalogue.description(engine,name)+batteryLine(engine.batteryVoltage):driverDescription(engine),
+      description:standalone?catalogue.description(engine)+batteryLine(engine.batteryVoltage):driverDescription(engine),
       qty:1,unit:'unit',unitPrice:problem?null:found.calc.finalPrice,componentQuote:standalone,
       productFamily:'ENGINE',assemblySection:'motor',assemblyLevel:'PUMPSET_COMPONENT',section:'motor',
       engineData:{...engine},pricingSource:{
@@ -122,7 +122,7 @@
   }
 
   function batteryLine(voltage){
-    return [12,24].includes(Number(voltage))?'\nc/w\t'+Number(voltage)+'V Battery & Cable':'';
+    return [12,24].includes(Number(voltage))?'\nc/w\t'+Number(voltage)+'V '+(Number(voltage)===24?'Batteries':'Battery')+' & Cable':'';
   }
   function driverDescription(engine){
     return 'c/w\t'+catalogue.description(engine)+batteryLine(engine.batteryVoltage);

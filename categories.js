@@ -95,12 +95,12 @@
   function showCurrencySummary(){
     const rates=productRates(),box=byId('categoryCurrencySummary'),selected=selectedCurrenciesFromUi(),count=byId('categoryCurrencySelectionCount');
     if(count)count.textContent=`${selected.length} selected`;
-    if(box){const note=selected.length===0?'<span>Price unavailable until at least 1 source is ticked.</span>':selected.length===1?`<span>Use ${esc(selected[0])} only.</span>`:`<span>Use highest of ${esc(selected.join(' + '))} after MYR conversion.</span>`;box.innerHTML=`${note}<span>USD × ${num(rates.USD,2)}</span><span>RMB × ${num(rates.RMB,3)}</span><span>MYR × 1.000</span><span>STOCK × 1.000</span>`}
+    if(box){const note=selected.length===0?'<span>Non-fixed pricing is unavailable until a source is selected. Valid Fixed MYR prices remain available.</span>':selected.length===1?`<span>Use ${esc(selected[0])} only.</span>`:`<span>Use highest of ${esc(selected.join(' + '))} after MYR conversion.</span>`;box.innerHTML=`${note}<span>USD × ${num(rates.USD,2)}</span><span>RMB × ${num(rates.RMB,3)}</span><span>MYR × 1.000</span><span>STOCK × 1.000</span>`}
   }
   function currencyFormula(rule){const selected=(rule?.currencies||[]).filter(v=>['USD','RMB','MYR','STOCK'].includes(v));if(!selected.length)return 'No Price List Source selected → Price unavailable';const converted=selected.map(v=>v==='STOCK'?'STOCK × 1.000':v==='MYR'?'MYR':`${v} × ${v} rate`);return selected.length===1?converted[0]:`Highest of ${converted.join(' / ')}`}
   function formulaText(rule,rarity,mode='quotation'){
+    if(rarity==='fixed')return 'Valid Fixed MYR → exact selling price regardless of selected source (no Brand Margin / Margin / Normal / Rare / Transport / Commission / Set Discount / Final Discount / Fuel / RM10 rounding)';
     if(!(rule?.currencies||[]).length)return 'No Price List Source selected → Price unavailable';
-    if(rarity==='fixed')return `${currencyFormula(rule)} → Fixed final selling price (no Margin / Normal / Rare / Transport / Commission / Set Discount / Final Discount / Fuel / RM10 rounding)`;
     const parts=[currencyFormula(rule),'÷ (1 − Margin)'];
     if(rarity==='common'||rarity==='rare')parts.push('÷ (1 − Normal)');if(rarity==='rare')parts.push('÷ (1 − Rare)');if(['ES','ISO'].includes(selectedProduct))parts.push('+ Trimming');parts.push('+ Transport');
     if(rule.useCommission)parts.push('÷ (1 − Customer Commission)');

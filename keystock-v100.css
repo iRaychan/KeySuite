@@ -182,3 +182,40 @@
   #keyStock .stock-inline-fields{--stock-label-width:8rem}
   #keyStock #stockContent [aria-label="Stock Check results"]{min-width:33rem}
 }
+
+/* V5.01.15 — stock detail and movement presentation */
+#keyStock .stock-tabs [data-tab="serial"]{--stock-tab-color:#d7eaff}
+#keyStock .stock-tabs [data-tab="references"]{--stock-tab-color:#e0ece0}
+#keyStock .stock-configuration-table{table-layout:auto;min-width:72rem}
+#keyStock .stock-configuration-table col:nth-child(1){width:11rem}
+#keyStock .stock-configuration-table col:nth-child(2){width:4rem}
+#keyStock .stock-configuration-table col:nth-child(3){width:10rem}
+#keyStock .stock-configuration-table col:last-child{width:16rem}
+#keyStock .stock-configuration-table :is(th,td):nth-child(2){text-align:center}
+#keyStock .stock-configuration-table :is(th,td):nth-child(3){text-align:left}
+#keyStock .stock-configuration-table :is(th,td):nth-child(n+4):nth-child(-n+8){text-align:right}
+#keyStock .stock-configuration-table .stock-row-action{width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;display:inline-flex;justify-content:center;align-items:center}
+#keyStock .stock-row-action.receive{background:#D8EFD6;color:#155b31}
+#keyStock .stock-row-action.reserve{background:#FFF0B5;color:#6b4c00}
+#keyStock .stock-row-action.issue{background:#F8D8D8;color:#892c2c}
+#keyStock .stock-row-action.cannibalise{background:#CCE4FA;color:#153c67}
+#keyStock .stock-configuration-table [data-edit-position]{background:#D1D5DB;color:#222}
+#keyStock .stock-row-action.delete-batch{background:#C52222;color:white}
+#stockMovementForm [data-entry-color="auto"]{background:#FFF3BF!important}
+#stockMovementForm [data-entry-color="required"]{background:#DFF0D8!important}
+#stockMovementForm [data-entry-color="optional"]{background:#FBE2E2!important}
+#stockMovementForm :invalid:not(:placeholder-shown):focus{outline:2px solid #3760a7}
+#stockMovementForm small[data-serial-count]{grid-column:2}
+#stockMovementTime .stock-inline-fields{display:flex;align-items:end;gap:12px;overflow:auto}
+#stockMovementTime .stock-inline-fields label{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:180px}
+#stockMovementTime .stock-inline-fields label :is(input,select){min-width:130px}
+#keyStock .stock-log-top{overflow-x:auto;overflow-y:hidden;height:20px}
+#keyStock .stock-log-top>div{height:1px}
+#keyStock .stock-log-bottom .stock-scroll{overflow-x:auto}
+#keyStock .stock-log-bottom table{width:max-content;min-width:100%;table-layout:auto}
+#keyStock .stock-log-bottom :is(th,td){white-space:nowrap;overflow:visible;text-overflow:clip;text-align:left;height:42px;padding:10px}
+#keyStock .stock-log-bottom :is(th,td):nth-child(5){text-align:center}
+#keyStock .stock-log-bottom :is(th,td):nth-child(6){text-align:right}
+#keyStock .stock-log-bottom .stock-movement-detail{margin:0;padding:0;border:none;white-space:nowrap}
+#keyStock .stock-log-bottom .stock-movement-detail p{white-space:nowrap}
+#keyStock .stock-configuration-table .stock-row-action{flex:0 0 34px!important;box-sizing:border-box}

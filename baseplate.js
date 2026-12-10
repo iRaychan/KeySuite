@@ -426,9 +426,14 @@
   function productReferencePumpsetResult(){
     const ref=productReferenceSelection();if(!ref.model||!(ref.hp>0))return null;
     const hpEl=$('productBaseplateEsMotorHp');if(hpEl?.selectedOptions?.[0]?.dataset?.unavailable==='1')return {available:false,code:'MOTOR_HP_NOT_AVAILABLE',message:`${ref.hp}HP is not available for ${ref.pole} Pole.`};
-    if(productBaseplateFamily==='HSC')return window.KeySuiteHscGeometry.motorDimensions(ref.model,{hp:ref.hp,pole:ref.pole,efficiencyClass:'IE3',voltage:415,phase:'3Ph',hz:50});
+    return referencePumpsetGeometry({family:productBaseplateFamily,...ref});
+  }
+  // Reference motor dimensions use the same verified catalogue lookup for Product and partial Pumpset.
+  // The reference class is an engineering dimension source only, never a claim that a motor is supplied.
+  function referencePumpsetGeometry({family='ES',model,hp,pole}){
+    if(family==='HSC')return window.KeySuiteHscGeometry.motorDimensions(model,{hp,pole,efficiencyClass:'IE3',voltage:415,phase:'3Ph',hz:50});
     const engine=window.KeySuiteMotorBaseplateV40205?.calculateEsPumpset||window.KEYSUITE_ES_PUMPSET_DIMENSION;if(typeof engine!=='function')return null;
-    let last=null;for(const efficiencyClass of ['IE3','IE1','IE2','IE4','IE5']){try{const result=engine({model:ref.model,motorHp:ref.hp,pole:ref.pole,efficiencyClass,voltage:415,phase:'3Ph',hz:50});last=result;if(result?.available)return result}catch(_){}}
+    let last=null;for(const efficiencyClass of ['IE3','IE1','IE2','IE4','IE5']){try{const result=engine({family,model,motorHp:hp,pole,efficiencyClass,voltage:415,phase:'3Ph',hz:50});last=result;if(result?.available)return result}catch(_){}}
     return last;
   }
   function autoFillProductBaseplate(){
@@ -471,7 +476,7 @@
   function productBaseplateConfiguration(){
     const cChannel=normalizeChannel($('productBaseplateCalcChannel')?.value),frame=frameForChannel(cChannel);
     const family=productBaseplateFamily||'ES',book=bookFor(family);
-    const dimensions={family,frame:family==='ES'?frame:0,baseplateFrame:family==='ES'?frame:0,cChannel,L3:number($('productBaseplateCalcL3')?.value),W1:number($('productBaseplateCalcW1')?.value),drillingQty:number(book.general.defaultDrillingQty),boltNutQty:number(book.general.defaultBoltNutQty),manualFrame:family==='ISO'};
+    const dimensions={family,frame:family==='ES'?frame:0,baseplateFrame:family==='ES'?frame:0,cChannel,L3:number($('productBaseplateCalcL3')?.value),W1:number($('productBaseplateCalcW1')?.value),drillingQty:number(book.general.defaultDrillingQty),boltNutQty:number(book.general.defaultBoltNutQty),manualFrame:family==='ISO',manualFabrication:['productBaseplateCalcChannel','productBaseplateCalcL3','productBaseplateCalcW1'].some(id=>$(id)?.classList.contains('baseplate-calc-modified'))};
     if(!productEngine())return family==='HSC'?{...dimensions,frame,baseplateFrame:frame,sourcePumpModel:productReferenceSelection().model,
       ...Object.fromEntries(Object.entries(ENGINE_QTY_FIELDS).map(([key,id])=>[({defaultDrillingQty:'drillingQty',defaultBoltNutQty:'boltNutQty'})[key]||key,$(id).value===''?null:number($(id).value)]))}:dimensions;
     const engine=selectedEngine(),qty=key=>number($(ENGINE_QTY_FIELDS[key]).value);
@@ -494,7 +499,7 @@
     if(problem&&pricingMode==='assembly'){alert(problem);return;}
     const channel=config.cChannel.replace(/ x /g,' × '),length=Number.isInteger(config.L3)?config.L3:Math.round(config.L3*10)/10,width=Number.isInteger(config.W1)?config.W1:Math.round(config.W1*10)/10;
     const standalone=pricingMode==='quotation';
-    const reference=standalone?productReferenceSelection():null;
+    const reference=productReferenceSelection();
     const hasReference=reference?.model&&reference.hp>0&&reference.pole>0&&!$('productBaseplateEsMotorHp')?.selectedOptions[0]?.dataset.unavailable;
     const description=engine?`Baseplate for ${family} ${productReferenceSelection().model} c/w ${window.KeySuiteEngineCatalogue.description(engine)}`:
       hasReference?`Baseplate for ${family} ${reference.model} c/w ${reference.hp}HP ${window.KeySuiteQuotationDescription.pole(reference.pole)}`
@@ -503,7 +508,7 @@
       ...(standalone?{componentQuote:true}:{}),
       pricingSource:found?window.KeySuitePricing.sourceSnapshot(found):{product_family:'BASEPLATE',configuration:config},
       productFamily:'BASEPLATE',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'baseplate',
-      baseplateData:{...config,defaultFrame:config.frame,configuration:config,
+      baseplateData:{...config,sourcePumpModel:reference?.model||config.sourcePumpModel,referenceMotor:hasReference?{hp:reference.hp,pole:reference.pole}:null,defaultFrame:config.frame,configuration:config,
         ...(engine?{tankRequired:engine.cooling==='Water Cooled',tankSize,tankPrice,
           fabricationCost:found?.sourceExtra?.fabrication_cost_myr,pricingIssue:tankIssue}:{})},priceProblem:problem};
   }
@@ -703,5 +708,5 @@
   function decoratePumpsetResult(result){if(!result?.available)return result;try{result.baseplateCost=calculateForPumpset(result)}catch(_){}return result}
   document.addEventListener('KEYSUITE_MOTOR_BASEPLATE_RESULT',event=>{const result=event?.detail?.result;if(result?.available){decoratePumpsetResult(result);window.KEYSUITE_LAST_ES_BASEPLATE_COST=result.baseplateCost;populateCalculator(result,{force:true});renderCalculatorState()}});
   document.addEventListener('KEYSUITE_V40205_READY',()=>{if(productBaseplateFamily==='ES'){renderEsReferenceSelectors();renderProductRecommendation()}});
-  window.KeySuiteBaseplate={getProductConfiguration:productBaseplateConfiguration,init,pageShown,render,calculateCost,calculateForPumpset,decoratePumpsetResult,backToChooser:()=>{if(!productBaseplateFamily)return false;showProductBaseplateFamily('');return true},setHscCosting:data=>{legacyBooks.HSC=data;hscSettings=normalize({...data,family:'HSC'});if(priceFamily==='HSC'){settings=hscSettings;render();}},getSettings:family=>clone({...bookFor(String(family||'ES').toUpperCase()),cChannels:sharedChannels()}),defaults:()=>clone(DEFAULTS),setPriceFamily:family=>{priceFamily=['ISO','HSC'].includes(String(family).toUpperCase())?String(family).toUpperCase():'ES';settings=bookFor(priceFamily);generalEditing=false;engineEditing=false;channelEditing=false;clearCalculator();render()}};
+  window.KeySuiteBaseplate={referencePumpsetGeometry,getProductConfiguration:productBaseplateConfiguration,init,pageShown,render,calculateCost,calculateForPumpset,decoratePumpsetResult,backToChooser:()=>{if(!productBaseplateFamily)return false;showProductBaseplateFamily('');return true},setHscCosting:data=>{legacyBooks.HSC=data;hscSettings=normalize({...data,family:'HSC'});if(priceFamily==='HSC'){settings=hscSettings;render();}},getSettings:family=>clone({...bookFor(String(family||'ES').toUpperCase()),cChannels:sharedChannels()}),defaults:()=>clone(DEFAULTS),setPriceFamily:family=>{priceFamily=['ISO','HSC'].includes(String(family).toUpperCase())?String(family).toUpperCase():'ES';settings=bookFor(priceFamily);generalEditing=false;engineEditing=false;channelEditing=false;clearCalculator();render()}};
 })();
