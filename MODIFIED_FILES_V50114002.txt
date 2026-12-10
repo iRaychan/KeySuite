@@ -1,0 +1,12 @@
+MODIFIED_FILES_V50114002.txt
+RELEASE.json
+RELEASE_NOTES_V50114002.md
+index.html
+kv-product-v50017.js
+manifest.json
+release-version.js
+selector-cr/index.html
+selector-es/index.html
+selector-kv/index.html
+sw.js
+tools/sync-release-version.py
