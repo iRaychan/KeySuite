@@ -195,7 +195,7 @@ body.product-frame main{display:block;max-width:none;padding:8px}body.product-fr
 @media (pointer:coarse) and (orientation:landscape) and (max-height:600px){.brand-wrap{flex-wrap:nowrap!important}.keysuite-header-actions{width:auto!important;margin-left:auto!important}}
 </style>
 <script src="../pdf-optimization.js?v=42510"></script>
-</head>
+<link rel="stylesheet" href="../selector-layout-v50116.css?v=50116"></head>
 <body>
 <header>
   <div class="brand-wrap">
@@ -1857,6 +1857,7 @@ alternatives.innerHTML='';
 (function(){
  if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{try{if(new URL(r.scope).pathname.includes('/selector/'))r.unregister()}catch(e){}})).catch(()=>{})}
  const productFrame=new URLSearchParams(location.search).get('product')==='1';
+ if(productFrame)document.getElementById('go').textContent='Plot';
  let productModelName='';
  function productAuto1(value){const n=Number(value);if(!Number.isFinite(n))return n;const r=Math.round((n+Number.EPSILON)*10)/10;return Object.is(r,-0)?0:r}
  if(productFrame){setTimeout(()=>window.parent?.postMessage({type:'KEYSUITE_PRODUCT_FRAME_READY'},'*'),0)}

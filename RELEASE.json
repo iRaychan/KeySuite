@@ -1,7 +1,7 @@
 {
-  "version": "5.01.15",
-  "baseline": "5.01.14.003",
-  "upgrade_supported_from": "5.01.14.003",
+  "version": "5.01.16",
+  "baseline": "5.01.15",
+  "upgrade_supported_from": "5.01.15",
   "release_status": "local_corrective_review_candidate",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
@@ -20,17 +20,10 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Compact Selection KV, CR and BGF with stable first-open lifecycle; preserve V1.8 and ES hydraulic sources.",
-    "Unified generated connection, seal, HP and capacity wording; revised partial pumpset and engine descriptions.",
-    "Captured component-level Assembly costing snapshots and exact fixed MYR selling price precedence.",
-    "Customer motor reference controls, tank size override recalculation and supplied-component permission identities.",
-    "Add independent blank ES Brass MS and GP price configurations and technical material reporting.",
-    "Add audited batch correction/reversal paths, critical physical component counts, Normal prefixes and verified spare replacement subdivisions.",
-    "Add selected-batch Stock Movement fields, optional normal Reasons, customer/invoice/serial records, SN Search, 15-column log and synchronized scrolling.",
-    "Critical suboptions: independently editable real linked attributes, zero-count breakdown, permission/revision checks and no duplicate inventory."
+    "Phase 002: shared selector geometry, commercial duty captions and independent units, tank certification wording, baseplate tank persistence and position-specific audited stock cancellation."
   ],
   "known_issues": [
-    "REVIEW CANDIDATE ONLY: complete authenticated staging / full 58-subitem acceptance is not yet achieved.",
+    "REVIEW CANDIDATE ONLY: five Phase 002 subitems require further acceptance qualification and KV Product 4P is blocked by unverified source; see V5.01.16 regression report.",
     "ES at 900px WebKit retains baseline 58px horizontal overflow; ES Selection layout was intentionally preserved.",
     "Legacy saved BOMs without calculated leaf snapshots retain original totals and may not have a fully reconstructable component trail.",
     "Historical movements without captured configuration/label/name/serial details remain unknown rather than backfilled with guesses.",
@@ -40,16 +33,15 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50115",
+  "asset_revision": "50116",
   "new_database_migrations": [
-    "supabase/migrations/20261210144500_v50115_corrective_candidate.sql"
+    "supabase/migrations/20261211030000_v50116_position_cancellation.sql"
   ],
   "local_acceptance": {
-    "approved_subitems": 58,
-    "pass": 51,
-    "fail": 0,
-    "not_tested": 7,
-    "bugs_all_local_pass": 11,
-    "approved_bugs": 18
+    "approved_subitems": 19,
+    "PASS": 13,
+    "FAIL": 0,
+    "NOT TESTED": 5,
+    "BLOCKED": 1
   }
 }

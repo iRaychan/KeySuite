@@ -703,7 +703,50 @@
       b.setAttribute('aria-expanded',String(!row.hidden));
       b.textContent=(row.hidden?'▸':'▾')+b.textContent.slice(1);
     });
-    $('stockContent').querySelectorAll('[data-cancel-position]').forEach(b=>b.onclick=()=>{if(!editMode||!ledgerCap('delete_stock_batch'))return;const batch=currentBatches().find(x=>x.id===b.dataset.cancelPosition);if(!batch)return;const config=configById().get(batch.configuration_id);const total=currentBatches().filter(x=>configById().get(x.configuration_id)?.item_key===config.item_key).reduce((sum,x)=>sum+x.total,0);const reason=prompt('Reason for cancelling this stock batch')?.trim();if(reason&&confirm([item()?.model,compactConfiguration(config),locationLabel(batch.location_id),batch.received_on||localDate(batch.created_at),'Cost: '+(state.can_cost?(batch.cost??'—'):'Restricted'),'Batch quantity: '+batch.total,'Model stock: '+total+' → '+(total-batch.total),'Record a reversal, preserving all historical records?'].join('\n')))save('cancel_batch',{position:batch.id,revision:batch.edit_revision,reason,request_id:uid()})});
+    $('stockContent').querySelectorAll('[data-cancel-position]').forEach(b=>b.onclick=async()=>{
+      if(busy||!editMode||!ledgerCap('delete_stock_batch'))return;
+      const configs=configById(),batch=currentBatches().find(x=>x.id===b.dataset.cancelPosition);
+      if(!batch)return;
+      const config=configs.get(batch.configuration_id),quantity=Number(batch.quantity||0);
+      if(!config||quantity<=0){message('This batch has no remaining complete stock.',true);return}
+      const allocations=(ledger()?.allocations||[]).filter(a=>a.position_id===batch.id&&Number(a.remaining)>0);
+      if(Number(batch.reserved)>0){
+        const details=allocations.map(a=>`${a.reservation_id} (quantity ${a.remaining})`).join(', ');
+        message(`Active reservations: ${details||formatQty(Number(batch.reserved))+' units'}. Release or fulfil the reservation before cancellation.`,true);return;
+      }
+      if(Number(batch.incomplete)>0){
+        const ids=(state.incomplete_units||[]).filter(u=>u.position_id===batch.id&&!u.closed_at).map(u=>u.id).join(', ');
+        message(`Incomplete units: ${ids||'selected position'} (quantity ${batch.incomplete}). Restore or reconcile missing parts first.`,true);return;
+      }
+      const balances=currentBatches().filter(x=>configs.get(x.configuration_id)?.item_key===config.item_key).reduce((s,x)=>{
+        const complete=Number(x.quantity||0),reserved=Number(x.reserved||0),incomplete=Number(x.incomplete||0);
+        return {total:s.total+complete+incomplete,reserve:s.reserve+reserved,incomplete:s.incomplete+incomplete,onHand:s.onHand+complete-reserved};
+      },{total:0,reserve:0,incomplete:0,onHand:0});
+      const context=authContext,payload={position:batch.id,revision:Number(batch.edit_revision),expected_quantity:quantity,
+        expected_model_total:balances.total,expected_model_reserved:balances.reserve,expected_model_incomplete:balances.incomplete,request_id:uid()};
+      // The server reuses the cancellation validation without recording any
+      // movement or request. Recheck the same snapshot again at commit.
+      busy=true;b.disabled=true;message('Checking selected stock position…');
+      try{
+        const preview=await rpc('cancel_batch_preview',payload);
+        if(preview?.eligible!==true)throw new Error('Cancellation eligibility could not be verified. Refresh KeyStock and retry.');
+      }catch(error){if(context===authContext)message(error.message||String(error),true);return}
+      finally{busy=false;b.disabled=false}
+      if(context!==authContext||!editMode||!ledgerCap('delete_stock_batch')||tab!=='detail'||selected!==config.item_key)return;
+      const reason=prompt('Reason for cancelling this stock batch')?.trim();
+      if(!reason){message('Cancellation not submitted.');return}
+      const lines=[
+        'Controlled batch cancellation',item()?.model||config.item_key,compactConfiguration(config),
+        'Label: '+(configurationPrefix(config)||'—'),'Date: '+(batch.received_on||localDate(batch.created_at)),
+        'Location: '+locationLabel(batch.location_id),'Unit cost: '+(state.can_cost?(batch.cost==null?'—':'RM '+Number(batch.cost).toFixed(2)):'Restricted'),
+        'Quantity removed: '+formatQty(quantity),'',
+        'Total: '+balances.total+' → '+(balances.total-quantity),'Reserve: '+balances.reserve+' → '+balances.reserve,
+        'Not Complete: '+balances.incomplete+' → '+balances.incomplete,'On Hand: '+balances.onHand+' → '+(balances.onHand-quantity),
+        'Reason: '+reason,'','Cancel only this position’s remaining stock? All receipt, subdivision and movement history will be preserved.'
+      ];
+      if(confirm(lines.join('\n')))save('cancel_batch',{...payload,reason});
+      else message('Cancellation not submitted.');
+    });
     $('stockDetailBack').onclick=back;
     $('stockDateOrder').onchange=e=>{newestFirst=e.target.value==='newest';render();};
     $('stockContent').querySelectorAll('[data-row-action]').forEach(button=>button.onclick=()=>{

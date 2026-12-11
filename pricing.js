@@ -1371,7 +1371,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const pressureBar=Number(product?.pressureBar||0);
     const quantity=Math.max(0,Number(qty)||1);
     const clean=value=>Number.isInteger(value)?value.toFixed(0):String(value);
-    const approval=product?.jkkpApproved===true?'JKKP approved ':product?.jkkpApproved===false?'non-jkkp approved ':'';
+    const approval=product?.jkkpApproved===true?'jkkp approved ':'non-jkkp approved ';
     return `c/w\t${clean(litres)} litres (${clean(pressureBar)} bar) ${approval}tank @ ${clean(quantity)} ${quantity===1?'unit':'units'}`;
   }
   function buildGwsAssemblyItem(model,pressure,options={}){

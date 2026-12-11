@@ -297,14 +297,14 @@
     else st.textContent=`
       html,body.ks3963-product-chc{overflow:visible!important}body.ks3963-product-chc{background:#eef3f7!important}
       body.product-frame.ks3963-product-chc>header{display:block!important;background:#fff!important}
-      body.product-frame.ks3963-product-chc>header .brand-wrap{display:flex!important;max-width:1480px!important}
-      body.product-frame.ks3963-product-chc>header .keysuite-header-actions{display:flex!important}
-      body.product-frame.ks3963-product-chc main{display:grid!important;max-width:1480px!important;margin:20px auto!important;padding:0 15px 18px!important;grid-template-columns:340px minmax(0,1fr)!important;gap:17px!important;align-items:start!important}
+      body.product-frame.ks3963-product-chc>header .brand-wrap{display:flex!important;max-width:1480px!important;width:100%;min-width:0;flex-wrap:wrap!important}
+      body.product-frame.ks3963-product-chc>header .keysuite-header-actions{display:flex!important;min-width:0;max-width:100%;flex-wrap:wrap!important}
+      body.product-frame.ks3963-product-chc main{display:grid!important;width:100%;min-width:0;max-width:1480px!important;margin:20px auto!important;padding:0 15px 18px!important;grid-template-columns:340px minmax(0,1fr)!important;gap:17px!important;align-items:start!important}
       body.product-frame.ks3963-product-chc aside.inputs{display:block!important;width:auto!important;max-width:none!important}
       body.product-frame.ks3963-product-chc .result-area{display:grid!important;gap:17px!important;max-width:none!important;min-width:0!important}
       body.product-frame.ks3963-product-chc #out{display:block!important;min-height:0!important}
       body.product-frame.ks3963-product-chc #go{background:#0f629c!important}
-      ${String(f||'').toUpperCase()==='BFI'?'body.product-frame.ks3963-product-chc #alternativesCard,body.product-frame.ks3963-product-chc .alternatives-panel{display:block!important}':'body.product-frame.ks3963-product-chc #alternativesCard,body.product-frame.ks3963-product-chc .alternatives-panel{display:none!important}'}
+      ${['BFI','BGF','KV'].includes(String(f||'').toUpperCase())?'body.product-frame.ks3963-product-chc #alternativesCard,body.product-frame.ks3963-product-chc .alternatives-panel{display:block!important}':'body.product-frame.ks3963-product-chc #alternativesCard,body.product-frame.ks3963-product-chc .alternatives-panel{display:none!important}'}
       body.product-frame.ks3963-product-chc .curve-grid{grid-template-columns:minmax(0,1.55fr) minmax(310px,.85fr)!important;align-items:stretch!important}
       body.product-frame.ks3963-product-chc .curve-grid>.chart-main{height:554px!important}
       body.product-frame.ks3963-product-chc .chart-stack{display:grid!important;grid-template-rows:repeat(3,178px)!important;gap:10px!important}
@@ -349,7 +349,7 @@
 
   function applyScreenIdentity(f,frame=frameFor(f)){
     let doc;try{doc=frame?.contentDocument}catch(_){return false}if(!doc?.body)return false;
-    const s=snapshot(f,frame);doc.body.classList.remove('ks3963-product-chc','ks3963-product-es');doc.body.classList.add(f==='ES'||f==='ISO'?'ks3963-product-es':'ks3963-product-chc');ensureFrameStyle(doc,f);
+    const s=snapshot(f,frame);doc.body.classList.remove('ks3963-product-chc','ks3963-product-es');doc.body.classList.add(f==='ES'||f==='ISO'?'ks3963-product-es':'ks3963-product-chc');if(['CHC','BGF','KV'].includes(f))doc.body.classList.add('product-frame');ensureFrameStyle(doc,f);
     const id=idsFor(f),go=doc.getElementById(id.go);if(go){go.textContent='Plot';go.title='Plot Required Duty on this selected model'}
     const reportTitle=$('productCurveTitle');if(reportTitle)reportTitle.textContent=`Product Curve · ${s.displayModel||s.masterModel||s.sellingSeries||f}`;
     if(f==='CHC'||f==='CR'||f==='KV'||f==='BGF'||f==='BSW'||f==='BFI'){

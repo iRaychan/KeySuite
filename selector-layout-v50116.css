@@ -1,0 +1,36 @@
+/* Shared CHC C6 Selection / C4 Product Curve geometry.
+   Constrain intrinsic sizing at the iframe viewport rather than zooming content. */
+@media screen {
+  html,body{width:100%;max-width:100%;min-width:0;margin:0}
+  body:not(.product-frame)>header{padding:17px 28px}
+  html body:not(.product-frame)>header .brand-wrap{
+    width:100%;max-width:1220px!important;margin:0 auto;display:flex;align-items:center;
+    flex-wrap:wrap;gap:20px;min-width:0
+  }
+  .brand-wrap>div{min-width:0}
+  .brand-logo{height:54px;width:auto;max-width:100%;object-fit:contain}
+  .keysuite-header-actions,.keysuite-header-actions.ks-unified-actions{min-width:0;max-width:100%;flex-wrap:wrap!important;gap:8px}
+  html body:not(.product-frame) main{
+    display:grid;width:100%;max-width:1480px!important;min-width:0;
+    margin:20px auto;padding:0 15px 18px;
+    grid-template-columns:340px minmax(0,1fr);gap:17px;align-items:start
+  }
+  main>*,.result-area,#out,.curve-grid,.curve-grid>*,.chart-stack,.chart-stack>*{min-width:0;max-width:100%}
+  html body:not(.product-frame) .curve-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,.85fr);gap:12px}
+  .duty-header,.selection-hero{min-width:0;flex-wrap:wrap}
+  .selection-drive{min-width:0;max-width:100%}
+  .selection-drive select{max-width:100%}
+  .chart-card svg{max-width:100%}
+  @media(max-width:1050px){
+    html body:not(.product-frame) main{grid-template-columns:320px minmax(0,1fr)}
+    html body:not(.product-frame) .curve-grid{grid-template-columns:1fr}
+  }
+  @media(max-width:850px){
+    html body:not(.product-frame) main{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:600px){
+    body:not(.product-frame)>header{padding:12px}
+    .keysuite-header-actions{width:100%;margin-left:0}
+    .brand-logo{height:42px}
+  }
+}

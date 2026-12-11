@@ -1,0 +1,25 @@
+/* The commercial duty row remains horizontal at every viewport. */
+.assembly-capacity-row,.quote-capacity-row:not(.quote-shaft-row){
+  display:flex!important;align-items:center!important;gap:10px;overflow-x:auto;flex-wrap:nowrap;
+}
+.assembly-capacity-row>div,.quote-capacity-row:not(.quote-shaft-row)>div{
+  display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0;
+}
+.assembly-capacity-row>div>label,.quote-capacity-row:not(.quote-shaft-row)>div>label{
+  margin:0;white-space:nowrap;
+}
+.assembly-capacity-row .capacity-input-pair,.quote-capacity-row:not(.quote-shaft-row) .capacity-input-pair{
+  display:flex;gap:6px;align-items:center
+}
+.assembly-capacity-row .capacity-input-pair input,.quote-capacity-row:not(.quote-shaft-row) .capacity-input-pair input{width:92px;min-width:92px}
+.assembly-capacity-row .capacity-input-pair select,.quote-capacity-row:not(.quote-shaft-row) .capacity-input-pair select{width:105px;min-width:105px}
+.assembly-capacity-row .capacity-at,.quote-capacity-row:not(.quote-shaft-row) .capacity-at{display:block!important;white-space:nowrap;align-self:center}
+.assembly-capacity-toggle,.quote-capacity-row:not(.quote-shaft-row) .quote-capacity-toggle{white-space:nowrap;flex:none;margin:0}
+.assembly-item-baseplate .engine-tank-cost-group{display:grid;gap:12px;justify-items:start;margin-top:8px}
+.assembly-item-baseplate .engine-tank-option{margin:0!important}
+.assembly-item-baseplate .engine-fabrication-cost{margin:0!important}
+/* The outer shell owns width; 0px intrinsic width avoids WebKit expanding an iframe to its document's min-content width. */
+#selectorFrame,#selectorCrFrame,#selectorKvFrame,#selectorBgfFrame,#productSelectorFrame,#productKvSelectorFrame,#productBgfSelectorFrame{
+  width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;contain:inline-size;
+}
+#selector,#selectorCr,#selectorKv,#selectorBgf,#productChc,#productKv,#productBgf{min-width:0;max-width:100%}
