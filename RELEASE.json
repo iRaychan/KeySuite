@@ -1,10 +1,10 @@
 {
-  "version": "5.01.18",
-  "baseline": "5.01.17",
-  "upgrade_supported_from": "5.01.17",
+  "version": "5.01.19",
+  "baseline": "5.01.18",
+  "upgrade_supported_from": "5.01.18",
   "release_status": "local_corrective_review_candidate",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,8 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Phase 004: context-aware spare purchasing, reference-only Stock In, grouped and partial component restoration with immutable audit allocations, reservable-stock/customer/PO form, independent mixed receiving rows, canonical ES configuration ordering, dynamic saved mapping presentation and supplier/location layout.",
-    "Approved add-ons: transient cyan Stock Check customer and text invoice inheritance, single-line Date and Model logs, KeyStock-only DD MMM YYYY calendar inputs and display with ISO storage."
+    "KeyStock Bugs 001–008: single-line configuration summaries, compulsory spare cost for authorized costing users, grouped customer identity, retained session dispatch context, unified customer picker, FIFO default with selected-batch override, and searchable model selection."
   ],
   "known_issues": [
     "REVIEW CANDIDATE ONLY: see Phase 004 test report for actual browser and migration verification scope. Prior Phase 002/003 limitations remain inherited, including unverified KV Product 4P source.",
@@ -34,11 +33,9 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50118",
-  "new_database_migrations": [
-    "supabase/migrations/20261211113000_v50118_stock_workflows.sql"
-  ],
+  "asset_revision": "50119",
+  "new_database_migrations": [],
   "local_acceptance": {
-    "report": "KeySuite_V5.01.18_TEST_REPORT.md"
+    "report": "KeySuite_V5.01.19_TEST_REPORT.md"
   }
 }

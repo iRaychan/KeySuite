@@ -296,6 +296,16 @@
 #keyStock .stock-log-bottom .stock-col-model,#keyStock #stockHistoryTable .stock-col-model{width:10rem}
 #keyStock .stock-configuration-table col:first-child{width:8.8rem}
 #keyStock .stock-configuration-table td:first-child{white-space:nowrap}
+#keyStock .stock-configuration-table .stock-configuration-summary th,
+#keyStock .stock-configuration-table .stock-configuration-summary .stock-link{white-space:nowrap;overflow-wrap:normal;text-align:left}
+#keyStock .stock-configuration-table col:first-child{width:15rem}
+#keyStock .stock-picker{position:relative;min-width:0;width:100%}
+#keyStock .stock-model-picker .stock-dispatch-input input{background:#fff1bd!important}
+#keyStock .stock-picker select[hidden],#keyStock .stock-picker input[type=hidden]{display:none!important}
+#keyStock .stock-picker .stock-dispatch-results{max-height:240px;overflow-y:auto}
+#keyStock #stockReceiptRows .stock-dispatch-input button{position:absolute;width:32px!important;min-width:32px!important;max-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;right:4px;top:4px;font-size:20px!important}
+#keyStock #stockReceiptRows .stock-dispatch-input input{padding-right:40px!important}
+#keyStock #stockReceiptRows .stock-dispatch-results button{display:block;height:auto!important;min-height:32px!important;max-width:none!important;width:100%!important;white-space:nowrap;text-align:left!important}
 #keyStock .stock-date-editor{position:relative;display:flex;align-items:center;min-width:0;width:100%;min-height:40px}
 #keyStock .stock-date-editor .stock-date-text{min-width:12rem;width:100%;height:40px;box-sizing:border-box;margin:0;padding-right:40px;white-space:nowrap}
 #keyStock .stock-date-editor .stock-date-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:4px;border:0;border-radius:6px;background:transparent;color:#172238;cursor:pointer}
