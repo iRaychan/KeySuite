@@ -13,13 +13,25 @@
 }
 .assembly-capacity-row .capacity-input-pair input,.quote-capacity-row:not(.quote-shaft-row) .capacity-input-pair input{width:92px;min-width:92px}
 .assembly-capacity-row .capacity-input-pair select,.quote-capacity-row:not(.quote-shaft-row) .capacity-input-pair select{width:105px;min-width:105px}
-.assembly-capacity-row .capacity-at,.quote-capacity-row:not(.quote-shaft-row) .capacity-at{display:block!important;white-space:nowrap;align-self:center}
+.assembly-capacity-row .capacity-at,.quote-capacity-row:not(.quote-shaft-row) .capacity-at{display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;align-self:center;flex:0 0 24px;font-size:13px;line-height:1}
 .assembly-capacity-toggle,.quote-capacity-row:not(.quote-shaft-row) .quote-capacity-toggle{white-space:nowrap;flex:none;margin:0}
 .assembly-item-baseplate .engine-tank-cost-group{display:grid;gap:12px;justify-items:start;margin-top:8px}
 .assembly-item-baseplate .engine-tank-option{margin:0!important}
 .assembly-item-baseplate .engine-fabrication-cost{margin:0!important}
 /* The outer shell owns width; 0px intrinsic width avoids WebKit expanding an iframe to its document's min-content width. */
-#selectorFrame,#selectorCrFrame,#selectorKvFrame,#selectorBgfFrame,#productSelectorFrame,#productKvSelectorFrame,#productBgfSelectorFrame{
+#productSelectorFrame,#productKvSelectorFrame,#productBgfSelectorFrame{
   width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;contain:inline-size;
 }
 #selector,#selectorCr,#selectorKv,#selectorBgf,#productChc,#productKv,#productBgf{min-width:0;max-width:100%}
+/* Keep Selection documents measurable at their real host width even during
+   dashboard quick-selection and before first navigation. Hidden pages take
+   no vertical space; only the active page is interactive. No pixel rescaling. */
+@media screen {
+  :is(#selector,#selectorCr,#selectorKv,#selectorBgf,#selectorBfi,#selectorEs,#selectorIso):not(.active){
+    display:block;height:0;overflow:hidden;visibility:hidden;pointer-events:none;margin:0;padding:0;
+  }
+  #selectorFrame,#selectorCrFrame,#selectorKvFrame,#selectorBgfFrame,#selectorBfiFrame,#selectorEsFrame,#selectorIsoFrame{
+    display:block;width:100%!important;min-width:0!important;max-width:100%!important;
+    box-sizing:border-box;contain:none;
+  }
+}

@@ -204,6 +204,12 @@ body:not(.product-frame) .chart-stack>.chart-card{height:178px}
 body.product-frame header,body.product-frame aside.inputs,body.product-frame #alternativesCard{display:none!important}
 body.product-frame main{display:block;max-width:none;padding:8px}body.product-frame .result-area{display:block}body.product-frame #out{min-height:0}body.product-frame .curve-grid{grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr);align-items:stretch}body.product-frame .curve-grid>.chart-main{height:554px;display:flex;flex-direction:column;overflow:hidden}body.product-frame .chart-stack{grid-template-rows:repeat(3,178px);gap:10px}body.product-frame .chart-stack>.chart-card{height:178px;display:flex;flex-direction:column;overflow:hidden}body.product-frame .chart-card svg{flex:1 1 auto;width:100%;height:100%;min-height:0;aspect-ratio:auto!important}@media(max-width:900px){body.product-frame .curve-grid{grid-template-columns:1fr}body.product-frame .curve-grid>.chart-main{height:520px}body.product-frame .chart-stack{grid-template-rows:repeat(3,178px)}}
 @media(max-width:600px){.brand-wrap{flex-wrap:wrap}.keysuite-header-actions{width:100%;margin-left:0;justify-content:flex-end}.keysuite-add-action{min-width:92px;padding:9px 11px;font-size:12px}.mobile-export-btn{display:none!important}}
+/* Keep the existing BFI desktop layout; when native zoom leaves a narrow
+   iframe, put its complete action row below the brand instead of clipping. */
+@media screen and (max-width:900px){
+  body:not(.product-frame)>header .brand-wrap{flex-wrap:wrap;gap:12px;min-width:0}
+  body:not(.product-frame)>header .keysuite-header-actions{flex:1 0 100%;min-width:0;max-width:100%;margin-left:0;justify-content:flex-end}
+}
 @media (pointer:coarse) and (orientation:landscape) and (max-height:600px){.brand-wrap{flex-wrap:nowrap!important}.keysuite-header-actions{width:auto!important;margin-left:auto!important}}
 </style>
 <script src="../pdf-optimization.js?v=42510"></script>

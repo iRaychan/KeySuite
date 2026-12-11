@@ -124,7 +124,7 @@
   function showLogin(text='',type='error'){stopAccessWatch();const key=el('keyButton');if(key){key.hidden=true;key.style.display='none'}setView('login');busy(false);message(text,type);el('loginPassword').value='';lockSelector()}
   function showLoading(text){el('loadingText').textContent=text||'Checking secure access…';setView('loading')}
   function friendly(error){const text=String(error?.message||'').toLowerCase();if(text.includes('invalid login credentials'))return 'The email or password is incorrect.';if(text.includes('email not confirmed'))return 'This email account has not been confirmed yet.';if(text.includes('rate limit'))return 'Too many attempts. Please try again later.';return error?.message||'Unable to sign in.'}
-  function unlockSelector(){[['selectorFrame','selector/index.html'],['selectorEsFrame','selector-es/index.html'],['selectorBfiFrame','selector-bfi/index.html?v=42302']].forEach(([id,fallback])=>{const frame=el(id);if(frame&&frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src||fallback})}
+  function unlockSelector(){window.KeySuiteSelectorFirstOpen?.prewarm?.()}
   function lockSelector(){/* V3.8.5: keep CHC/ES selector engines loaded. The authenticated app view is already hidden at login, and blanking both iframes caused the shared Selection launch regression. */for(const id of ['productSelectorFrame','productCrSelectorFrame','productBfiSelectorFrame']){const frame=el(id);if(frame&&frame.getAttribute('src')!=='about:blank')frame.src='about:blank'}}
 
   async function verify(email){
@@ -349,7 +349,7 @@
       try{await withDeadline(window.KeySuiteNoteStore?.load?.(),'Global Note loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn('Global Note load warning',error)}
       showLoading('Loading secure quotation history…');
       try{await withDeadline(window.KeySuiteQuotationStore?.load?.(),'Quotation history loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn('Quotation history load warning',error)}
-      refreshAll();setView('app');startAccessWatch();
+      refreshAll();setView('app');unlockSelector();startAccessWatch();
       if(inviteFlowPending||recoveryFlowPending)setTimeout(openInvitePassword,250);
     }catch(error){console.error(error);try{await withDeadline(client.auth.signOut({scope:'local'}),'Local sign-out',2000)}catch(_){ }showLogin(`Secure data could not be loaded: ${error.message}`)}
   }

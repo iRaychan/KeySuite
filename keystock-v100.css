@@ -219,3 +219,13 @@
 #keyStock .stock-log-bottom .stock-movement-detail{margin:0;padding:0;border:none;white-space:nowrap}
 #keyStock .stock-log-bottom .stock-movement-detail p{white-space:nowrap}
 #keyStock .stock-configuration-table .stock-row-action{flex:0 0 34px!important;box-sizing:border-box}
+/* Phase 003 — independent spare stock controls, kept inside Critical Group. */
+.stock-spare-controls{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.stock-spare-controls button.stock-spare-plus,.stock-spare-controls button.stock-spare-minus{border:0;border-radius:6px;color:#fff;font-size:18px;font-weight:800;min-width:30px;height:30px;padding:0;line-height:1;cursor:pointer}
+.stock-spare-controls button.stock-spare-plus{background:#15803d}
+.stock-spare-controls button.stock-spare-minus{background:#b91c1c}
+.stock-spare-controls button:disabled{opacity:.45;cursor:not-allowed}
+.stock-spare-controls .stock-spare-repair{font-size:12px;padding:5px 8px}
+.stock-spare-custom{display:flex;justify-content:flex-end;margin:6px 0}
+.stock-spare-form{padding:12px;background:#f8fafc;border:1px solid #dbe3ec;border-radius:8px;margin:10px 0}
+.stock-spare-form h3{grid-column:1/-1;margin:0}

@@ -1,4 +1,4 @@
-/* KeySuite V4.28.72 — platform-safe standard selector first-visible sizing. */
+/* KeySuite V5.01.17 — native Selection viewport readiness; legacy BSW path preserved. */
 (()=>{
   'use strict';
   if(window.__KEYSUITE_V42872_SELECTOR_FIRST_OPEN__)return;
@@ -11,15 +11,17 @@
     selectorCr:{frameId:'selectorCrFrame',readyEvent:'KEYSUITE_CR_VIEWPORT_READY',frameKey:'CR'},
     selectorKv:{frameId:'selectorKvFrame',readyEvent:'KEYSUITE_KV_VIEWPORT_READY',frameKey:'KV'},
     selectorBgf:{frameId:'selectorBgfFrame',readyEvent:'KEYSUITE_KV_VIEWPORT_READY',frameKey:'BGF'},
-    selectorBsw:{frameId:'selectorBswFrame',readyEvent:'KEYSUITE_KV_VIEWPORT_READY',frameKey:'BSW'}
+    selectorBsw:{frameId:'selectorBswFrame',readyEvent:'KEYSUITE_KV_VIEWPORT_READY',frameKey:'BSW'},
+    selectorBfi:{frameId:'selectorBfiFrame',readyEvent:'KEYSUITE_BFI_VIEWPORT_READY'},
+    selectorEs:{frameId:'selectorEsFrame',readyEvent:'KEYSUITE_ES_VIEWPORT_READY'},
+    selectorIso:{frameId:'selectorIsoFrame',readyEvent:'KEYSUITE_ISO_VIEWPORT_READY'}
   };
-  const sequences={selector:0,selectorCr:0,selectorKv:0,selectorBgf:0,selectorBsw:0};
+  const sequences=Object.fromEntries(Object.keys(targets).map(page=>[page,0]));
   const section=page=>document.getElementById(page);
   const frame=page=>document.getElementById(targets[page]?.frameId||'');
   const isActive=page=>section(page)?.classList.contains('active');
   const generation=value=>String(value||'').toUpperCase()==='G1'?'G1':'G2';
   const expectedChcPath=value=>generation(value)==='G1'?'selector-g1/index.html':'selector/index.html';
-  const persistentSelector=page=>page==='selectorCr'||page==='selectorKv'||page==='selectorBgf';
 
   function notifyResize(target){
     try{target?.contentWindow?.dispatchEvent(new Event('resize'))}catch(_){}
@@ -57,12 +59,6 @@
     target.style.opacity='1';
     target.dataset.ksSelectorViewportReady='1';
     delete target.dataset.ksPendingGeneration;
-  }
-  function hideForDesktopRoute(target){
-    if(!target)return;
-    target.dataset.ksSelectorViewportReady='0';
-    target.style.visibility='hidden';
-    target.style.opacity='0';
   }
   function keepMacFrameLayoutActive(target,{conceal=true}={}){
     if(!target)return;
@@ -109,27 +105,26 @@
     return true;
   }
   function prepareChc(nextGeneration){
-    const target=frame('selector');if(!target)return;
-    const next=generation(nextGeneration),wanted=wantedChcUrl(target,next),expected=expectedChcPath(next);
-    const current=String(target.getAttribute('src')||''),changing=!current.includes(expected)||!loadedPath(target).includes(expected);
-    target.dataset.ksPendingGeneration=next;
-    target.title=`KeySelector CHC ${next==='G1'?'C4':'C6'} Series`;
-    if(isMacSafari){
-      keepMacFrameLayoutActive(target);
-      if(changing&&current!==wanted){
-        target.dataset.ksMacSafariVisibleKey=next;
-        target.dataset.ksMacSafariReloading='1';
-        window.KeySuiteCHCSelection?.setGeneration?.(next);
-        target.setAttribute('src',macVisibleUrl(wanted,next));
-      }
-      schedule('selector');
-      return;
+    // A CHC generation change is a single navigation, managed by the existing
+    // generation setter. Do not conceal, reload or patch child viewport sizes.
+    window.KeySuiteCHCSelection?.setGeneration?.(generation(nextGeneration));
+    return schedule('selector');
+  }
+  function loadNativeFrame(page){
+    const target=frame(page);
+    if(!target||document.getElementById('appView')?.classList.contains('hidden'))return false;
+    if(target.getAttribute('src')!=='about:blank')return true;
+    const src=page==='selector'?wantedChcUrl(target,generation(window.KeySuiteCHCSelection?.getGeneration?.())):target.dataset.src;
+    if(!src)return false;
+    target.dataset.ksSelectorViewportReady='0';
+    target.setAttribute('src',src);
+    return true;
+  }
+  function prewarm(){
+    for(const page of Object.keys(targets).filter(page=>page!=='selectorBsw')){
+      loadNativeFrame(page);
+      if(isActive(page))schedule(page);
     }
-    hideForDesktopRoute(target);
-    if(changing){
-      window.KeySuiteCHCSelection?.setGeneration?.(next);
-      if(current!==wanted)target.setAttribute('src',wanted);
-    }else stabilizeDesktop('selector');
   }
   function stabilizeDesktop(page){
     if(!targets[page])return false;
@@ -180,20 +175,20 @@
   }
   function schedule(page){
     if(!targets[page])return false;
-    if(persistentSelector(page)){
+    if(page!=='selectorBsw'){
       const target=frame(page);
       if(!target||!isActive(page))return false;
-      // Keep the existing document and its state. An interrupted first-open
-      // callback must never leave the selector hidden on the next visit.
-      target.style.display='block';
-      target.style.width='100%';
-      reveal(target);
+      if(!loadNativeFrame(page))return false;
       const token=++sequences[page];
       requestAnimationFrame(()=>{
         if(token!==sequences[page]||!isActive(page))return;
-        restoreNativeChildLayout(target);
-        void target.offsetWidth;
-        notifyResize(target);
+        // Native viewport sizing is the only authority. Readiness informs
+        // Quick Selection; it does not change styles or dispatch resize.
+        try{const path=target.contentWindow?.location?.pathname;
+          if(target.contentDocument?.readyState!=='complete'||!path?.includes('/index.html')||
+            (page==='selector'&&!path.includes(expectedChcPath(window.KeySuiteCHCSelection?.getGeneration?.()))))return;
+        }catch(_){return}
+        target.dataset.ksSelectorViewportReady='1';
         window.dispatchEvent(new CustomEvent(targets[page].readyEvent,{detail:{frameId:target.id,src:target.getAttribute('src')||''}}));
       });
       return true;
@@ -208,20 +203,20 @@
     const target=frame(page);if(!target)return false;
     if(target.dataset.ksSelectorFirstOpenBound!=='1'){
       target.dataset.ksSelectorFirstOpenBound='1';
-      target.addEventListener('load',()=>{target.dataset.ksSelectorViewportReady='0';target.dataset.ksMacSafariReloading='0';restoreNativeChildLayout(target);if(isActive(page))schedule(page)});
+      target.addEventListener('load',()=>{target.dataset.ksSelectorViewportReady='0';if(page==='selectorBsw'){target.dataset.ksMacSafariReloading='0';restoreNativeChildLayout(target)}if(isActive(page))schedule(page)});
     }
     if(isActive(page))schedule(page);
     return true;
   }
   function bind(){
     Object.keys(targets).forEach(bindTarget);
+    prewarm();
     window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{const page=event.detail?.page,previous=event.detail?.previousPage;if(targets[previous]&&previous!==page)sequences[previous]++;if(targets[page])schedule(page)});
     window.addEventListener('resize',()=>Object.keys(targets).forEach(page=>{if(isActive(page))schedule(page)}),{passive:true});
     window.addEventListener('pageshow',()=>Object.keys(targets).forEach(page=>{if(isActive(page))schedule(page)}));
-    document.addEventListener('pointerdown',event=>{const button=event.target?.closest?.('button[data-page="selector"][data-generation]');if(button)prepareChc(button.dataset.generation)},true);
-    document.addEventListener('click',event=>{const button=event.target?.closest?.('button[data-page]'),page=button?.dataset?.page;if(page==='selector')prepareChc(button.dataset.generation);if(targets[page])schedule(page)},true);
+    document.addEventListener('click',event=>{const button=event.target?.closest?.('button[data-page]'),page=button?.dataset?.page;if(targets[page])schedule(page)},true);
   }
-  window.KeySuiteSelectorFirstOpen={version:'4.28.72',stabilize:schedule,prepareChc,prepareWindowsChc:prepareChc,isMacSafari};
-  window.KeySuiteChcFirstOpen={version:'4.28.72',stabilize:()=>schedule('selector')};
+  window.KeySuiteSelectorFirstOpen={version:'5.01.17',stabilize:schedule,prepareChc,prepareWindowsChc:prepareChc,isMacSafari,prewarm};
+  window.KeySuiteChcFirstOpen={version:'5.01.17',stabilize:()=>schedule('selector')};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();

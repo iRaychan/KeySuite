@@ -33,4 +33,16 @@
     .keysuite-header-actions{width:100%;margin-left:0}
     .brand-logo{height:42px}
   }
+  /* Selection only; Product Curve retains its established geometry. Let the
+     actual iframe viewport determine the layout instead of a fixed wide cap. */
+  html[data-ks-selection-layout] body:not(.product-frame)>header .brand-wrap,
+  html[data-ks-selection-layout] body:not(.product-frame) main{max-width:none!important}
+  html[data-ks-selection-layout].macos-safari body:not(.product-frame){zoom:normal}
+  @media(min-width:850px){
+    html[data-ks-selection-layout] body:not(.product-frame)>header .brand-wrap{flex-wrap:nowrap}
+    html[data-ks-selection-layout] body:not(.product-frame) .keysuite-header-actions{flex-wrap:nowrap!important;flex:none}
+    html[data-ks-selection-layout] body:not(.product-frame) .keysuite-header-actions button{white-space:nowrap;min-width:0}
+    html[data-ks-selection-layout] body:not(.product-frame)>header .brand-wrap>div:not(.keysuite-header-actions){min-width:0}
+    html[data-ks-selection-layout] body:not(.product-frame) .brand-logo{max-width:24%}
+  }
 }

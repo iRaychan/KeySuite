@@ -1,7 +1,7 @@
 {
-  "version": "5.01.16",
-  "baseline": "5.01.15",
-  "upgrade_supported_from": "5.01.15",
+  "version": "5.01.17",
+  "baseline": "5.01.16",
+  "upgrade_supported_from": "5.01.16",
   "release_status": "local_corrective_review_candidate",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
@@ -20,10 +20,10 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Phase 002: shared selector geometry, commercial duty captions and independent units, tank certification wording, baseplate tank persistence and position-specific audited stock cancellation."
+    "Phase 003: native selector viewport initialization/zoom, centered commercial duty separator, independent critical-component spare stock with batch audit, immutable human-readable KeyStock batch numbers."
   ],
   "known_issues": [
-    "REVIEW CANDIDATE ONLY: five Phase 002 subitems require further acceptance qualification and KV Product 4P is blocked by unverified source; see V5.01.16 regression report.",
+    "REVIEW CANDIDATE ONLY: Windows browsers, production Supabase migration and true multi-connection concurrent receipt acceptance remain untested; see Phase 003 regression report. Prior Phase 002 limitations remain inherited, including unverified KV Product 4P source.",
     "ES at 900px WebKit retains baseline 58px horizontal overflow; ES Selection layout was intentionally preserved.",
     "Legacy saved BOMs without calculated leaf snapshots retain original totals and may not have a fully reconstructable component trail.",
     "Historical movements without captured configuration/label/name/serial details remain unknown rather than backfilled with guesses.",
@@ -33,15 +33,15 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50116",
+  "asset_revision": "50117",
   "new_database_migrations": [
-    "supabase/migrations/20261211030000_v50116_position_cancellation.sql"
+    "supabase/migrations/20261211103000_v50117_spares_and_batch_numbers.sql"
   ],
   "local_acceptance": {
-    "approved_subitems": 19,
-    "PASS": 13,
+    "approved_subitems": 10,
+    "PASS": 8,
     "FAIL": 0,
-    "NOT TESTED": 5,
-    "BLOCKED": 1
+    "NOT TESTED": 2,
+    "BLOCKED": 0
   }
 }
