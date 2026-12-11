@@ -152,8 +152,14 @@ async function check(name,fn){if(process.env.KEYSUITE_CHECK&&!name.includes(proc
     // Navigate from the actual row actions and make sure each carries its selected batch.
     for(const action of ['receive','reserve','cannibalise']){
       await page.locator('[data-row-action="'+action+'"][data-position="'+pos.id+'"]').click();
-      assert.equal(await page.locator('#stockMovementAction').inputValue(),action);
-      assert.equal(await page.locator('#stockMovementForm [name="position_id"]').inputValue(),pos.id);
+      if(action==='reserve'){
+        assert.equal(await page.locator('#stockReservationForm [name="configuration_id"]').inputValue(),pos.configuration_id);
+        assert.equal(await page.locator('#stockReservationForm [name="po_no"]').count(),1);
+        assert.equal(await page.locator('#stockReservationForm [name="invoice_no"]').count(),0);
+      }else{
+        assert.equal(await page.locator('#stockMovementAction').inputValue(),action);
+        assert.equal(await page.locator('#stockMovementForm [name="position_id"]').inputValue(),pos.id);
+      }
       if(action==='cannibalise'){await page.locator('#stockMovementForm [name="cannibalise_mode"]').selectOption('replace');assert(await page.locator('[name="old_option"]').isVisible());assert(await page.locator('[name="spare_source"]').isVisible());}
       await page.locator('[data-tab="check"]').click();await page.locator('[data-stock-detail="'+cfg.item_key+'"]').click();
       const summary=page.locator('[data-bucket]').first();if(await summary.getAttribute('aria-expanded')!=='true')await summary.click();
@@ -173,7 +179,8 @@ async function check(name,fn){if(process.env.KEYSUITE_CHECK&&!name.includes(proc
     await page.locator('#stockMovementAction').selectOption('reserve');
     assert.equal(await input('position_id').inputValue(),pos.id);assert.equal(await input('quantity').inputValue(),'1');
     assert.equal(await input('reason').inputValue(),'Fixture long reason for checking preserved text');
-    assert.equal(await input('customer_name').inputValue(),'Fixture very long customer');assert.equal(await input('invoice_no').inputValue(),'INV-123');
+    assert.equal(await input('customer_name').inputValue(),'Fixture very long customer');assert.equal(await input('invoice_no').count(),0);assert.equal(await input('po_no').inputValue(),'');
+    await page.locator('#stockMovementAction').selectOption('issue');assert.equal(await input('invoice_no').inputValue(),'INV-123');
     await page.locator('#stockMovementAction').selectOption('write_off');
     assert(await input('reason').evaluate(e=>e.required));
     assert.equal(await input('position_id').inputValue(),pos.id);
@@ -184,7 +191,7 @@ async function check(name,fn){if(process.env.KEYSUITE_CHECK&&!name.includes(proc
     assert(await page.evaluate(()=>document.getElementById('stockMovementFormPanel').compareDocumentPosition(document.getElementById('stockMovementTime'))&Node.DOCUMENT_POSITION_FOLLOWING));
     const scroll=await page.evaluate(async()=>{const a=document.querySelector('.stock-log-top'),b=document.querySelector('.stock-log-bottom .stock-scroll');a.scrollLeft=80;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return [a.scrollLeft,b.scrollLeft]});
     assert.equal(scroll[0],scroll[1]);assert(scroll[0]>0);
-    const beforeCount=await page.locator('.stock-log-bottom tbody tr').count();await page.locator('#stockMovementTime summary').click();await page.locator('#stockMovementTime [data-period]').selectOption('custom');await page.locator('#stockMovementTime [data-date=from]').fill('2026-12-10');await page.locator('#stockMovementTime [data-date=to]').fill('2026-12-10');assert(await page.locator('.stock-log-bottom tbody tr').count()<beforeCount);
+    const beforeCount=await page.locator('.stock-log-bottom tbody tr').count();await page.locator('#stockMovementTime summary').click();await page.locator('#stockMovementTime [data-period]').selectOption('custom');await page.locator('#stockMovementTime [data-date=from] + .stock-date-text').fill('10 Dec 2026');await page.locator('#stockMovementTime [data-date=to] + .stock-date-text').fill('10 Dec 2026');await page.locator('#stockMovementTime [data-date=to] + .stock-date-text').blur();assert(await page.locator('.stock-log-bottom tbody tr').count()<beforeCount);
     if(out)await page.screenshot({path:path.join(out,isWebkit?'webkit-stock-movement.png':'stock-movement.png'),fullPage:false});
     await page.locator('[data-tab="serial"]').click();await page.locator('#stockSerialSearch').fill('0003r');
     assert.match(await page.locator('#stockSerialResults').textContent(),/0003R.*Stock Out/);

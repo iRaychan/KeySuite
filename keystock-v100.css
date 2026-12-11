@@ -229,3 +229,85 @@
 .stock-spare-custom{display:flex;justify-content:flex-end;margin:6px 0}
 .stock-spare-form{padding:12px;background:#f8fafc;border:1px solid #dbe3ec;border-radius:8px;margin:10px 0}
 .stock-spare-form h3{grid-column:1/-1;margin:0}
+
+/* Phase 004: scoped input semantics and compact stock entry only. */
+#keyStock :is(.stock-spare-form,.stock-reservation-form,#stockReceiveForm) [data-entry-color="auto"]{background:#FFF3BF!important;color:#171717}
+#keyStock :is(.stock-spare-form,.stock-reservation-form) [data-entry-color="required"]{background:#DFF0D8!important;color:#171717}
+#keyStock :is(.stock-spare-form,.stock-reservation-form) [data-entry-color="optional"]{background:#FBE2E2!important;color:#171717}
+#keyStock #stockMovementAction{background:#D5E8FC;color:#111}
+#keyStock .stock-reservation-form{max-width:100%}
+#keyStock .stock-customer-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#keyStock :is(#stockMissingComponents,#stockRestoredComponents){width:max-content;min-width:100%;table-layout:auto}
+#keyStock :is(#stockMissingComponents,#stockRestoredComponents) :is(th,td){white-space:nowrap;vertical-align:middle;padding:10px}
+#keyStock .stock-missing-actions{position:relative}
+#keyStock .stock-missing-actions button{margin-left:6px}
+#keyStock .stock-missing-actions details{display:inline-block;vertical-align:middle}
+#keyStock .stock-missing-detail{max-width:27rem;white-space:normal;text-align:left}
+#keyStock .stock-missing-detail section{padding:8px;border-bottom:1px solid #dbe4ee}
+#keyStock .stock-missing-detail p{margin:4px 0;overflow-wrap:anywhere}
+#keyStock #stockReceiptRows{width:100%;min-width:64rem;table-layout:fixed}
+#keyStock #stockReceiptRows col:nth-child(1){width:12rem}
+#keyStock #stockReceiptRows col:nth-child(2){width:12.4rem}
+#keyStock #stockReceiptRows col:nth-child(3){width:5.4rem}
+#keyStock #stockReceiptRows col:nth-child(4){width:9.4rem}
+#keyStock #stockReceiptRows col:nth-child(5){width:4.8rem}
+#keyStock #stockReceiptRows col:nth-child(6){width:9rem}
+#keyStock #stockReceiptRows col:nth-child(8){width:3.8rem}
+#keyStock #stockReceiptRows :is(td,th){padding:8px 5px;white-space:nowrap;vertical-align:middle;text-align:center}
+#keyStock #stockReceiptRows th{width:auto}
+#keyStock #stockReceiptRows :is(td,th):is(:first-child,:nth-child(7)){text-align:left}
+#keyStock #stockReceiptRows :is(td,th):nth-child(4){text-align:right}
+#keyStock #stockReceiptRows :is(input,select,button){width:100%;min-width:0!important;height:40px;min-height:40px;box-sizing:border-box;border-radius:8px;margin:0;vertical-align:middle;font-size:14px;padding:7px 9px}
+#keyStock #stockReceiptRows :is(input,select){max-width:100%;text-align:center}
+#keyStock #stockReceiptRows select{text-align-last:center}
+#keyStock #stockReceiptRows [name="model"],#keyStock #stockReceiptRows [name="remark"]{text-align:left}
+#keyStock #stockReceiptRows [name="cost"]{text-align:right;font-variant-numeric:tabular-nums}
+#keyStock #stockReceiptRows [data-remove-row]{background:#b42318;color:white;font-size:22px;line-height:1;padding:0}
+#keyStock #stockReceiptRows [name="quantity"]{padding-inline:3px}
+#keyStock .stock-normal-dialog{max-width:min(92vw,32rem);border:1px solid #cbd5e1;border-radius:10px;padding:20px}
+#keyStock .stock-reference-tabs{display:flex;gap:12px;margin:16px 0}
+#keyStock .stock-reference-tabs button{width:9rem;height:40px;background:#e2e8f0;color:#182339}
+#keyStock .stock-reference-tabs button[aria-pressed="true"]{background:#17365d;color:#fff}
+#keyStock .stock-reference-filter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin:12px 0}
+#keyStock .stock-reference-filter :is(input,button){height:40px;box-sizing:border-box;margin:0}
+#keyStock #masterRows{list-style:none;padding:0;margin:16px 0}
+#keyStock #masterRows li{display:flex;align-items:center;gap:10px;min-height:38px;border-bottom:1px solid #e2e8f0;padding:8px 4px}
+
+/* Phase 004 add-ons: temporary dispatch context (no persistent preferences). */
+#keyStock .stock-dispatch-row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+#keyStock .stock-dispatch-row>div{min-width:0;position:relative}
+#keyStock .stock-dispatch-row label{display:block;margin:0 0 6px}
+#keyStock .stock-dispatch-input{display:flex;position:relative}
+#keyStock .stock-dispatch-input input{width:100%;min-width:0;padding-right:40px;height:40px;margin:0;background:#CFFAFE!important;color:#111;box-sizing:border-box}
+#keyStock .stock-dispatch-input button{position:absolute;right:4px;top:4px;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:#b42318;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+#keyStock .stock-dispatch-results{position:absolute;top:100%;left:0;right:0;z-index:15;box-shadow:0 8px 22px #172c4533;background:#fff;border:1px solid #cad7e3;border-radius:8px;max-height:240px;overflow:auto;margin-top:4px;padding:4px}
+#keyStock .stock-dispatch-results[hidden]{display:none}
+#keyStock .stock-dispatch-results button{width:100%;text-align:left;padding:10px;border:0;background:#fff;color:#172238;cursor:pointer}
+#keyStock .stock-dispatch-results button:is(:hover,:focus-visible){background:#cffafe}
+#keyStock #stockContent [data-entry-color="shared"]{background:#CFFAFE!important;color:#111!important}
+#keyStock #stockHistoryTable{width:max-content;min-width:100%;table-layout:auto}
+#keyStock #stockHistoryTable :is(th,td){padding:9px 10px;min-height:40px;vertical-align:middle}
+#keyStock #stockHistoryTable :is(th,td):nth-child(1),
+#keyStock .stock-log-bottom :is(th,td):nth-child(1){min-width:8.6rem;white-space:nowrap;text-align:left}
+#keyStock #stockHistoryTable :is(th,td):nth-child(2),
+#keyStock .stock-log-bottom :is(th,td):nth-child(3){min-width:10rem;white-space:nowrap;text-align:left}
+#keyStock .stock-th-date{white-space:nowrap}
+#keyStock .stock-col-date{width:8.6rem}
+#keyStock .stock-log-bottom .stock-col-model,#keyStock #stockHistoryTable .stock-col-model{width:10rem}
+#keyStock .stock-configuration-table col:first-child{width:8.8rem}
+#keyStock .stock-configuration-table td:first-child{white-space:nowrap}
+#keyStock .stock-date-editor{position:relative;display:flex;align-items:center;min-width:0;width:100%;min-height:40px}
+#keyStock .stock-date-editor .stock-date-text{min-width:12rem;width:100%;height:40px;box-sizing:border-box;margin:0;padding-right:40px;white-space:nowrap}
+#keyStock .stock-date-editor .stock-date-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:4px;border:0;border-radius:6px;background:transparent;color:#172238;cursor:pointer}
+#keyStock .stock-date-toggle svg{width:22px;height:22px}
+#keyStock .stock-date-text:invalid:not(:placeholder-shown){border-color:#b42318}
+#keyStock #stockMovementTime .stock-inline-fields .stock-date-editor{min-width:12.5rem}
+.stock-calendar-popup{position:fixed;width:264px;max-width:calc(100vw - 16px);padding:10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;color:#172238;box-shadow:0 8px 28px #142b4c44;z-index:9999;box-sizing:border-box;font:14px system-ui}
+.stock-calendar-popup .stock-calendar-head,.stock-calendar-popup .stock-calendar-foot{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.stock-calendar-popup .stock-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin:8px 0}
+.stock-calendar-popup .stock-calendar-grid span{padding:6px 0;color:#64748b;font-size:12px}
+.stock-calendar-popup button{padding:6px 4px;border:0;border-radius:5px;background:#f1f5f9;color:#172238;cursor:pointer;font:inherit;min-height:30px}
+.stock-calendar-popup button:is(:hover,:focus-visible){background:#cffafe}
+.stock-calendar-popup button.stock-cal-selected{background:#175b9b;color:white}
+#keyStock #stockSharedInvoice{padding-inline:8px 30px}
+#keyStock #stockClearInvoice{right:4px;top:7px;width:26px;height:26px}

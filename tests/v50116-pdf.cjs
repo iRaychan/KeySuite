@@ -163,11 +163,27 @@ const phase3=process.argv.includes('--phase3');
    KeySuiteCostingAudit.enhance();
    const buttons=[...body.querySelectorAll('button')];
    const dimensions=b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height,getComputedStyle(b).fontSize,getComputedStyle(b).borderRadius];
-   return {labels:buttons.map(b=>b.textContent),cost:dimensions(buttons[0]),del:dimensions(buttons.at(-1))};
+   const measure={labels:buttons.map(b=>b.textContent),cost:dimensions(buttons[0]),del:dimensions(buttons.at(-1))};row.remove();return measure;
   });
   assert.deepEqual(button.labels,['Cost','Clone','Copy','Remarks','Delete']);
   assert.deepEqual(button.cost,button.del);
   assert(button.cost[0]>0&&button.cost[1]>0);
   console.log('PASS six PDF layouts, both template paths, all Header/Capacity combinations, serialized and reopened pumpset descriptions (generated and manual) in PDF print content, identical Cost and Delete sizing');
+  if(phase3){
+    const history=await page.evaluate(async()=>{
+      const historicalDate='2026-11-26', historicalText='Historical manual wording — do not reprice';
+      const id='fixture-history-phase004',q={id,no:'QA-2611-0092',date:historicalDate,originalDate:historicalDate,companyId:currentCompanyId(),createdByEmail:currentEmail(),updatedByEmail:currentEmail(),status:'sealed',documentType:'Quotation',printedCompany:'Example Customer',createdAt:'2026-11-26T00:00:00Z',updatedAt:'2026-11-26T01:00:00Z',items:[{model:'ES 80-26',description:historicalText,descriptionManuallyEdited:true,qty:1,unitPrice:1234,pricingSource:{product_family:'ASSEMBLY',carried_final_price:true}}],total:1234,quotationTemplateId:window.KeySuiteTemplates.getSelectedId(),quotationTemplateSnapshot:window.KeySuiteTemplates.getSelectedSnapshot()};
+      quotationSyncMode='local';secureQuotes=[q];refreshQuotes();
+      const row=document.querySelector('[data-open-q="'+id+'"]');if(!row)throw Error('Historical row absent');
+      const rowText=row.closest('tr').textContent;row.click();const date=document.getElementById('qDate').value,items=getQuoteItems();
+      await openHistoryQuotationPdfModal(id);
+      const modal=document.getElementById('keyhqPdfModal');if(!modal?.open)throw Error('Sealed history PDF preview not open');
+      const content=modal.querySelector('iframe').srcdoc,title=document.getElementById('keyhqPdfTitle').textContent;modal.close();
+      return {date,items:items.map(i=>[i.description,i.unitPrice]),rowText,title,cover:content.includes('We like to thank you'),schedule:content.includes(historicalText),before:q.date,after:quotes().find(x=>x.id===id).date};
+    });
+    assert.equal(history.date,'2026-11-26');assert.deepEqual(history.items,[['Historical manual wording — do not reprice',1234]]);
+    assert(history.rowText.includes('QA-2611-0092'));assert(history.title.includes('261126'));assert(history.cover&&history.schedule);assert.equal(history.before,history.after);
+    console.log('PASS historical sealed quotation listing, reopen, original date/price/wording and original PDF preview',JSON.stringify(history));
+  }
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

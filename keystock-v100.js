@@ -94,9 +94,24 @@
   const ledgerCap=key=>state?.ledger_permissions?.[key]===true;
   const canDropdowns=()=>ledger()?ledgerCap('manage_stock_dropdowns'):state.can_manage;
   let actionContext=null, movementDraft=null, snTerm='';
+  // Shared dispatch context: memory only, never part of the saved user preferences.
+  let sharedDispatch={customerId:'',customerName:'',invoice:''};
+  let checkWorkflow=true;
+  const clearSharedDispatch=()=>{sharedDispatch={customerId:'',customerName:'',invoice:''};};
+  function finishCheckAction(){
+    const linked=actionContext?.fromCheck;
+    actionContext=null;movementDraft=null;
+    if(linked&&trail.at(-1)?.tab==='detail')back();
+  }
+  function sharedCustomerDraft(){
+    return sharedDispatch.customerId?{customer_mode:'existing',customer_id:sharedDispatch.customerId,customer_query:sharedDispatch.customerName,
+      customer_choices:[{id:sharedDispatch.customerId,company_name:sharedDispatch.customerName}]}:
+      {customer_mode:'manual',customer_name:sharedDispatch.customerName};
+  }
   const caps = key => state?.permissions?.[key] === true;
   const mayEdit = () => ['add_stock_model','edit_stock_model','delete_stock_model'].some(caps);
   const natural = new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  const orderES=(rows,series,key=x=>x.variant||x.id||x.code)=>series==='ES'&&window.KeySuiteESConfigurationOrder?rows.sort((a,b)=>window.KeySuiteESConfigurationOrder.rank(key(a))-window.KeySuiteESConfigurationOrder.rank(key(b))):rows;
   const rating = i => {
     if (i.family.toUpperCase() !== 'MOTOR') return null;
     const explicit = i.model.match(/(\d+(?:\.\d+)?)\s*(kW|HP)\b/i);
@@ -122,6 +137,9 @@
   const scrollRoot=()=>document.querySelector('main');
   function moveTo(next,key) {
     if (next===tab && (!key || key===selected)) return;
+    const related=next==='check'||next==='location'||(next==='detail'&&checkWorkflow)||(['movement','reservations'].includes(next)&&actionContext?.fromCheck);
+    if(!related){clearSharedDispatch();checkWorkflow=false;}
+    else if(next==='check')checkWorkflow=true;
     movementDraft=null;
     trail.push({tab,selected,family,query,location,status,scroll:scrollRoot()?.scrollTop||0,y:window.scrollY});
     if (trail.length>40) trail.shift();
@@ -142,6 +160,9 @@
     const prev=trail.pop();
     if(!prev)return false;
     ({tab,selected,family,query,location,status}=prev);
+    actionContext=null;movementDraft=null;
+    if(tab==='check')checkWorkflow=true;
+    if(!['check','detail','location'].includes(tab)){clearSharedDispatch();checkWorkflow=false;}
     correction=null;batchEdit=null;entryId=uid();render();
     requestAnimationFrame(()=>{scrollRoot()?.scrollTo(0,prev.scroll);window.scrollTo(0,prev.y);});
     return true;
@@ -225,8 +246,8 @@
     return state[referenceTab+'s'].filter(r=>textMatch(r.label,referenceFilter)).sort((a,b)=>natural.compare(a.label,b.label)).map(r=>`<li>${esc(r.label)}${r.retired?' (inactive)':''} ${allowed?`<button class="btn secondary" data-ref-type="${referenceTab}" data-rename-ref="${r.id}">Edit</button> ${r.retired?`<button class="btn secondary" data-ref-type="${referenceTab}" data-retire-ref="${r.id}">Restore</button>`:`<button class="btn secondary" data-remove-reference="${r.id}">Delete or deactivate</button>`}`:''}</li>`).join('');
   }
   function referencePage(){
-    return `<h2>Supplier &amp; Location</h2>${mayEdit()||caps('manage_stock_suppliers')?stockTool('items','Stock Item Management'):''}${['supplier','location'].map(type=>`<button class="btn secondary" data-reference-tab="${type}" aria-pressed="${type===referenceTab}">${type==='supplier'?'Supplier':'Location'}</button>`).join(' ')}
-    <label>Filter<input type="search" id="masterFilter" value="${esc(referenceFilter)}"></label><button class="btn secondary" id="masterClear">Clear</button>
+    return `<h2>Supplier &amp; Location</h2>${mayEdit()||caps('manage_stock_suppliers')?stockTool('items','Stock Item Management'):''}<div class="stock-reference-tabs">${['supplier','location'].map(type=>`<button class="btn secondary" data-reference-tab="${type}" aria-pressed="${type===referenceTab}">${type==='supplier'?'Supplier':'Location'}</button>`).join('')}</div>
+    <div class="stock-reference-filter"><label for="masterFilter">Filter</label><input type="search" id="masterFilter" value="${esc(referenceFilter)}"><button class="btn secondary" id="masterClear">Clear</button></div>
     ${editMode&&caps('manage_stock_'+referenceTab+'s')?`<form data-ref-form="${referenceTab}"><label>Name<input name="label" required></label><button class="btn">Add</button></form>`:''}
     <ul class="stock-ref-list" id="masterRows">${referenceList()}</ul>`;
   }
@@ -424,8 +445,88 @@
   const formatQty = n => n.toLocaleString(undefined,{maximumFractionDigits:12});
   const textMatch=(value,term)=>String(value??'').toLowerCase().includes(term.trim().toLowerCase());
   const configById=()=>new Map(state.configurations.map(c=>[c.id,c]));
-  const localDate=timestamp=>String(timestamp).length===10?String(timestamp)
-    :new Date(timestamp).toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'});
+  const malaysianDate=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'});
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const localDate=timestamp=>{
+    if(/^\d{4}-\d{2}-\d{2}$/.test(String(timestamp)))return String(timestamp);
+    if(timestamp==null||timestamp==='')return '';
+    const d=new Date(timestamp);if(!Number.isFinite(d.getTime()))return '';
+    const parts=Object.fromEntries(malaysianDate.formatToParts(d).map(p=>[p.type,p.value]));
+    return parts.year+'-'+parts.month+'-'+parts.day;
+  };
+  const displayDate=value=>{const iso=localDate(value);if(!iso)return '';const [y,m,d]=iso.split('-');return d+' '+months[Number(m)-1]+' '+y;};
+  const displayTimestamp=value=>{const date=displayDate(value);return date?date+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(value))+' MYT':'';};
+  // Native date controls vary by browser/locale. Keep the original named ISO
+  // input for forms and filters; use a validated, English date editor and an
+  // accessible calendar for the presentation layer only.
+  function parseStockDate(text){
+    const m=/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/.exec(text.trim());
+    if(!m)return '';
+    const month=months.findIndex(v=>v.toLowerCase()===m[2].toLowerCase())+1,day=Number(m[1]),year=Number(m[3]);
+    if(!month||year<1000||year>9999||day<1||day>new Date(Date.UTC(year,month,0)).getUTCDate())return '';
+    return m[3]+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  }
+  let closeStockCalendar=()=>{};
+  function bindStockDates(root){
+    root.querySelectorAll('input[type="date"]').forEach(iso=>{
+      const label=iso.closest('label')?.textContent.trim()||'Date',required=iso.required;
+      const wrapper=document.createElement('span');wrapper.className='stock-date-editor';
+      const text=document.createElement('input');text.type='text';text.className='stock-date-text';text.autocomplete='off';text.placeholder='DD MMM YYYY';text.setAttribute('aria-label',label+' (DD MMM YYYY)');
+      text.value=displayDate(iso.value);text.required=required;text.disabled=iso.disabled;
+      const calendar=document.createElement('button');calendar.type='button';calendar.className='stock-date-toggle';calendar.setAttribute('aria-label','Open '+label+' calendar');calendar.setAttribute('aria-expanded','false');calendar.disabled=iso.disabled;
+      calendar.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M8 3v5M16 3v5" stroke="currentColor" stroke-width="2"/></svg>';
+      const syncColor=()=>{if(iso.dataset.entryColor)text.dataset.entryColor=iso.dataset.entryColor;};
+      iso.type='hidden';iso.required=false;iso.before(wrapper);wrapper.append(iso,text,calendar);syncColor();
+      let committed=iso.value,editing=false;
+      const validate=()=>{const next=parseStockDate(text.value),empty=!text.value.trim();text.setCustomValidity((empty&&!required)||next?'':'Enter a valid date as DD MMM YYYY (for example 05 Jan 2026).');return next;};
+      const commit=()=>{
+        const next=validate();if(text.validationMessage)return false;
+        if(next)text.value=displayDate(next);
+        if(committed!==next){
+          committed=next;iso.value=next;
+          editing=true;iso.dispatchEvent(new Event('input',{bubbles:true}));iso.dispatchEvent(new Event('change',{bubbles:true}));editing=false;syncColor();
+        }
+        return true;
+      };
+      text.addEventListener('input',()=>{const next=validate();iso.value=next;});
+      text.addEventListener('change',commit);
+      text.addEventListener('blur',()=>{if(text.value.trim()&&parseStockDate(text.value))commit();else if(!text.value.trim()&&!required)commit();});
+      text.addEventListener('keydown',e=>{if(e.key==='Enter'){if(!commit()){e.preventDefault();text.reportValidity();}}if(e.key==='Escape')closeStockCalendar();});
+      iso.addEventListener('input',()=>{if(!editing){committed=iso.value;text.value=displayDate(iso.value);validate();}});
+      iso.addEventListener('change',()=>{if(!editing){committed=iso.value;text.value=displayDate(iso.value);validate();}syncColor();});
+      const open=()=>{
+        if(calendar.getAttribute('aria-expanded')==='true'){closeStockCalendar();return;}
+        closeStockCalendar();
+        const popup=document.createElement('div');popup.className='stock-calendar-popup';popup.setAttribute('role','dialog');popup.setAttribute('aria-label',label+' calendar');
+        document.body.append(popup);calendar.setAttribute('aria-expanded','true');
+        const start=(parseStockDate(text.value)||localDate(Date.now())).split('-');let y=Number(start[0]),m=Number(start[1])-1;
+        const button=(value,aria,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=value;b.setAttribute('aria-label',aria);b.onclick=fn;return b;};
+        const setDate=next=>{text.value=displayDate(next);commit();closeStockCalendar();text.focus();};
+        function draw(){
+          const heading=document.createElement('div');heading.className='stock-calendar-head';
+          const shift=delta=>{const date=new Date(Date.UTC(y,m+delta,1));y=date.getUTCFullYear();m=date.getUTCMonth();draw();};
+          const title=document.createElement('b');title.textContent=months[m]+' '+y;
+          heading.append(button('‹','Previous month',()=>shift(-1)),title,button('›','Next month',()=>shift(1)));
+          const grid=document.createElement('div');grid.className='stock-calendar-grid';
+          ['Mo','Tu','We','Th','Fr','Sa','Su'].forEach(d=>{const h=document.createElement('span');h.textContent=d;grid.append(h);});
+          for(let i=0;i<(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7;i++)grid.append(document.createElement('span'));
+          for(let d=1;d<=new Date(Date.UTC(y,m+1,0)).getUTCDate();d++){
+            const value=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),day=button(String(d),displayDate(value),()=>setDate(value),value===iso.value?'stock-cal-selected':'');
+            if(value===iso.value)day.setAttribute('aria-current','date');grid.append(day);
+          }
+          const footer=document.createElement('div');footer.className='stock-calendar-foot';footer.append(button('Today','Choose today',()=>setDate(localDate(Date.now()))));
+          if(!required)footer.append(button('Clear','Clear date',()=>{text.value='';commit();closeStockCalendar();}));
+          footer.append(button('Close','Close calendar',()=>{closeStockCalendar();calendar.focus();}));popup.replaceChildren(heading,grid,footer);
+        }
+        const place=()=>{const r=wrapper.getBoundingClientRect();popup.style.left=Math.max(8,Math.min(r.left,innerWidth-popup.offsetWidth-8))+'px';popup.style.top=Math.max(8,r.bottom+popup.offsetHeight+8>innerHeight?r.top-popup.offsetHeight-4:r.bottom+4)+'px';};
+        const outside=e=>{if(!wrapper.contains(e.target)&&!popup.contains(e.target))closeStockCalendar();};
+        const key=e=>{if(e.key==='Escape'){closeStockCalendar();calendar.focus();}};
+        closeStockCalendar=()=>{popup.remove();calendar.setAttribute('aria-expanded','false');document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key);window.removeEventListener('resize',place);document.removeEventListener('scroll',place,true);closeStockCalendar=()=>{};};
+        draw();place();document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key);window.addEventListener('resize',place);document.addEventListener('scroll',place,true);popup.querySelector('button')?.focus();
+      };
+      calendar.onclick=open;
+    });
+  }
   function currentBatches(){
     if(!ledger())return state.opening_balances;
     const lots=new Map(ledger().lots.map(l=>[l.id,l])),heldSerials=new Map();
@@ -448,8 +549,8 @@
   const leftStockColumns=['Model','Configuration','Date','Location','From','To'];
   const stockTable=(headers,rows,empty,attributes='')=>`<div class="stock-scroll"><table class="stock-phase2-table"
     data-stock-left="${headers.flatMap((h,i)=>leftStockColumns.includes(h)?[i+1]:[]).join(' ')}" ${attributes}>
-    <colgroup>${headers.map(h=>`<col class="${['Model','Configuration','Date','Location','From','To'].includes(h)?'stock-col-text':'stock-col-center'} ${['Cost (RM)','Total','Reserve','Not Complete','On Hand','Actions'].includes(h)?'stock-col-metric':''}">`).join('')}</colgroup>
-    <thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+    <colgroup>${headers.map(h=>`<col class="${h==='Date'?'stock-col-date':h==='Model'?'stock-col-model':''} ${['Model','Configuration','Date','Location','From','To'].includes(h)?'stock-col-text':'stock-col-center'} ${['Cost (RM)','Total','Reserve','Not Complete','On Hand','Actions'].includes(h)?'stock-col-metric':''}">`).join('')}</colgroup>
+    <thead><tr>${headers.map(h=>`<th scope="col" class="${h==='Date'?'stock-th-date':h==='Model'?'stock-th-model':''}">${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.length?rows.join(''):`<tr><td colspan="${headers.length}">${esc(empty)}</td></tr>`}</tbody></table></div>`;
   const textRow=values=>`<tr>${values.map(value=>`<td>${esc(value)}</td>`).join('')}</tr>`;
   function batchesForCheck(configs) {
@@ -489,7 +590,10 @@
       ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],rows,'No stock matches these filters.','aria-label="Stock Check results"')}`;
   }
   function stockCheck(){
-    return `<label>Search Model<input id="stockQuery" type="search" value="${esc(query)}" placeholder="Search model or brand"></label>
+    return `<div class="stock-dispatch-row">
+      <div class="stock-dispatch-customer"><label for="stockSharedCustomer">Customer</label><div class="stock-dispatch-input"><input id="stockSharedCustomer" type="text" autocomplete="off" aria-autocomplete="list" aria-controls="stockSharedCustomerResults" placeholder="Search or enter customer" value="${esc(sharedDispatch.customerName)}"><button type="button" id="stockClearCustomer" aria-label="Clear customer" title="Clear customer">×</button></div><div id="stockSharedCustomerResults" class="stock-dispatch-results" hidden></div></div>
+      <div><label for="stockSharedInvoice">Invoice No.</label><div class="stock-dispatch-input"><input id="stockSharedInvoice" type="text" autocomplete="off" value="${esc(sharedDispatch.invoice)}"><button type="button" id="stockClearInvoice" aria-label="Clear invoice number" title="Clear invoice number">×</button></div></div>
+      </div><label>Search Model<input id="stockQuery" type="search" value="${esc(query)}" placeholder="Search model or brand"></label>
       <details id="stockCheckFilter" data-stock-panel ${panelOpen('stockCheckFilter')}><summary>Filter</summary>
         <div class="stock-panel-fields">
           <label>Location<input id="stockFilterLocation" type="search" value="${esc(stockFilter.location)}" placeholder="Location prefix"></label>
@@ -507,6 +611,30 @@
       <div id="stockTable">${stockCheckResults()}</div>`;
   }
   function bindStockCheck(){
+    const customer=$('stockSharedCustomer'),invoice=$('stockSharedInvoice'),results=$('stockSharedCustomerResults');
+    let searchToken=0,timer;
+    const hide=()=>{results.hidden=true;results.replaceChildren();};
+    customer.oninput=()=>{
+      sharedDispatch.customerId='';sharedDispatch.customerName=customer.value;const token=++searchToken;clearTimeout(timer);hide();
+      const term=customer.value.trim();if(!term)return;
+      timer=setTimeout(async()=>{
+        try{
+          const {data,error}=await window.KeySuiteAuth.getClient().from('ks_customers').select('id,company_name').eq('status','active')
+            .ilike('company_name','%'+term.replace(/[\\%_]/g,'\\$&')+'%').order('company_name').limit(25);
+          if(error)throw error;if(token!==searchToken||!customer.isConnected||document.activeElement!==customer)return;
+          results.replaceChildren(...(data||[]).map(record=>{
+            const button=document.createElement('button');button.type='button';button.textContent=record.company_name;
+            button.onmousedown=e=>e.preventDefault();button.onclick=()=>{sharedDispatch.customerId=record.id;sharedDispatch.customerName=record.company_name;customer.value=record.company_name;hide();customer.focus();};
+            return button;
+          }));results.hidden=!results.children.length;
+        }catch(error){if(token===searchToken&&customer.isConnected)message(error.message,true);}
+      },180);
+    };
+    customer.onblur=()=>{setTimeout(()=>{if(!results.contains(document.activeElement))hide();},120)};
+    customer.onkeydown=e=>{if(e.key==='Escape'){searchToken++;hide();}if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();results.firstElementChild?.focus();}};
+    invoice.oninput=()=>{sharedDispatch.invoice=invoice.value;};
+    $('stockClearCustomer').onclick=()=>{searchToken++;clearTimeout(timer);sharedDispatch.customerId=sharedDispatch.customerName=customer.value='';hide();customer.focus();};
+    $('stockClearInvoice').onclick=()=>{sharedDispatch.invoice=invoice.value='';invoice.focus();};
     const update=()=>{$('stockTable').innerHTML=stockCheckResults();bindStockDetailLinks();};
     $('stockQuery').oninput=e=>{query=e.target.value;update();};
     $('stockFamily').onchange=e=>{family=e.target.value;update();};
@@ -567,7 +695,7 @@
       if(!buckets.has(group))buckets.set(group,[]);
       buckets.get(group).push(b);
       const qty=summarize([b]);
-      const values=[b.received_on||localDate(b.created_at),configurationPrefix(config),locationLabel(b.location_id),price(b.cost),formatQty(qty.total),formatQty(qty.reserved),stockV105()?formatQty(qty.incomplete):'—',formatQty(qty.available)];
+      const values=[displayDate(b.received_on||b.created_at),configurationPrefix(config),locationLabel(b.location_id),price(b.cost),formatQty(qty.total),formatQty(qty.reserved),stockV105()?formatQty(qty.incomplete):'—',formatQty(qty.available)];
       const actions=ledger()?[
         ['receive','+','receive_stock','Stock In'],
         ['reserve','R','reserve_stock','Reserve stock'],
@@ -738,7 +866,7 @@
       if(!reason){message('Cancellation not submitted.');return}
       const lines=[
         'Controlled batch cancellation',item()?.model||config.item_key,compactConfiguration(config),
-        'Label: '+(configurationPrefix(config)||'—'),'Date: '+(batch.received_on||localDate(batch.created_at)),
+        'Label: '+(configurationPrefix(config)||'—'),'Date: '+displayDate(batch.received_on||batch.created_at),
         'Location: '+locationLabel(batch.location_id),'Unit cost: '+(state.can_cost?(batch.cost==null?'—':'RM '+Number(batch.cost).toFixed(2)):'Restricted'),
         'Quantity removed: '+formatQty(quantity),'',
         'Total: '+balances.total+' → '+(balances.total-quantity),'Reserve: '+balances.reserve+' → '+balances.reserve,
@@ -751,15 +879,15 @@
     $('stockDetailBack').onclick=back;
     $('stockDateOrder').onchange=e=>{newestFirst=e.target.value==='newest';render();};
     $('stockContent').querySelectorAll('[data-row-action]').forEach(button=>button.onclick=()=>{
-      actionContext={action:button.dataset.rowAction,position:button.dataset.position,model:selected};
-      moveTo('movement');
+      actionContext={action:button.dataset.rowAction,position:button.dataset.position,model:selected,fromCheck:checkWorkflow};
+      moveTo(button.dataset.rowAction==='reserve'?'reservations':'movement');
     });
     $('stockContent').querySelectorAll('[data-stock-metric]').forEach(b=>b.onclick=()=>{
       if(b.dataset.stockMetric==='2'){
         missingFilter={model:item().model,series:item().family,component:''};
         moveTo('missing');
       }else if(ledger()){
-        actionContext={model:selected};
+        actionContext={model:selected,fromCheck:checkWorkflow};
         moveTo('reservations');
       }else{
         const notice=$('stockMetricStatus');
@@ -785,7 +913,7 @@
       shortages.set(key,row);
     }
     return [...shortages.values()].sort((a,b)=>modelCompare(a.model,b.model)).map(row=>
-      textRow([row.model.model,configLabel(row.config),row.component,'Unknown','Unknown','Unknown',formatQty(row.quantity)]));
+      textRow([row.model.model,compactConfiguration(row.config),row.component,'Unknown','Unknown','Unknown',formatQty(row.quantity)]));
   }
   const partPurpose={customer:'Customer spare part',repair:'Repair another pump',spare:'Keep as spare stock'};
   const partSpecs=(part,config)=>Object.fromEntries((part.group_ids||[]).map(id=>[id,config?.selections?.[id]??null]));
@@ -796,8 +924,12 @@
   }).join(' · ');
   const savedSpecNames=part=>Object.values(part.specification_labels||{}).map(x=>`${x.group}: ${x.options.join(', ')||'Unspecified'}`).join(' · ');
   const partRows=()=>state.missing_components||[];
+  const effectiveSpecs=m=>m.effective_specifications||m.specifications||{};
+  const outstanding=m=>m.restored_event?0:Number(m.outstanding_quantity??m.quantity);
+  const stockV50118=()=>state?.stock_workflows_version==='v50118';
+  function partSpecDisplay(part,specs){const linked=(part?.suboptions||[]).filter(sub=>[specs?.[sub.group_id]].flat().includes(sub.option_id));const remaining=Object.fromEntries(Object.entries(specs||{}).filter(([id,value])=>!linked.some(s=>s.group_id===id)&&(!linked.length||value!==null)));return [...linked.map(s=>s.label),specNames(remaining)].filter(Boolean).join(' · ')||'All applicable pumps';}
   const unitById=id=>(state.incomplete_units||[]).find(u=>u.id===id);
-  const unitLabel=u=>u?.serial||u?.id.slice(0,8)||'—';
+  const unitLabel=u=>u?.serial||batchNo(u?.lot_id)||'—';
   const sameSpecs=(a,b)=>JSON.stringify(Object.entries(a||{}).sort())===JSON.stringify(Object.entries(b||{}).sort());
   const spareV50117=()=>state?.spare_stock_version==='v50117';
   const spareBatches=()=>state.spare_batches||[];
@@ -811,12 +943,12 @@
     const purchased=spareBatches().filter(b=>b.item_key===modelKey&&b.part_id===partId&&b.quantity>0
       &&(!specs||sameSpecs(b.specifications,specs))).map(b=>({...b,sourceType:'purchased',sourceKey:'batch:'+b.id}));
     const cfgs=configById();
-    const retained=partRows().filter(m=>m.part_id===partId&&m.spare_available>0&&(!specs||sameSpecs(m.specifications,specs)))
+    const retained=partRows().filter(m=>m.part_id===partId&&m.spare_available>0&&(!specs||sameSpecs(effectiveSpecs(m),specs)))
       .flatMap(m=>{
         const u=unitById(m.unit_id),lot=ledger()?.lots.find(l=>l.id===u?.lot_id),event=ledger()?.events.find(e=>e.id===m.removed_event);
         if(!u||cfgs.get(u.configuration_id)?.item_key!==modelKey)return [];
         return [{id:m.id,sourceType:'retained',sourceKey:'retained:'+m.id,batch_no:batchNo(u.lot_id),quantity:m.spare_available,
-          specifications:m.specifications,location_id:u.location_id,supplier:lot?.supplier,received_on:event?.effective_on||lot?.received_on,
+          specifications:effectiveSpecs(m),location_id:u.location_id,supplier:lot?.supplier,received_on:event?.effective_on||lot?.received_on,
           created_at:event?.recorded_at||lot?.fifo_at,unit:unitLabel(u)}];
       });
     return [...purchased,...retained].filter(b=>!scoped||spareScope(b)).sort((a,b)=>String(a.received_on).localeCompare(String(b.received_on))
@@ -825,7 +957,7 @@
   const spareSourcePayload=source=>source.sourceType==='retained'?{retained_id:source.id}:{batch_id:source.id};
   function compatibleShortages(key,partId,specs,quantity){
     const cfgs=configById();
-    return partRows().filter(m=>!m.restored_event&&m.part_id===partId&&sameSpecs(m.specifications,specs)&&m.quantity<=quantity
+    return partRows().filter(m=>outstanding(m)>0&&m.part_id===partId&&sameSpecs(effectiveSpecs(m),specs)&&outstanding(m)<=quantity
       &&!unitById(m.unit_id)?.closed_at&&cfgs.get(unitById(m.unit_id)?.configuration_id)?.item_key===key);
   }
   const expandedSpareParts=new Set();
@@ -848,21 +980,26 @@
       if(!model||!part)return;
       const preset=JSON.parse(button.dataset.specs||'{}'),panel=button.closest('[data-component-availability]').querySelector('[data-spare-panel]');
       const sources=spareSources(model.key,part.id,preset,true);
+      const contextConfigs=configById(),contextBatches=batchesForCheck(contextConfigs).filter(b=>contextConfigs.get(b.configuration_id)?.item_key===model.key&&Number(b.total??b.quantity)>0&&(!Object.keys(preset).length||sameSpecs(partSpecs(part,contextConfigs.get(b.configuration_id)),preset)));
+      const uniqueActive=(field,records)=>{const ids=[...new Set(contextBatches.map(b=>b[field]))];return ids.length===1&&records.some(r=>r.id===ids[0]&&!r.retired)?ids[0]:'';};
+      const supplierPreset=uniqueActive('supplier_id',state.suppliers),locationPreset=uniqueActive('location_id',state.locations);
       const opts=(choices,selected='')=>choices.map(o=>`<option value="${esc(o.id)}" ${o.id===selected?'selected':''}>${esc(o.label)}</option>`).join('');
       const groupsForPart=(part.group_ids||[]).map(id=>state.groups.find(g=>g.id===id)).filter(Boolean);
       const specFields=groupsForPart.map(g=>{
         const multi=g.series_key&&g.kind==='normal',values=[preset[g.id]].flat().filter(Boolean);
-        return `<label>${esc(g.label)}<select data-spare-spec="${g.id}" ${multi?'multiple size="3"':''}>
+        return `<label>${esc(g.label)}<select data-spare-spec="${g.id}" data-entry-color="${values.length?'auto':'required'}" ${multi?'multiple size="3"':''}>
           ${multi?'':`<option value="" ${values.length?'':'selected'}>Unspecified</option>`}
           ${options(g).filter(o=>!o.retired).map(o=>`<option value="${o.id}" ${values.includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
       }).join('');
       const titles={receive:'Add Spare Stock',remove:'Remove Spare Stock',repair:'Repair Incomplete Pump'};
       panel.innerHTML=`<form class="stock-inline-fields stock-spare-form"><h3>${titles[action]} · ${esc(model.model)} · ${esc(part.label)}</h3>
-        ${action==='receive'?`${specFields||'<p>Specification: all applicable pumps</p>'}
-          <label>Quantity<input name="quantity" type="number" min="1" step="1" required></label>
-          ${state.can_cost?`<label>Unit Cost (RM)<input name="unit_cost_myr" type="number" min="0" step=".01"></label>`:''}
-          <label>Supplier<select name="supplier_id" required><option value="">Choose supplier</option>${opts(state.suppliers.filter(s=>!s.retired))}</select></label>
-          <label>Location<select name="location_id" required><option value="">Choose location</option>${opts(state.locations.filter(l=>!l.retired),trail.at(-1)?.tab==='location'?location:'')}</select></label>`:
+        ${action==='receive'?`<label>Series<input readonly data-entry-color="auto" value="${esc(seriesLabels[model.family]||model.family)}"></label><label>Model<input readonly data-entry-color="auto" value="${esc(model.model)}"></label><label>Critical Group<input readonly data-entry-color="auto" value="${esc(part.label)}"></label>${specFields||'<p>Specification: all applicable pumps</p>'}
+          <label>Supplier<select name="supplier_id" required data-entry-color="${supplierPreset?'auto':'required'}"><option value="">Choose supplier</option>${opts(state.suppliers.filter(s=>!s.retired),supplierPreset)}</select></label>
+          <label>Location<select name="location_id" required data-entry-color="${locationPreset?'auto':'required'}"><option value="">Choose location</option>${opts(state.locations.filter(l=>!l.retired),locationPreset)}</select></label>
+          ${dateField().replace('name="date"','name="date" data-entry-color="auto"')}
+          <label>Reason<input name="reason" required data-entry-color="auto" value="Spare Stock Purchase"></label>
+          <label>Quantity<input name="quantity" type="number" min="1" step="1" required data-entry-color="required"></label>
+          ${state.can_cost?`<label>Unit Cost (RM)<input name="unit_cost_myr" type="number" min="0" step=".01" data-entry-color="optional"></label>`:''}`:
         `<label>Batch Selection Method<select name="batch_method"><option value="fifo">FIFO (oldest in location)</option><option value="manual">Selected Batch</option></select></label>
           <label>Selected Batch<select name="spare_batch" required><option value="">Choose batch</option>
           ${sources.map(s=>`<option value="${esc(s.sourceKey)}">${esc(s.batch_no)}${s.sourceType==='retained'?' · retained · '+esc(s.unit):''}</option>`).join('')}</select></label>
@@ -872,14 +1009,14 @@
           ${action==='remove'?`<label>Movement Type<select name="movement_type">${ledgerCap('confirm_stock_out')?'<option value="sale">Spare part sale</option>':''}${ledgerCap('adjust_stock')?'<option value="adjust">Stock adjustment</option>':''}</select></label>`:
           '<label>Incomplete Pump / Missing Component<select name="missing_id" required></select></label>'}
           <label>Quantity<input name="quantity" type="number" min="1" step="1" required ${action==='repair'?'readonly':''}></label>`}
-        ${dateField()}<label>Reason<input name="reason" required ${action==='receive'?'value="Spare stock purchase"':''}></label>
-        <label>Remark<input name="remark"></label><label>Confirm specifications and movement<input type="checkbox" required></label>
+        ${action==='receive'?'':`${dateField()}<label>Reason<input name="reason" required></label>`}
+        <label>Remark<input name="remark" data-entry-color="optional"></label><label>Confirm specifications and movement<input type="checkbox" required></label>
         <div class="stock-inline-footer"><button class="btn">${titles[action]}</button><button type="button" class="btn secondary" data-spare-close>Cancel</button></div></form>`;
       const form=panel.querySelector('form'),fields=form.elements;
       const source=()=>sources.find(s=>s.sourceKey===fields.spare_batch?.value);
       const update=()=>{
         const s=source();if(!s)return;
-        fields.spare_date.value=s.received_on||'';fields.spare_location.value=locationLabel(s.location_id);fields.spare_available.value=s.quantity;
+        fields.spare_date.value=displayDate(s.received_on);fields.spare_location.value=locationLabel(s.location_id);fields.spare_available.value=s.quantity;
         fields.spare_specs.value=specNames(s.specifications)||'All applicable pumps';if(fields.spare_cost)fields.spare_cost.value=s.unit_cost_myr??'—';
         fields.quantity.max=s.quantity;
         if(fields.missing_id){
@@ -900,7 +1037,7 @@
         }else update();
       };
       if(fields.spare_batch){fields.spare_batch.onchange=update;fields.batch_method.onchange=updateBatchChoices;updateBatchChoices()}
-      if(fields.missing_id)fields.missing_id.onchange=()=>{fields.quantity.value=partRows().find(m=>m.id===fields.missing_id.value)?.quantity||''};
+      if(fields.missing_id)fields.missing_id.onchange=()=>{fields.quantity.value=outstanding(partRows().find(m=>m.id===fields.missing_id.value)||{})||''};
       panel.querySelector('[data-spare-close]').onclick=()=>panel.replaceChildren();
       form.onsubmit=e=>{
         e.preventDefault();const f=formData(form),payload={quantity:f.quantity,date:f.date,reason:f.reason,remark:f.remark||''};
@@ -915,6 +1052,7 @@
           if(action==='remove')payload.movement_type=f.movement_type;else payload.missing_id=f.missing_id;
         }
         detailSections.critical=true;expandedSpareParts.add(part.id);
+        if(action==='repair'&&stockV50118())return submitRequest(form,'restore_group',{...payload,missing_ids:[payload.missing_id]});
         submitRequest(form,'spare_'+action,payload);
       };
       panel.scrollIntoView?.({block:'nearest'});
@@ -944,9 +1082,9 @@
       const part=parts.find(p=>p.id===missing.part_id);
       if(!part)continue;
       const unit=unitById(missing.unit_id);
-      if(!missing.restored_event&&openUnits.has(missing.unit_id))add(part,missing.specifications,-Number(missing.quantity),0);
+      if(outstanding(missing)>0&&openUnits.has(missing.unit_id))add(part,effectiveSpecs(missing),-outstanding(missing),0);
       if(missing.spare_available>0&&allConfigs.get(unit?.configuration_id)?.item_key===model.key&&(!spareV50117()||spareScope({...unit,supplier:ledger()?.lots.find(l=>l.id===unit?.lot_id)?.supplier})))
-        add(part,missing.specifications,0,Number(missing.spare_available));
+        add(part,effectiveSpecs(missing),0,Number(missing.spare_available));
     }
     for(const b of spareBatches()){
       const part=parts.find(p=>p.id===b.part_id);
@@ -958,7 +1096,7 @@
       if(spareV50117()){
         const exact=rows.map(row=>{
           const sublabels=(part.suboptions||[]).filter(sub=>[row.specs[sub.group_id]].flat().includes(sub.option_id)).map(sub=>sub.label);
-          const specification=specNames(row.specs)||'All applicable pumps';
+          const specification=specNames(sublabels.length?Object.fromEntries(Object.entries(row.specs).filter(([,v])=>v!==null)):row.specs)||'All applicable pumps';
           return `<tr><td>${esc(part.label)}</td><td>${sublabels.length?`<strong>${esc(sublabels.join(' · '))}</strong><br>`:''}${esc(specification)}</td>
           <td>${formatQty(Math.max(0,row.present))}</td><td>${formatQty(row.spare)}</td><td>${formatQty(Math.max(0,row.present)+row.spare)}</td>
           <td>${spareActions(part,row.specs,row.spare)}</td></tr>`;
@@ -989,56 +1127,54 @@
       ${stockTable(['Component','Specifications','Present in pumps','Separate spare stock'],breakdown,'No components recorded.')}</details>`;
     }).join('')}${legacy}</div>`;
   }
+  function groupedMissing(){
+    const groups=new Map(),configs=configById(),models=new Map(items().map(i=>[i.key,i])),events=new Map(ledger().events.map(e=>[e.id,e]));
+    for(const part of partRows()){
+      const unit=unitById(part.unit_id),cfg=configs.get(unit?.configuration_id),model=models.get(cfg?.item_key),event=events.get(part.removed_event);
+      if(!model||!event||!textMatch(model.model,missingFilter.model)||!textMatch(model.family,missingFilter.series)||!textMatch(part.part_label,missingFilter.component))continue;
+      const specs=effectiveSpecs(part),key=JSON.stringify([cfg.id,part.part_id,Object.entries(specs).sort(),!!part.restored_event]);
+      const group=groups.get(key)||{id:part.id,model,cfg,specs,part,records:[],qty:0};
+      group.records.push({part,unit,event,restoration:events.get(part.restored_event)});group.qty+=part.restored_event?Number(part.quantity):outstanding(part);groups.set(key,group);
+    }
+    return [...groups.values()].sort((a,b)=>modelCompare(a.model,b.model)||natural.compare(compactConfiguration(a.cfg),compactConfiguration(b.cfg))||natural.compare(a.part.part_label,b.part.part_label));
+  }
   function cannibalisationRecords(){
     if(!stockV105())return '';
-    const configs=configById(),models=new Map(items().map(i=>[i.key,i]));
-    const events=new Map(ledger().events.map(e=>[e.id,e]));
-    const rows=partRows().flatMap(part=>{
-      const unit=unitById(part.unit_id),cfg=configs.get(unit?.configuration_id);
-      const model=models.get(cfg?.item_key),event=events.get(part.removed_event),restoration=events.get(part.restored_event);
-      if(!model||!event||!textMatch(model.model,missingFilter.model)||!textMatch(model.family,missingFilter.series)
-        ||!textMatch(part.part_label,missingFilter.component))return [];
-      return [`<tr>${[model.model,configLabel(cfg),locationLabel(unit.location_id),unitLabel(unit),part.part_label,
-        savedSpecNames(part)||specNames(part.specifications),part.quantity,event.effective_on,partPurpose[part.purpose],
-        event.reference,restoration?'Restored':'Missing',part.spare_available].map(x=>`<td>${esc(x)}</td>`).join('')}
-        <td><details class="stock-movement-detail"><summary>Details</summary>
-        <p>Batch ${esc(unit.lot_id)} · Position ${esc(unit.position_id)}</p><p>Removed by ${esc(event.actor)} · ${esc(event.reason)} · ${esc(event.remark)}</p>
-        ${restoration?`<p>Restored ${esc(restoration.effective_on)} by ${esc(restoration.actor)} · ${esc(restoration.reference)} · ${esc(restoration.reason)}</p>`:''}</details>
-        ${!restoration&&ledgerCap('move_stock')?`<button type="button" class="btn secondary" data-restore-part="${part.id}">Restore Parts</button>`:''}</td></tr>`];
-    });
+    const openRows=[],historyRows=[];for(const g of groupedMissing()){
+      const definition=state.parts.find(p=>p.id===g.part.part_id),dates=[...new Set(g.records.map(r=>r.event.effective_on))].sort();
+      const html=`<tr>${[g.model.model,compactConfiguration(g.cfg),g.part.part_label,partSpecDisplay(definition,g.specs),g.qty,dates.length===1?displayDate(dates[0]):displayDate(dates[0])+' – '+displayDate(dates.at(-1))].map(x=>`<td>${esc(x)}</td>`).join('')}
+        <td class="stock-missing-actions"><details class="stock-movement-detail"><summary>Details (${g.records.length})</summary><div class="stock-missing-detail">${g.records.map(({part,unit,event,restoration})=>`<section><strong>Batch ${esc(batchNo(unit.lot_id))}${unit.serial?' · SN '+esc(unit.serial):''}</strong><p>${esc(locationLabel(unit.location_id))} · ${esc(partPurpose[part.purpose])} · ${esc(displayDate(event.effective_on))} · ${esc(part.quantity)} component(s)</p><p>${esc(restoration?'Restored':'Outstanding: '+outstanding(part))} · Spare stock: ${esc(part.spare_available)} · ${esc(event.reference)} · ${esc(event.reason)} · ${esc(event.remark)} · ${esc(operatorName(event))}</p><p>Original specs: ${esc(savedSpecNames(part)||specNames(part.specifications)||'Not recorded')}</p>${restoration?`<p>Restored ${esc(displayDate(restoration.effective_on))} · ${esc(restoration.reference)} · ${esc(restoration.reason)}</p>`:''}${(part.restoration_allocations||[]).map(a=>`<p>Restored ${esc(a.quantity)} · ${esc(displayDate(a.effective_on))} · ${esc(a.reference)} · ${esc(a.reason)} · ${esc(a.remark)}</p>`).join('')}</section>`).join('')}</div></details>
+        ${!g.part.restored_event&&ledgerCap('move_stock')?`<button type="button" class="btn secondary" data-restore-part="${g.id}">Restore Parts</button>`:''}</td></tr>`;
+      (g.part.restored_event?historyRows:openRows).push(html);
+    }
     return `<h3>Cannibalisation &amp; Restoration</h3><div id="stockRestorePanel"></div>
-      ${stockTable(['Model','Configuration','Location','Pump','Component','Specifications','Qty','Date','Purpose','Reference','Status','Spare Stock','Actions'],
-        rows,'No cannibalisation records match these filters.')}`;
+      ${stockTable(['Model','Configuration','Component','Specifications','Qty','Date','Actions'],openRows,'No outstanding cannibalisation records match these filters.','id="stockMissingComponents"')}${historyRows.length?`<details class="stock-restored-history"><summary>Restored history (${historyRows.length} grouped records)</summary>${stockTable(['Model','Configuration','Component','Specifications','Qty','Date','Details'],historyRows,'','id="stockRestoredComponents"')}</details>`:''}`;
   }
   function bindRestoreParts(){
     $('stockMissingResults').querySelectorAll('[data-restore-part]').forEach(button=>button.onclick=()=>{
-      const part=partRows().find(p=>p.id===button.dataset.restorePart);
-      const configs=configById(),key=configs.get(unitById(part.unit_id)?.configuration_id)?.item_key;
-      const donors=partRows().filter(p=>p.spare_available>=part.quantity&&p.part_id===part.part_id&&sameSpecs(p.specifications,part.specifications)
-        &&configs.get(unitById(p.unit_id)?.configuration_id)?.item_key===key);
-      const purchased=spareV50117()?spareSources(key,part.part_id,part.specifications).filter(s=>s.sourceType==='purchased'&&s.quantity>=part.quantity):[];
+      const g=groupedMissing().find(x=>x.id===button.dataset.restorePart),part=g.part,key=g.model.key;
+      const sources=spareSources(key,part.part_id,g.specs).filter(s=>s.quantity>0),definition=state.parts.find(p=>p.id===part.part_id);
       const root=$('stockRestorePanel');
       root.innerHTML=`<form class="stock-inline-fields"><h3>Restore ${esc(part.part_label)}</h3>
-        <label>Pump<input readonly value="${esc(unitLabel(unitById(part.unit_id)))}"></label>
-        <label>Required specifications<textarea readonly rows="2">${esc(savedSpecNames(part)||specNames(part.specifications))}</textarea></label>
-        <label>Quantity<input readonly value="${esc(part.quantity)}"></label>
+        <label>Model<input readonly value="${esc(g.model.model)}"></label><label>Configuration<input readonly value="${esc(compactConfiguration(g.cfg))}"></label>
+        <label>Required component<input readonly value="${esc(part.part_label)}"></label>
+        <label>Required specification<input readonly value="${esc(partSpecDisplay(definition,g.specs))}"></label>
+        <label>Outstanding quantity<input readonly value="${g.qty}"></label>
+        <label>Quantity to restore<input name="quantity" type="number" min="1" step="1" max="${g.qty}" value="${g.qty}" required></label>
         <label>Replacement source<select name="spare_source"><option value="">External replacement</option>
-          ${donors.map(p=>`<option value="${p.id}">Retained spare · ${esc(batchNo(unitById(p.unit_id)?.lot_id))} · ${esc(unitLabel(unitById(p.unit_id)))} · ${p.spare_available} available</option>`).join('')}
-          ${purchased.map(s=>`<option value="batch:${s.id}">Loose spare · ${esc(s.batch_no)} · ${esc(locationLabel(s.location_id))} · ${s.quantity} available</option>`).join('')}</select></label>
+          ${sources.map(s=>`<option value="${esc(s.sourceKey)}">${s.sourceType==='retained'?'Retained':'Loose'} spare · ${esc(s.batch_no)} · ${esc(locationLabel(s.location_id))} · ${s.quantity} available</option>`).join('')}</select></label>
         <label data-external>Replacement reference<input name="replacement_reference" required></label>
         ${dateField()}<label>Reason<input name="reason" required></label><label>Remark<input name="remark"></label>
-        <label>Verify matching part and specifications<input type="checkbox" required></label>
         <div class="stock-inline-footer"><button class="btn">Restore Parts</button><button type="button" class="btn secondary" data-restore-cancel>Cancel</button></div></form>`;
       const form=root.querySelector('form'),reference=form.elements.replacement_reference;
-      form.elements.spare_source.onchange=e=>{reference.disabled=!!e.target.value;root.querySelector('[data-external]').hidden=reference.disabled;};
+      form.elements.spare_source.onchange=e=>{const source=sources.find(s=>s.sourceKey===e.target.value);reference.required=!source;reference.readOnly=!!source;reference.value=source?.batch_no||'';form.elements.quantity.max=Math.min(g.qty,source?.quantity??g.qty);};
       root.querySelector('[data-restore-cancel]').onclick=()=>root.replaceChildren();
       form.onsubmit=e=>{
         e.preventDefault();
-        const fields=formData(form),source=fields.spare_source;
-        if(spareV50117()&&source){
-          submitRequest(form,'spare_repair',{...(source.startsWith('batch:')?{batch_id:source.slice(6)}:{retained_id:source}),
-            missing_id:part.id,quantity:part.quantity,date:fields.date,reason:fields.reason,remark:fields.remark||'',batch_method:'manual'});
-        }else submitLedger(form,'restore_parts',{...fields,missing_id:part.id,part_id:part.part_id,quantity:part.quantity,specifications:part.specifications});
+        const fields=formData(form),source=sources.find(s=>s.sourceKey===fields.spare_source);
+        if(!stockV50118())return message('Apply the V5.01.18 database migration before restoring grouped parts.',true);
+        delete fields.spare_source;
+        submitRequest(form,'restore_group',{...fields,...(source?spareSourcePayload(source):{}),missing_ids:g.records.map(r=>r.part.id),batch_method:'manual'});
       };
       root.scrollIntoView?.({block:'nearest'});
     });
@@ -1101,7 +1237,7 @@
     }
     const events=ledger()?.events||[];
     const rows=entries.map(({b,model,timestamp,type,status})=>({date:localDate(timestamp),at:timestamp,values:[
-      localDate(timestamp),b.snapshot?.model||model.model,'—',type,formatQty(Number(b.quantity)),'—',
+      displayDate(timestamp),b.snapshot?.model||model.model,'—',type,formatQty(Number(b.quantity)),'—',
       b.supplier||'—',locationLabel(b.location_id),status
     ]}));
     for(const e of events){
@@ -1109,13 +1245,13 @@
         ||(historyFilter.serial.trim()&&!e.serials.some(s=>textMatch(s,historyFilter.serial))))continue;
       const components=partRows().filter(m=>m.removed_event===e.id||m.restored_event===e.id);
       const note=components.length?[...new Set(components.map(x=>x.part_label+' · '+partPurpose[x.purpose]))].join(', '):'Recorded';
-      rows.push({date:e.effective_on,at:e.recorded_at,values:[e.effective_on,e.model,e.serials.join(', ')||'—',
+      rows.push({date:e.effective_on,at:e.recorded_at,values:[displayDate(e.effective_on),e.model,e.serials.join(', ')||'—',
         actionLabels[e.kind]||e.kind,formatQty(Number(e.quantity)),e.reference||'—',e.customer||e.supplier||'—',
         [...new Set([e.source_location,e.destination_location].filter(Boolean))].join(' → ')||'—',note]});
     }
     if(!historyFilter.serial.trim())for(const e of state.spare_movements||[]){
       const model=models.get(e.item_key);if(!model||!textMatch(model.model,historyFilter.model))continue;
-      const values=[e.effective_on,model.model,'—',spareMovementLabel(e),formatQty(Number(e.quantity)),e.source_batch_no,
+      const values=[displayDate(e.effective_on),model.model,'—',spareMovementLabel(e),formatQty(Number(e.quantity)),e.source_batch_no,
         e.supplier||'—',locationLabel(e.location_id)];
       rows.push({date:e.effective_on,at:e.recorded_at,html:`<tr>${values.map(v=>`<td>${esc(v)}</td>`).join('')}<td>${spareMovementDetail(e)}</td></tr>`});
     }
@@ -1123,12 +1259,12 @@
       const detail=correction.detail, model=models.get(configs.get(detail.configuration)?.item_key);
       if(!model||!textMatch(model.model,historyFilter.model))continue;
       const date=localDate(correction.at);
-      const values=[date,model.model,'—','Receiving Quantity Correction',formatQty(Number(detail.adjustment)),'—','—',locationLabel(detail.location)];
+      const values=[displayDate(date),model.model,'—','Receiving Quantity Correction',formatQty(Number(detail.adjustment)),'—','—',locationLabel(detail.location)];
       const audit=`<details class="stock-movement-detail"><summary>${esc(detail.previous_quantity)} → ${esc(detail.corrected_quantity)}</summary>
         <p>Original quantity ${esc(detail.original_quantity)} · On Hand ${esc(detail.previous_on_hand)} → ${esc(detail.corrected_on_hand)}</p>
         ${Object.hasOwn(correction,'previous_stock_value')?`<p>Stock value (RM) ${esc(correction.previous_stock_value??'—')} → ${esc(correction.corrected_stock_value??'—')}</p>`:''}
         <p>Batch ${esc(detail.lot)} · Position ${esc(detail.position)}</p>
-        <p>${esc(correction.actor)} · ${esc(new Date(correction.at).toLocaleString())} · ${esc(detail.reason)}</p></details>`;
+        <p>${esc(correction.actor)} · ${esc(displayTimestamp(correction.at))} · ${esc(detail.reason)}</p></details>`;
       rows.push({date,at:correction.at,html:`<tr>${values.map(v=>`<td>${esc(v)}</td>`).join('')}<td>${audit}</td></tr>`});
     }
     const visible=rows.filter(e=>matchesPeriod(e.date,historyFilter))
@@ -1141,7 +1277,7 @@
       <div><b>Total Delivered</b><strong>${ledger()?lifetime('issue'):'—'}</strong></div>
       <div><b>Current Stock</b><strong>${formatQty(current)}</strong></div></div>`:''}
       ${stockTable(['Date','Model','Serial Number','Movement Type','Qty','Reference','Supplier / Customer','Location','Status'],visible,
-        ledger()?'No stock events match these filters.':'No opening-balance events match these filters.')}`;
+        ledger()?'No stock events match these filters.':'No opening-balance events match these filters.','id="stockHistoryTable"')}`;
   }
   function stockHistory(){
     return `<h2>Stock History</h2>${state.can_manage||ledger()?stockTool('input','Opening Balance Records'):''}<p class="stock-metrics-note">${ledger()?'Lifetime purchases and deliveries count recorded receipts and issues. Opening balances and returns are listed separately.'
@@ -1237,7 +1373,7 @@
     }
     return form+(option?`<h3>${esc(option.label)}</h3>${dropdownSeries==='KV'&&window.KeySuiteKVV50026?.materials?.[option.id]?`<p>${esc(window.KeySuiteKVV50026.materials[option.id])}</p>`:''}<p><strong>${maps.some(m=>m.variant===option.id&&mappingStatus(m,configurations)==='Mapped')?'Mapped':'Unmapped'}</strong> · Valid for ${option.models.length} of ${members.length} models.</p>
       <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
-      <h4>Saved mappings</h4>${maps.filter(m=>m.variant===option.id).map(m=>`<div class="stock-link-record"><strong>${esc(mappingStatus(m,configurations))}</strong><p>${Object.entries(m.selections).map(([id,value])=>`${esc(state.groups.find(g=>g.id===id)?.label||'Removed arrangement')}: ${esc(state.options.find(o=>o.id===value)?.label||'Removed option')}`).join('<br>')}</p><div class="stock-actions">${button('edit-mapping',m.id,'Edit')}${button('delete-mapping',m.id,'Delete')}</div></div>`).join('')||'<p>No saved mapping for this configuration.</p>'}
+      <h4>Saved mappings</h4>${maps.filter(m=>m.variant===option.id).map(m=>`<div class="stock-link-record"><strong>${esc(mappingStatus(m,configurations))}</strong><p>${Object.entries(m.selections).sort(([a],[b])=>(gs.findIndex(g=>g.id===a)<0?gs.length:gs.findIndex(g=>g.id===a))-(gs.findIndex(g=>g.id===b)<0?gs.length:gs.findIndex(g=>g.id===b))).map(([id,value])=>`${esc(state.groups.find(g=>g.id===id)?.label||'Removed arrangement')}: ${esc(state.options.find(o=>o.id===value)?.label||'Removed option')}`).join('<br>')}</p><div class="stock-actions">${button('edit-mapping',m.id,'Edit')}${button('delete-mapping',m.id,'Delete')}</div></div>`).join('')||'<p>No saved mapping for this configuration.</p>'}
       ${gs.length?button('add-mapping','','＋ Add Mapping'):'<p>Create a dropdown arrangement below to define a combination.</p>'}`:'<p>No Pricelist configurations for this series.</p>')+
       `<hr><h3>Dropdown arrangements</h3><p class="stock-browser-note">Shared across this series. Each combination must select one option from every arrangement. Model availability is checked when stock is received.</p>
       ${gs.map(g=>`<details class="stock-link-record"><summary>${esc(g.label)}</summary><div class="stock-actions">${button('edit-arrangement',g.id,'Edit arrangement')}${button('delete-arrangement',g.id,'Delete arrangement')}</div>
@@ -1338,7 +1474,7 @@
       configurations.get(choice.code).models.push(model);
     }
     const seriesParts=()=> (state.parts||[]).filter(p=>p.series_key===dropdownSeries&&!p.retired);
-    const list=dropdownKind==='linked'?[...configurations.values()]:dropdownKind==='parts'?seriesParts():group?options(group):[];
+    const list=dropdownKind==='linked'?orderES([...configurations.values()],dropdownSeries,x=>x.id):dropdownKind==='parts'?seriesParts():group?options(group):[];
     if(!list.some(o=>o.id===dropdownOption))dropdownOption=list[0]?.id||'';
     const option=list.find(o=>o.id===dropdownOption), editable=editMode&&canDropdowns();
     const row=(attribute,id,text,active,sub='')=>`<button type="button" class="stock-browser-row" ${attribute}="${esc(id)}" aria-pressed="${active}"><span>${esc(text)}${sub?`<small>${esc(sub)}</small>`:''}</span><span aria-hidden="true">›</span></button>`;
@@ -1453,7 +1589,7 @@
       available.set(p.configuration_id,(available.get(p.configuration_id)||0)+amount);
     }
     return [...available].flatMap(([id,quantity])=>{
-      const config=configs.get(id), model=models.get(config.item_key);
+      const config=configs.get(id), model=models.get(config?.item_key);
       return model&&quantity>0&&(!modelKey||model.key===modelKey)?[{id,config,model,quantity}]:[];
     }).sort((a,b)=>modelCompare(a.model,b.model)||natural.compare(configLabel(a.config),configLabel(b.config)));
   }
@@ -1468,11 +1604,14 @@
     const reservations=ledger().reservations.filter(r=>!actionContext?.model||configs.get(r.configuration_id)?.item_key===actionContext.model);
     const position=ledger().positions.find(p=>p.id===actionContext?.position);
     const form=ledgerCap('reserve_stock')?`<details id="stockReservationFormPanel" data-stock-panel ${position?'open':panelOpen('stockReservationFormPanel')}><summary>Create reservation</summary>
-      <form class="stock-panel-fields" id="stockReservationForm">
-        <label>Model and configuration<select name="configuration_id" required ${position?'disabled':''}><option value="">Select stock</option>${configOptions()}</select></label>
-        ${qtyField()}${dateField()}
-        <label>Search Customer<input id="stockCustomerQuery" type="search" autocomplete="off" placeholder="Search KeySuite customers"></label>
-        <label>Customer<select name="customer_id"><option value="">Select a customer</option></select></label><label>Or manual Customer<input name="customer_name"></label><label>Invoice No.<input name="invoice_no"></label>${serialField("Separate each serial number with a comma (,).")}<label>Reason<input name="reason"></label>
+      <form class="stock-inline-fields stock-reservation-form" id="stockReservationForm">
+        ${dateField()}
+        <label>Series<select name="series" required></select></label><label>Model<select name="model" required></select></label>
+        <label>Configuration<select name="configuration_id" required></select></label><label>Available Quantity<input name="available" readonly></label>
+        ${qtyField()}
+        <label>Customer Entry<select name="customer_mode" required><option value="existing">Existing Customer</option><option value="manual">Manual Input</option></select></label>
+        <label data-customer-existing>Customer<div class="stock-customer-picker"><input id="stockCustomerQuery" type="search" autocomplete="off" placeholder="Search KeySuite customers"><select name="customer_id" required><option value="">Select a customer</option></select></div></label>
+        <label data-customer-manual hidden>Customer<input name="customer_name" disabled></label><label>PO No.<input name="po_no"></label><label>Serial No.<input name="serials" placeholder="Separate serials with commas"></label><label>Reason<input name="reason"></label>
         <label>Reference / Quotation Number<input name="reference"></label>
         <label>Remark<input name="remark"></label>
         <div class="stock-wide"><button class="btn">Reserve Stock</button></div>
@@ -1486,8 +1625,8 @@
         const status=r.released_at?'Released':remaining===0?'Fulfilled':r.fulfilled>0?'Partially fulfilled':'Open';
         return `<details class="stock-reservation" data-reservation="${r.id}"><summary>${esc(model?.model||'Historical model')} ·
           ${esc(r.customer)} · ${formatQty(remaining)} open · ${status}</summary>
-          <p>${esc(r.reserved_on)} · ${formatQty(Number(r.quantity))} reserved · ${formatQty(Number(r.fulfilled))} delivered</p>
-          <p>${esc(r.reason)} · ${esc(r.reference)} · ${esc(r.remark)}</p>
+          <p>${esc(displayDate(r.reserved_on))} · ${formatQty(Number(r.quantity))} reserved · ${formatQty(Number(r.fulfilled))} delivered</p>
+          <p>${r.po_no?'PO No.: '+esc(r.po_no)+' · ':''}${r.invoice_no?'Historical Invoice No.: '+esc(r.invoice_no)+' · ':''}${esc(r.reason)} · ${esc(r.reference)} · ${esc(r.remark)}</p>
           ${remaining>0&&ledgerCap('confirm_stock_out')?`<form class="stock-form" data-fulfill="${r.id}">
             ${qtyField(remaining)}${dateField()}<label>Delivery reference<input name="reference"></label><label>Invoice No.<input name="invoice_no"></label>
             ${serialField('Enter serials when the allocated batch is tracked')}
@@ -1502,13 +1641,24 @@
     const form=$('stockReservationForm');
     if(form){
       const input=$('stockCustomerQuery'), select=form.elements.customer_id;
-      select.required=false;
+      const fields=form.elements, configured=configuredModels(),position=ledger().positions.find(p=>p.id===actionContext?.position),initial=configured.find(x=>x.id===position?.configuration_id)||configured.find(x=>x.model.key===actionContext?.model);
+      const fill=(el,choices,placeholder,value)=>{el.replaceChildren(new Option(placeholder,''),...choices.map(([id,label])=>new Option(label,id)));if(choices.some(([id])=>id===value))el.value=value;else if(choices.length===1)el.value=choices[0][0];};
+      const unique=(rows,fn,label)=>[...new Map(rows.map(x=>[fn(x),label(x)])).entries()];
+      const updateAvailable=()=>{const x=configured.find(x=>x.id===fields.configuration_id.value);const scoped=position&&x?.id===position.configuration_id;const q=scoped?ledger().positions.filter(p=>p.configuration_id===x.id&&p.location_id===position.location_id).reduce((n,p)=>n+Number(p.quantity)-Number(p.reserved),0):x?.quantity||0;fields.available.value=q;fields.quantity.max=q;};
+      const updateConfigurations=value=>{fill(fields.configuration_id,configured.filter(x=>x.model.key===fields.model.value).map(x=>[x.id,compactConfiguration(x.config)]),'Select configuration',value);updateAvailable();};
+      const updateModels=(model,cfg)=>{fill(fields.model,unique(configured.filter(x=>x.model.family===fields.series.value),x=>x.model.key,x=>x.model.model),'Select model',model);updateConfigurations(cfg);};
+      fill(fields.series,unique(configured,x=>x.model.family,x=>seriesLabels[x.model.family]||x.model.family),'Select series',initial?.model.family);updateModels(initial?.model.key,initial?.id);
+      fields.series.onchange=()=>updateModels();fields.model.onchange=()=>updateConfigurations();fields.configuration_id.onchange=updateAvailable;
+      for(const n of ['date','series','model','configuration_id','available'])fields[n].dataset.entryColor='auto';
+      for(const n of ['quantity','customer_mode','customer_id','customer_name'])fields[n].dataset.entryColor='required';input.dataset.entryColor='required';
+      for(const n of ['po_no','serials','reason','reference','remark'])fields[n].dataset.entryColor='optional';
       let seq=0, timer;
+      fields.customer_mode.onchange=()=>{seq++;clearTimeout(timer);const existing=fields.customer_mode.value==='existing';form.querySelector('[data-customer-existing]').hidden=!existing;form.querySelector('[data-customer-manual]').hidden=existing;input.disabled=!existing;input.value='';select.disabled=!existing;select.required=existing;select.replaceChildren(new Option('Select a customer',''));fields.customer_name.disabled=existing;fields.customer_name.required=!existing;fields.customer_name.value='';};
       input.oninput=()=>{
         const token=++seq;
         clearTimeout(timer);
         const selection=window.KeySuiteCustomerSelection;
-        selection.mountAccountPicker(select,[],'');
+        select.replaceChildren(new Option('Select a customer',''));
         const term=input.value.trim();
         if(!term)return;
         timer=setTimeout(async()=>{
@@ -1518,17 +1668,27 @@
               .ilike('company_name','%'+term.replace(/[\\%_]/g,'\\$&')+'%').order('company_name').limit(25);
             if(!form.isConnected||token!==seq)return;
             if(error)throw error;
-            selection.mountAccountPicker(select,data||[],'');
+            if(selection?.mountAccountPicker)selection.mountAccountPicker(select,data||[],'');else select.replaceChildren(new Option('Select a customer',''),...(data||[]).map(c=>new Option(c.company_name,c.id)));
           }catch(error){if(form.isConnected&&token===seq)message(error.message,true);}
         },180);
       };
+      if(actionContext?.fromCheck&&sharedDispatch.customerName){
+        const preset=sharedCustomerDraft();fields.customer_mode.value=preset.customer_mode;fields.customer_mode.onchange();
+        if(preset.customer_id){input.value=preset.customer_query;select.replaceChildren(new Option(preset.customer_query,preset.customer_id));select.value=preset.customer_id;}
+        else fields.customer_name.value=preset.customer_name;
+        for(const control of [input,select,fields.customer_name])control.dataset.entryColor='shared';
+      }
       form.onsubmit=e=>{
         e.preventDefault();
         const p=formData(form);
+        if(!stockV50118())return message('Apply the V5.01.18 database migration before saving this reservation.',true);
+        if(!p.customer_id&&!p.customer_name?.trim())return message('Customer is required.',true);
+        if(!(Number(p.quantity)>0)||Number(p.quantity)>Number(fields.available.value))return message('Quantity exceeds available reservable stock.',true);
         p.serials=serialValues(p.serials);
         if(p.serials.length&&p.serials.length!==Number(p.quantity))return message('Serial count must match quantity.',true);
-        if(actionContext?.position)p.position_id=actionContext.position;
-        submitLedger(form,'reserve',p,()=>{actionContext=null;});
+        if(position?.configuration_id===p.configuration_id)p.position_id=position.id;
+        delete p.series;delete p.model;delete p.available;
+        submitLedger(form,'reserve',p,finishCheckAction);
       };
     }
     $('stockContent').querySelectorAll('[data-fulfill]').forEach(f=>f.onsubmit=e=>{
@@ -1555,13 +1715,13 @@
     const batches=currentBatches().filter(b=>!b.location_id||!locations.get(b.location_id)?.retired).sort((a,b)=>
       (a.received_on||localDate(a.created_at)).localeCompare(b.received_on||localDate(b.created_at))||
       Number(!a.opening_id)-Number(!b.opening_id)||Date.parse(a.created_at)-Date.parse(b.created_at)||a.lot_id.localeCompare(b.lot_id)||a.id.localeCompare(b.id));
-    const partMode=action==='cannibalise',forcedBatch=partMode||action==='adjust';
+    const partMode=action==='cannibalise',forcedBatch=partMode||action==='adjust'||action==='receive';
     const sources=batches.filter(b=>action==='receive'?true:action==='adjust'?b.quantity>0:partMode?b.available>=1||b.incomplete>0:b.available>0);
     const initial=sources.find(b=>b.id===initialPosition);
     const initialModel=models.get(configs.get(initial?.configuration_id)?.item_key);
     const draft={automaticFields:initial?['series','model','configuration','source_location','position_id','batch_method','date']:['batch_method','date'],series:initialModel?.family||'',model:initialModel?.key||'',configuration:initial?.configuration_id||'',
       source_location:initial?(initial.location_id||'unassigned'):'',batch_method:forcedBatch||initial?'manual':'fifo',
-      position_id:initial?.id||'',date:today(),...prior};
+      position_id:initial?.id||'',date:today(),...(actionContext?.fromCheck?{...sharedCustomerDraft(),invoice_no:sharedDispatch.invoice}:{}),...prior};
     if(forcedBatch)draft.batch_method='manual';
     if(draft.position_id&&!sources.some(b=>b.id===draft.position_id))draft.position_id='';
     if(draft.configuration&&!sources.some(b=>b.configuration_id===draft.configuration)){draft.configuration='';draft.source_location='';draft.position_id='';}
@@ -1616,7 +1776,9 @@
         const total=modelBatches.reduce((n,b)=>n+(b.total??Number(b.quantity)),0), incomplete=modelBatches.reduce((n,b)=>n+b.incomplete,0);
         const ready=modelBatches.reduce((n,b)=>n+b.available,0), delta=existing?0:qty;
         preview=`Total ${formatQty(total)} · Not Complete ${formatQty(incomplete)} → ${formatQty(incomplete+delta)} · On Hand ${formatQty(ready)} → ${formatQty(ready-delta)}.`;
-      }else if(source&&qty>0&&(['adjust','receive'].includes(action)||qty<=available)){
+      }else if(source&&qty>0&&action==='receive'){
+        preview=`Receive ${formatQty(qty)} into a new batch. Reference batch ${source.batch_no||'—'} remains unchanged.`;
+      }else if(source&&qty>0&&(action==='adjust'||qty<=available)){
         const delta=['adjust','receive'].includes(action)?qty:-qty;
         preview=`Available in selected source ${formatQty(available)} → ${formatQty(available+delta)}.`;
       }else if(delivery&&qty>0&&qty<=available)preview=`Unreturned delivery ${formatQty(available)} → ${formatQty(available-qty)}. Destination receives ${formatQty(qty)}.`;
@@ -1646,12 +1808,12 @@
         +movementSelect('model','Model',unique(bySeries,modelKey,b=>models.get(modelKey(b)).model),draft.model)
         +movementSelect('configuration','Configuration',unique(byModel,b=>b.configuration_id,b=>compactConfiguration(configs.get(b.configuration_id))),draft.configuration)
         +movementSelect('source_location',action==='receive'?'Reference Batch Location':'Source Location',unique(byConfig,sourceLoc,b=>locationLabel(b.location_id)),draft.source_location)
-        +(!forcedBatch&&stockV105()&&action!=='return'?movementSelect('batch_method','Batch Selection Method',[['fifo','FIFO'],['manual','Selected Batch']],draft.batch_method):'')
+        +(action==='receive'?movementSelect('batch_method','Batch Selection Method',[['manual','Selected Batch']],draft.batch_method):!forcedBatch&&stockV105()&&action!=='return'?movementSelect('batch_method','Batch Selection Method',[['fifo','FIFO'],['manual','Selected Batch']],draft.batch_method):'')
         +(draft.batch_method==='manual'?movementSelect('position_id','Selected Batch',batchChoices,draft.position_id):'')}
          ${partMode?movementSelect('cannibalise_mode','Cannibalise method',[['remove','Remove component'],['replace','Replace Normal option using spare stock']],draft.cannibalise_mode||'remove'):''}
         ${partMode&&!replacement?movementSelect('unit_id','Pump Selection',[['new','Complete pump(s)'],...replacementUnits().map(u=>[u.id,'Incomplete pump · '+unitLabel(u)])],draft.unit_id||'new'):''}
         <label>Label<input name="display_label" readonly value="${esc(configurationPrefix(cfg))}"></label>
-        <label>Batch Date<input name="batch_date" readonly value="${esc(source?.received_on|| (source?localDate(source.created_at):''))}"></label>
+        <label>Batch Date<input name="batch_date" readonly value="${esc(displayDate(source?.received_on||source?.created_at))}"></label>
         <label>Available Quantity<input name="available" readonly></label>
          ${['transfer','return','receive'].includes(action)?movementSelect('location_id','Destination Location',
           state.locations.filter(l=>!l.retired&&(action!=='transfer'||source?.location_id!==l.id)).map(l=>[l.id,l.label]),draft.location_id||(action==='receive'?source?.location_id:'')):''}
@@ -1668,7 +1830,7 @@
         ${action==='receive'?`<label>Supplier<select name="supplier_id" required><option value="">Select supplier</option>${state.suppliers.filter(s=>!s.retired).map(s=>`<option value="${s.id}" ${(draft.supplier_id||source?.supplier_id)===s.id?'selected':''}>${esc(s.label)}</option>`).join('')}</select></label>${state.can_cost?`<label>Landed Unit Cost (RM)<input name="unit_cost_myr" type="number" min="0" step="any" value="${esc(draft.unit_cost_myr??source?.cost??'')}"></label>`:''}`:''}
         ${['receive','reserve','issue'].includes(action)?`<label>Customer entry<select name="customer_mode"><option value="manual" ${draft.customer_mode!=='existing'?'selected':''}>Manual Input</option><option value="existing" ${draft.customer_mode==='existing'?'selected':''}>Existing Customer</option></select></label>
           ${draft.customer_mode==='existing'?`<label>Search Customer<input type="search" name="customer_query" value="${esc(draft.customer_query)}"></label><label>Customer<select name="customer_id"><option value="">Select customer</option>${(draft.customer_choices||[]).map(o=>`<option value="${esc(o.id)}" ${o.id===draft.customer_id?'selected':''}>${esc(o.company_name)}</option>`).join('')}</select></label>`:`<label>Customer<input name="customer_name" value="${esc(draft.customer_name)}"></label>`}
-          <label>Invoice No.<input name="invoice_no" value="${esc(draft.invoice_no)}"></label>`:''}
+          ${action==='reserve'? `<label>PO No.<input name="po_no" value="${esc(draft.po_no)}"></label>`:`<label>Invoice No.<input name="invoice_no" value="${esc(draft.invoice_no)}"></label>`}`:''}
         <label>Serial No.<textarea name="serials" placeholder="Separate each serial number with a comma (,).">${esc(draft.serials)}</textarea><small data-serial-count></small></label>
         <label>Reason<input name="reason" ${['write_off','return','adjust'].includes(action)?'required':''} value="${esc(draft.reason)}"></label>
         <label>Reference<input name="reference" ${action==='return'?'required':''} value="${esc(draft.reference)}"></label>
@@ -1692,26 +1854,28 @@
       update();
       for(const control of form.querySelectorAll('select,input,textarea')){
         const auto=control.readOnly||(draft.automaticFields.includes(control.name)&&!!control.value);
-        control.dataset.entryColor=auto?'auto':control.required?'required':'optional';
+        control.dataset.entryColor=actionContext?.fromCheck&&['customer_name','customer_id','customer_query','invoice_no'].includes(control.name)?'shared':auto?'auto':control.required?'required':'optional';
       }
     };
     const dependent=['series','model','configuration','source_location','batch_method','position_id','unit_id','part_id'];
     form.oninput=e=>{if(e.target.name)draft[e.target.name]=e.target.value;if(['quantity','serials'].includes(e.target.name))update();};
     form.onchange=e=>{
       const name=e.target.name;
+      if(!name)return;
       draft[name]=e.target.value;
       draft.automaticFields=draft.automaticFields.filter(field=>field!==name);
       if(['cannibalise_mode','old_option','new_option','spare_source'].includes(name)){if(name==='cannibalise_mode'){delete draft.unit_id;delete draft.old_option;delete draft.new_option;delete draft.spare_source;}if(name==='old_option'){delete draft.new_option;delete draft.spare_source;}if(name==='new_option')delete draft.spare_source;draw();return;}
-      if(name==='customer_mode'){delete draft.customer_id;delete draft.customer_name;draw();return;}
+      if(name==='customer_mode'){delete draft.customer_id;delete draft.customer_name;delete draft.customer_query;delete draft.customer_choices;draw();return;}
       if(dependent.includes(name)||name==='movement_id'){
         for(const field of dependent.slice(dependent.indexOf(name)+1)){
           if(field!=='batch_method')delete draft[field];
         }
         if(name!=='part_id')delete draft.serials;
         if(name==='source_location')delete draft.location_id;
+        if(action==='receive'&&['series','model','configuration','source_location','position_id'].includes(name)){delete draft.location_id;delete draft.supplier_id;delete draft.unit_cost_myr;}
         draw();
         form.elements[name]?.focus();
-      }else{update();e.target.dataset.entryColor=e.target.readOnly?'auto':e.target.required?'required':'optional';}
+      }else{update();if(e.target.dataset.entryColor!=='shared')e.target.dataset.entryColor=e.target.readOnly?'auto':e.target.required?'required':'optional';}
     };
     form.onsubmit=e=>{
       e.preventDefault();
@@ -1736,11 +1900,14 @@
         if(!loc)return message('Assign a destination location before receiving stock.',true);
         const payload={family:models.get(cfg.item_key).family,supplier_id:p.supplier_id,date:p.date,reason:p.reason||'',reference:p.reference||'',customer_id:p.customer_id,customer_name:p.customer_name,invoice_no:p.invoice_no,
           shared_variant:cfg.variant||'',rows:[{item_key:cfg.item_key,location_id:loc,quantity:p.quantity,unit_cost_myr:p.unit_cost_myr||null,variant:cfg.variant||'',selections:cfg.selections,serials:p.serials,remark:p.remark||''}]};
-        return submitLedger(form,'receive',payload,()=>{actionContext=null;movementDraft=null;});
+        return submitLedger(form,'receive',payload,finishCheckAction);
       }
-      if(action==='reserve')p.configuration_id=source.configuration_id;
-      if(partMode&&draft.cannibalise_mode==='replace'){p.quantity=1;return submitLedger(form,'replace_normal',p,()=>{actionContext=null;movementDraft=null;});}
-      submitLedger(form,action,p,()=>{actionContext=null;movementDraft=null;});
+      if(action==='reserve'){
+        if(!p.customer_id&&!p.customer_name?.trim())return message('Customer is required.',true);
+        p.configuration_id=source.configuration_id;
+      }
+      if(partMode&&draft.cannibalise_mode==='replace'){p.quantity=1;return submitLedger(form,'replace_normal',p,finishCheckAction);}
+      submitLedger(form,action,p,finishCheckAction);
     };
     draw();
   }
@@ -1755,19 +1922,19 @@
       <p>Specification: ${esc(spec)}</p><p>Source batch: ${esc(e.source_batch_no)} · ${esc(e.batch_id||e.retained_id)} · ${esc(locationLabel(e.location_id))}</p>
       ${e.destination_unit_id?`<p>Destination batch: ${esc(batchNo(e.destination_lot_id))} · Incomplete unit ${esc(e.destination_unit_id)} · ${esc(locationLabel(e.destination_location_id))}</p>`:''}
       ${Object.hasOwn(e,'unit_cost_myr')?`<p>Unit cost (RM): ${esc(e.unit_cost_myr??'Not recorded')}</p>`:''}
-      <p>${esc(e.reason)} · ${esc(e.remark)}</p><p>Recorded ${esc(new Date(e.recorded_at).toLocaleString())} · ${esc(operatorName(e))} · ${esc(e.actor)}</p></details>`;
+      <p>${esc(e.reason)} · ${esc(e.remark)}</p><p>Recorded ${esc(displayTimestamp(e.recorded_at))} · ${esc(operatorName(e))} · ${esc(e.actor)}</p></details>`;
   }
   function movementResults(){
-    const events=ledger().events.filter(e=>matchesPeriod(e.effective_on,movementFilter));
+    const events=ledger().events.filter(e=>matchesPeriod(e.effective_on,movementFilter)).sort((a,b)=>b.effective_on.localeCompare(a.effective_on)||b.recorded_at.localeCompare(a.recorded_at));
     const rows=events.map(e=>{
       const cfg=eventConfiguration(e);
-      const details=`<details class="stock-movement-detail"><summary>${esc(actionLabels[e.kind]||e.kind)}</summary><p>Recorded ${esc(new Date(e.recorded_at).toLocaleString())} · Operator ID ${esc(e.actor)}</p></details>`;
+      const details=`<details class="stock-movement-detail"><summary>${esc(actionLabels[e.kind]||e.kind)}</summary><p>Recorded ${esc(displayTimestamp(e.recorded_at))} · Operator ID ${esc(e.actor)}</p></details>`;
       const fields=[e.model,cfg.variant,cfg.label,formatQty(Number(e.quantity)),e.source_location||'',e.destination_location||'',e.customer,e.invoice_no,(e.serials||[]).join(', '),e.reason,e.reference,e.remark,operatorName(e)];
-      return `<tr><td>${esc(e.effective_on)}</td><td>${details}</td>${fields.map((value,i)=>`<td class="${i===2?'stock-log-label':i===3?'stock-log-qty':''}">${esc(value)}</td>`).join('')}</tr>`;
+      return `<tr><td>${esc(displayDate(e.effective_on))}</td><td>${details}</td>${fields.map((value,i)=>`<td class="${i===2?'stock-log-label':i===3?'stock-log-qty':''}">${esc(value)}</td>`).join('')}</tr>`;
     });
     const spares=(state.spare_movements||[]).filter(e=>matchesPeriod(e.effective_on,movementFilter)).map(e=>{
       const model=item(e.item_key);
-      return `<tr><td>${esc(e.effective_on)}</td><td>${esc(spareMovementLabel(e))}</td><td>${esc(model?.model||e.item_key)}</td>
+      return `<tr><td>${esc(displayDate(e.effective_on))}</td><td>${esc(spareMovementLabel(e))}</td><td>${esc(model?.model||e.item_key)}</td>
         <td>${esc(e.part_label)}</td><td>${esc(e.source_batch_no)}</td><td>${esc(e.quantity)}</td><td>${spareMovementDetail(e)}</td></tr>`;
     });
     return `<div class="stock-log-top" aria-label="Scroll stock movement log" tabindex="0"><div></div></div><div class="stock-log-bottom">${stockTable(['Date','Type','Model','Configuration','Label','Qty','From','To','Customer','Invoice No.','Serial No.','Reason','Reference','Remark','Operator'],rows,'No stock movements match this period.')}</div>
@@ -1795,8 +1962,8 @@
       const status=incomplete?'Not Complete':batch?((ledger().reserved_serials||[]).some(r=>r.serial.toLowerCase()===key)?'Reserved':batch.reserved?'On Hand / reservation not serial-specific':'On Hand'):recent?.kind==='issue'?'Stock Out':recent?.kind==='write_off'?'Written Off':'Not in current stock';
       const receipt=history.find(e=>e.kind==='receive'),issue=history.filter(e=>e.kind==='issue').at(-1),customer=history.filter(e=>e.customer).at(-1),invoice=history.filter(e=>e.invoice_no).at(-1);
       const config=cfg?compactConfiguration(cfg):[recent?.configuration_snapshot,recent?.label_snapshot].filter(Boolean).join(' — ');
-      return `<details class="stock-reservation" open><summary>${esc(sn)} · ${esc(model?.family||'')} · ${esc(model?.model||recent?.model||'')} · ${esc(status)}</summary><p>Configuration: ${esc(config||'Not recorded')} · Location: ${esc(batch?locationLabel(batch.location_id):recent?.destination_location||'—')} · Customer: ${esc(customer?.customer||'—')} · Invoice No.: ${esc(invoice?.invoice_no||'—')} · Stock In: ${esc(receipt?.effective_on||'—')} · Stock Out: ${esc(issue?.effective_on||'—')}</p>
-        ${stockTable(['Date','Movement','From','To','Customer','Invoice No.','Reason','Reference','Operator'],history.map(e=>textRow([e.effective_on,actionLabels[e.kind]||e.kind,e.source_location,e.destination_location,e.customer,e.invoice_no,e.reason,e.reference,operatorName(e)])),'No serial-specific history recorded.')}</details>`;
+      return `<details class="stock-reservation" open><summary>${esc(sn)} · ${esc(model?.family||'')} · ${esc(model?.model||recent?.model||'')} · ${esc(status)}</summary><p>Configuration: ${esc(config||'Not recorded')} · Location: ${esc(batch?locationLabel(batch.location_id):recent?.destination_location||'—')} · Customer: ${esc(customer?.customer||'—')} · Invoice No.: ${esc(invoice?.invoice_no||'—')} · Stock In: ${esc(displayDate(receipt?.effective_on)||'—')} · Stock Out: ${esc(displayDate(issue?.effective_on)||'—')}</p>
+        ${stockTable(['Date','Movement','From','To','Customer','Invoice No.','Reason','Reference','Operator'],history.map(e=>textRow([displayDate(e.effective_on),actionLabels[e.kind]||e.kind,e.source_location,e.destination_location,e.customer,e.invoice_no,e.reason,e.reference,operatorName(e)])),'No serial-specific history recorded.')}</details>`;
     }).join('')||'<p>No matching serial numbers.</p>';
   }
   function serialSearch(){return `<h2>SN Search</h2><label>Serial No.<input type="search" id="stockSerialSearch" value="${esc(snTerm)}" placeholder="Full or partial serial number"></label><div id="stockSerialResults">${serialSearchResults()}</div>`;}
@@ -1822,10 +1989,12 @@
   function receiptRow(){
     return `<tr data-receipt-row>
       <td><input name="model" aria-label="Model" list="stockReceiptModels" required placeholder="Enter model"></td>
-      <td><input name="cost" aria-label="Landed cost / unit (MYR)" type="number" min="0" step="any" ${state.can_cost?'':'disabled'} placeholder="${state.can_cost?'Optional':'Restricted'}"></td>
+      <td><select name="configuration" aria-label="Configuration" data-entry-color="auto" required></select></td>
+      <td><select name="label" aria-label="Label" data-entry-color="auto"></select></td>
+      <td><input name="cost" aria-label="Cost (RM)" type="text" inputmode="decimal" ${state.can_cost?'':'disabled'} placeholder="${state.can_cost?'Optional':'Restricted'}"></td>
       <td><input name="quantity" aria-label="Quantity" type="number" min="0" step="any" required></td>
       <td><select name="location_id" aria-label="Location" required><option value="">Select location</option>${refOptions('location')}</select></td>
-      <td><input name="remark" aria-label="Remark"></td><td><button type="button" class="btn secondary" data-remove-row>Delete</button></td>
+      <td><input name="remark" aria-label="Remark"></td><td><button type="button" class="btn stock-danger" aria-label="Delete row" title="Delete row" data-remove-row>×</button></td>
     </tr>`;
   }
   function receiveView(){
@@ -1837,11 +2006,10 @@
         ${dateField()}
         <label>Reference<input name="reference"></label>
       </div></details>
-      <details id="stockReceiptPricelistLink" data-stock-panel ${panelOpen('stockReceiptPricelistLink')}><summary>Pricelist Link</summary><div class="stock-panel-fields"><label>Configuration<select id="receiptVariant" required></select></label></div><p role="status" id="receiptCompatibility"></p></details>
-      <details><summary>Critical Group</summary><div id="receiptCritical"></div></details>
-      <details><summary>Normal Group</summary><div id="stockReceiptConfig"></div></details>
+      <details id="stockReceiptPricelistLink" open><summary>Pricelist Link</summary><div class="stock-panel-fields"><label>Configuration<select id="receiptVariant"></select></label></div><p role="status" id="receiptCompatibility"></p></details>
+      <details open><summary>Normal Group</summary><div id="stockReceiptConfig" class="stock-panel-fields"></div></details>
       <details open><summary>Stock</summary><datalist id="stockReceiptModels"></datalist>
-        ${stockTable(['Model','Landed Cost (RM)','Qty','Location','Remark','Delete'],[receiptRow()],'','id="stockReceiptRows"')}
+        ${stockTable(['Model','Configuration','Label','Cost (RM)','Qty','Location','Remark','Delete'],[receiptRow()],'','id="stockReceiptRows"')}
         <div class="stock-actions"><button type="button" id="stockAddReceiptRow" class="btn secondary">Add row</button></div>
       </details>
       <div class="stock-actions"><button class="btn">Save Receiving</button></div></form>`;
@@ -1849,8 +2017,8 @@
   function bindReceive(){
     const form=$('stockReceiveForm'), series=$('stockReceiveSeries'), config=$('stockReceiptConfig');
     const list=$('stockReceiptModels'), rows=$('stockReceiptRows').tBodies[0];
-    const drafts=new WeakMap();
-    let models=[];
+    const drafts=new WeakMap(), variant=$('receiptVariant');
+    let models=[],offered=[],normalGroups=[];
     const norm=value=>value.trim().toLowerCase().replace(/\s+/g,' ');
     function findModel(value){
       const text=norm(value);
@@ -1860,83 +2028,95 @@
       const candidates=models.filter(({model})=>norm(model.model)===text||norm(model.model).endsWith(' '+text));
       if(candidates.length===1)return candidates[0].model;
     }
-    function storeConfigurations(){
-      config.querySelectorAll('fieldset[data-row]').forEach(panel=>{
-        const row=rows.children[Number(panel.dataset.row)];
-        if(row)drafts.set(row,{key:panel.dataset.key,groups:Object.fromEntries([...panel.querySelectorAll('select')].map(s=>[s.dataset.receiveGroup,s.multiple?[...s.selectedOptions].map(o=>o.value).sort():s.value]))});
-      });
-    }
     function configurations(model){
       const linked=state.groups.filter(g=>belongs(g,model.key)&&!g.retired&&g.kind==='linked');
       const choices=model.choices||[];
       if(!linked.length)return choices.length?choices.map(v=>({variant:v.code,label:v.label,selections:{}})):[{variant:'',label:'Unmapped',selections:{}}];
       const mappings=[...(state.series_mappings||[]).filter(m=>m.series_key===model.family),...state.mappings.filter(m=>m.item_key===model.key)];
-      return mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id]))).map(m=>({...m,label:m.variant+' · '+Object.values(m.selections).map(optionLabel).join(' / ')}));
+      return mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id]))).map(m=>({...m,label:m.variant}));
     }
-    let offered=[];
-    function renderConfigurations(){
-      const select=$('receiptVariant'), previous=select.value;
-      const selectedRows=[...rows.children].map((row,index)=>({row,index,model:findModel(row.querySelector('[name=model]').value)})).filter(x=>x.model);
-      const [first]=selectedRows;
-      const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
-      const match=(m,model)=>{const list=configurations(model).filter(x=>x.variant===m.variant);return list.find(x=>key(x)===key(m))||(list.length===1?list[0]:null)};
-      offered=first?configurations(first.model).map(m=>({key:key(m),label:m.label,variant:m.variant,byModel:new Map(selectedRows.map(x=>[x.model.key,match(m,x.model)]))})):[];
-      select.innerHTML='<option value="">Select configuration</option>'+offered.filter(m=>[...m.byModel.values()].every(Boolean)).map(m=>`<option value="${esc(m.key)}">${esc(m.label)}</option>`).join('');
-      select.value=previous;
-      if(!select.value&&select.options.length===2)select.selectedIndex=1;
-      $('receiptCompatibility').textContent=first&&select.options.length===1?'No common configuration for '+selectedRows.map(x=>x.model.model).join(', '):'';
-      config.innerHTML=selectedRows.map(({row,index,model})=>{
-        const groups=state.groups.filter(g=>belongs(g,model.key)&&!g.retired&&g.kind==='normal').sort(sort);
-        const draft=drafts.get(row)?.key===model.key?drafts.get(row).groups:{};
-        return `<fieldset data-row="${index}" data-key="${esc(model.key)}"><legend>${esc(model.model)}</legend>${groups.map(g=>`<label>${esc(g.label)}<select data-receive-group="${g.id}" ${g.series_key?'multiple':'required'}>${g.series_key?'':'<option value="">Select</option>'}${options(g).map(o=>`<option value="${o.id}" ${[draft[g.id]].flat().includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')||'No normal options'}</fieldset>`;
-      }).join('');
-      $('receiptCritical').textContent=selectedRows.map(({model})=>{const labels=state.groups.filter(g=>belongs(g,model.key)&&!g.retired&&g.kind==='critical').flatMap(g=>options(g).map(o=>o.label));return labels.length?model.model+' · '+labels.join(', '):''}).filter(Boolean).join('; ')||'No critical options for the selected models.';
+    const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
+    const normalKey=s=>JSON.stringify(Object.entries(s).sort()),normalValue=v=>Object.fromEntries(JSON.parse(v||'[]'));
+    const normalFor=model=>normalGroups.filter(g=>!model||belongs(g,model.key));
+    const upperNormal=()=>Object.fromEntries([...config.querySelectorAll('select')].flatMap(s=>{const value=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return value.length?[[s.dataset.receiveGroup,value]]:[];}));
+    const normalTitle=s=>Object.entries(s).flatMap(([g,v])=>[v].flat().map(id=>state.options.find(o=>o.id===id)?.label||'')).filter(Boolean).join(' / ');
+    const prefix=s=>configurationPrefix({selections:s});
+    function normalOptions(gs,current){
+      const choices=new Map([[normalKey({}),{}]]);for(const g of gs)for(const o of options(g)){const s={[g.id]:g.series_key?[o.id]:o.id};choices.set(normalKey(s),s);}
+      if(current)choices.set(normalKey(current),current);const upper=upperNormal();if(Object.keys(upper).length)choices.set(normalKey(upper),upper);
+      return [...choices.values()];
+    }
+    function drawRow(row,inherit=false){
+      const model=findModel(row.querySelector('[name=model]').value),cs=row.querySelector('[name=configuration]'),ls=row.querySelector('[name=label]');
+      const d=drafts.get(row)||{variant:'',normal:{},configured:false,labelled:false};drafts.set(row,d);
+      if(inherit&&!d.configured&&variant.value){d.variant=variant.value;d.configured=true;}
+      if(inherit&&!d.labelled&&Object.keys(upperNormal()).length){d.normal=upperNormal();d.labelled=true;}
+      const ms=model?orderES(configurations(model),model.family,x=>x.variant):offered;
+      const csOptions=ms.map(m=>new Option(m.variant||m.label,key(m)));cs.replaceChildren(new Option('Select configuration',''),...csOptions);
+      if(!ms.some(m=>key(m)===d.variant)&&d.variant&&model){const prior=offered.find(m=>key(m)===d.variant),matches=ms.filter(m=>m.variant===prior?.variant);if(matches.length===1)d.variant=key(matches[0]);}
+      cs.value=d.variant;if(d.variant&&!cs.value){const o=new Option('Not applicable — select','');o.selected=true;cs.replaceChildren(o,...csOptions);}
+      const ns=normalFor(model),choices=normalOptions(ns,d.normal).filter(s=>Object.keys(s).every(id=>ns.some(g=>g.id===id)));
+      ls.replaceChildren(...choices.map(s=>{const o=new Option(prefix(s)||'—',normalKey(s));o.title=normalTitle(s)||'No Normal Group';return o;}),new Option('Edit options…','custom'));
+      ls.value=normalKey(d.normal);if(!ls.value){ls.prepend(new Option('Not applicable — select','invalid',true,true));ls.value='invalid';}
+      // When opened, expose full option names; when closed, compact prefixes only.
+      ls.onfocus=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=o.title?(o.title==='No Normal Group'?'—':(prefix(normalValue(o.value))?prefix(normalValue(o.value))+' — ':'')+o.title):'—';};
+      ls.onblur=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=prefix(normalValue(o.value))||'—';};
+      cs.onchange=()=>{d.variant=cs.value;d.configured=true;};
+      ls.onchange=()=>{if(ls.value==='custom'){
+        const dialog=document.createElement('dialog');dialog.className='stock-normal-dialog';dialog.innerHTML=`<h3>Normal Group options</h3>${ns.map(g=>`<label>${esc(g.label)}<select data-group="${g.id}" ${g.series_key?'multiple size="4"':''}><option value="">None</option>${options(g).map(o=>`<option value="${o.id}" ${[d.normal[g.id]].flat().includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')}<div class="stock-actions"><button type="button" class="btn" data-apply>Apply</button><button type="button" class="btn secondary" data-cancel>Cancel</button></div>`;form.append(dialog);dialog.showModal();dialog.querySelector('[data-apply]').onclick=()=>{d.normal=Object.fromEntries([...dialog.querySelectorAll('select')].flatMap(s=>{const v=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return v.length?[[s.dataset.group,v]]:[];}));d.labelled=true;dialog.close();};dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>{dialog.remove();drawRow(row);};
+      }else if(ls.value!=='invalid'){d.normal=normalValue(ls.value);d.labelled=true;ls.blur();}};
     }
     function changeSeries(){
-      storeConfigurations();
       const members=items().filter(i=>i.family===series.value&&!i.unavailable&&!i.independent);
       const counts=new Map();
       members.forEach(m=>counts.set(norm(m.model),(counts.get(norm(m.model))||0)+1));
       models=members.map(model=>({model,label:counts.get(norm(model.model))>1?model.model+' · '+model.key:model.model}));
       list.innerHTML=models.map(({label})=>`<option value="${esc(label)}"></option>`).join('');
-      renderConfigurations();
+      offered=orderES([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
+      variant.replaceChildren(new Option('Select configuration',''),...offered.map(m=>new Option(m.variant||m.label,key(m))));
+      if(offered.length===1)variant.selectedIndex=1;
+      normalGroups=state.groups.filter(g=>!g.retired&&g.kind==='normal'&&(g.series_key===series.value||models.some(({model})=>g.item_key===model.key))).sort(sort);
+      config.innerHTML=normalGroups.map(g=>`<label>${esc(g.label)}<select data-receive-group="${g.id}" ${g.series_key?'multiple size="3"':''}><option value="">Select option</option>${options(g).map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('')}</select></label>`).join('')||'<p>No Normal Group configured.</p>';
+      $('receiptCompatibility').textContent=series.value&&!offered.length?'No applicable configurations are configured for this series.':'';
+      for(const r of rows.children)drawRow(r,true);
     }
-    $('receiptVariant').addEventListener('invalid',()=>{$('receiptVariant').closest('details').open=true;message($('receiptCompatibility').textContent||'Select a compatible Pricelist Link configuration.',true);});
+    variant.onchange=()=>{for(const r of rows.children)drawRow(r,true);};config.onchange=()=>{for(const r of rows.children)drawRow(r,true);};
     series.onchange=changeSeries;
     changeSeries();
-    rows.onchange=e=>{if(e.target.name==='model'){storeConfigurations();renderConfigurations();}};
+    rows.onchange=e=>{if(e.target.name==='model')drawRow(e.target.closest('tr'),true);};
+    const costValue=raw=>String(raw).trim().replace(/,/g,'');
+    rows.addEventListener('focusin',e=>{if(e.target.name==='cost'&&e.target.value)e.target.value=e.target.dataset.rawCost??costValue(e.target.value);});
+    rows.addEventListener('focusout',e=>{if(e.target.name==='cost'){const raw=costValue(e.target.value);e.target.dataset.rawCost=raw;if(raw&&/^\d+(?:\.\d+)?$/.test(raw)&&Number.isFinite(Number(raw)))e.target.value=Number(raw).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});}});
     rows.onclick=e=>{
       const button=e.target.closest('[data-remove-row]');
       if(!button||rows.children.length===1)return;
-      storeConfigurations();
       button.closest('tr').remove();
-      renderConfigurations();
     };
     $('stockAddReceiptRow').onclick=()=>{
       if(rows.children.length>=200)return;
-      storeConfigurations();
       rows.insertAdjacentHTML('beforeend',receiptRow());
-      renderConfigurations();
+      drawRow(rows.lastElementChild,true);
+      // A new row captures the defaults at creation, including intentional blanks.
+      const draft=drafts.get(rows.lastElementChild);draft.configured=true;draft.labelled=true;
       rows.lastElementChild.querySelector('input').focus();
     };
     bindInlineReferences(form);
     form.onsubmit=e=>{
       e.preventDefault();
-      storeConfigurations();
+      if(!stockV50118())return message('Apply the V5.01.18 database migration before saving mixed receiving rows.',true);
       const p={family:series.value,supplier_id:form.elements.supplier_id.value,date:form.elements.date.value,
-        reference:form.elements.reference.value,rows:[]};
-      const shared=offered.find(x=>x.key===$('receiptVariant').value);
-      if(!shared){$('receiptVariant').closest('details').open=true;return message($('receiptCompatibility').textContent||'Select a compatible Pricelist Link configuration.',true);}
-      p.shared_variant=shared.variant;
+        reference:form.elements.reference.value,individual_rows:true,rows:[]};
       for(const [index,row] of [...rows.children].entries()){
         const field=name=>row.querySelector(`[name="${name}"]`).value;
         const model=findModel(field('model')), draft=drafts.get(row);
-        if(!model||draft?.key!==model.key)return message(`Row ${index+1}: select an unambiguous model from the chosen series.`,true);
-        const mapping=shared.byModel.get(model.key);
+        if(!model)return message(`Row ${index+1}: select an unambiguous model from the chosen series.`,true);
+        const mapping=configurations(model).find(m=>key(m)===draft?.variant);
         if(!mapping)return message('Configuration is incompatible with '+model.model,true);
-        const data={item_key:model.key,selections:{...draft.groups,...mapping.selections},variant:shared.variant,
+        const gs=normalFor(model);if(Object.entries(draft.normal).some(([id,vs])=>!gs.some(g=>g.id===id&&[vs].flat().every(v=>options(g).some(o=>o.id===v)))))return message(`Row ${index+1}: Normal Group is incompatible with ${model.model}.`,true);
+        const data={item_key:model.key,selections:{...draft.normal,...mapping.selections},variant:mapping.variant,
           location_id:field('location_id'),quantity:field('quantity'),remark:field('remark')};
-        if(state.can_cost&&field('cost')!=='')data.unit_cost_myr=field('cost');
+        if(!(Number(data.quantity)>0&&Number(data.quantity)<1000000000000))return message(`Row ${index+1}: enter a positive stock quantity.`,true);
+        const cost=row.querySelector('[name=cost]'),raw=document.activeElement===cost?costValue(cost.value):cost.dataset.rawCost??costValue(cost.value);if(state.can_cost&&raw!==''){if(!/^\d+(?:\.\d+)?$/.test(raw)||!Number.isFinite(Number(raw)))return message(`Row ${index+1}: invalid cost.`,true);data.unit_cost_myr=raw;}
         p.rows.push(data);
       }
       submitLedger(form,'receive',p);
@@ -2038,7 +2218,7 @@
     return `<details style="margin-top:20px"><summary>Opening balance history (${rows.length})</summary><div class="stock-scroll">
       <table><thead><tr><th>Date / Status</th><th>Recorded Configuration</th><th>Quantity</th><th>Supplier / Remarks</th>
       ${state.can_cost?'<th>Unit Cost MYR</th>':''}<th></th></tr></thead>
-      <tbody>${rows.map(b=>`<tr><td>${esc(new Date(b.created_at).toLocaleString())}<small>
+      <tbody>${rows.map(b=>`<tr><td>${esc(displayTimestamp(b.created_at))}<small>
         ${b.voided_at?'Corrected: '+esc(b.void_reason):ledger()?'Opening count':'Active'}</small></td>
         <td>${esc(b.snapshot.variant)}<small>${esc(Object.values(b.snapshot.selections||{}).map(s=>s.label+': '+s.option).join(' · '))}</small></td>
         <td>${b.quantity}</td><td>${esc(b.supplier)}<small>${esc(b.remarks)}</small></td>
@@ -2176,7 +2356,7 @@
       .map(([key,[label,path]])=>`${key===firstManagement?'<div class="stock-management-label">Management</div>':''}
         <button type="button" data-tab="${key}" ${currentTab===key?'aria-current="page"':''}>${navIcon(path)}<span>${label}</span></button>`).join('');
     $('stockTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-      if(actionContext&&b.dataset.tab===tab){actionContext=null;render();return;}
+      if(actionContext&&b.dataset.tab===tab){actionContext=null;movementDraft=null;clearSharedDispatch();checkWorkflow=false;render();return;}
       actionContext=null;moveTo(b.dataset.tab);
     });
     let body;
@@ -2195,7 +2375,7 @@
     else if(tab==='items')body=stockTool(ledgerCap('receive_stock')?'receive':'references','Back to Management')+filters()+management();
     else if(tab==='input')body=stockTool('history','Back to Stock History')+filters(true)+(ledger()?(item()?history(item()):'<p>Select a model to view original opening balances.</p>'):inputForm());
     else body=seriesDropdowns()+serialPolicyView();
-    $('stockContent').innerHTML=body;
+    closeStockCalendar();$('stockContent').innerHTML=body;
     bindPanelPreferences();
     $('stockContent').querySelectorAll('[data-stock-tool]').forEach(b=>b.onclick=()=>moveTo(b.dataset.stockTool));
     if(tab==='references')bindReferencePage();
@@ -2223,6 +2403,7 @@
         bindRows();
       };
     }
+    bindStockDates($('stockContent'));
     $('stockContent').querySelectorAll(editFormSelector).forEach(form=>editFormDefaults.set(form,editFormValues(form)));
   }
   function bindRows() {
@@ -2253,6 +2434,7 @@
       <div class="stock-workspace"><div id="stockTabs" class="stock-tabs" role="navigation" aria-label="KeyStock"></div>
       <div id="stockContent" class="card"></div></div>`;
     main.append(section);
+    new MutationObserver(()=>bindStockDates($('stockContent'))).observe($('stockContent'),{childList:true,subtree:true});
     const nav=document.createElement('button');
     nav.type='button';
     nav.innerHTML='<span>KeyStock</span>'+navIcon('M12 2l4 2.3v4.5L12 11 8 8.8V4.3L12 2zM8 4.3l4 2.3 4-2.3m-4 2.3V11m-5 0 4 2.3v4.5L7 20l-4-2.2v-4.5L7 11zm-4 2.3 4 2.3 4-2.3m-4 2.3V20m10-9 4 2.3v4.5L17 20l-4-2.2v-4.5l4-2.3zm-4 2.3 4 2.3 4-2.3m-4 2.3V20');
@@ -2262,10 +2444,11 @@
     $('keyAiNavButton')?.before(nav);
     const refreshVisibility=()=>{nav.hidden=window.KeySuitePermissions?.level('view_stock')==='none';};
     refreshVisibility();
-    $('stockRefresh').onclick=load;
+    $('stockRefresh').onclick=()=>{clearSharedDispatch();actionContext=null;movementDraft=null;load();};
     window.addEventListener('KEYSUITE_PAGE_CHANGED',e=>{
-      if(e.detail?.page!=='keyStock')return;
+      if(e.detail?.page!=='keyStock'){clearSharedDispatch();checkWorkflow=false;actionContext=null;movementDraft=null;return;}
       if(tab==='detail')back();
+      if(tab==='check')checkWorkflow=true;
       trail.length=0;
       if(state)render();else load();
     });
@@ -2282,17 +2465,17 @@
       dropdownFilter=['','','',''];
       dropdownSeries='';dropdownKind='critical';dropdownOption='';optionDraft=null;linkDraft=null;
       newestFirst=false;
-      actionContext=null;
+      actionContext=null;clearSharedDispatch();checkWorkflow=true;
       clearStockView();
       message('');
     });
     window.addEventListener('keysuite-permissions-changed',()=>{
       refreshVisibility();
-      state=null;editMode=false;editKey='';optionDraft=null;linkDraft=null;++request;
+      state=null;editMode=false;editKey='';optionDraft=null;linkDraft=null;++request;clearSharedDispatch();actionContext=null;movementDraft=null;
       clearStockView();
       if($('keyStock').classList.contains('active'))load();
     });
   }
-  window.KeyStock={version:'1.05',refresh:load,back,resetTab:()=>{tab='check';correction=null;actionContext=null;entryId=uid();render();},stockRows:()=>state?stockRows():[],resolve:(s,d)=>state?resolve(s,d):null};
+  window.KeyStock={version:'1.05',refresh:()=>{clearSharedDispatch();actionContext=null;movementDraft=null;return load();},back,resetTab:()=>{tab='check';checkWorkflow=true;clearSharedDispatch();correction=null;actionContext=null;entryId=uid();render();},stockRows:()=>state?stockRows():[],resolve:(s,d)=>state?resolve(s,d):null};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
