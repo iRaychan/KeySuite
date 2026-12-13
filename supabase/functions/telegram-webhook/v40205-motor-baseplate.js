@@ -98,7 +98,7 @@
     var key=normalizeEsModel(model);
     var r=D.es.dimensions[key];
     if(!r) return {available:false,code:'ES_MODEL_NOT_AVAILABLE',message:'ES model '+str(model)+' is not in ES Dimension master.',model:key};
-    var out=clone(r); out.available=true; out.model='ES '+key; out.masterModel=key; out.source='005 - ES Imp (Selection) 260808 - V1.2.xlsx';
+    var out=clone(r); out.available=true; out.model='ES '+key; out.masterModel=key; out.source=D.generatedFrom.es;
     return out;
   }
 
@@ -174,7 +174,7 @@
       source:{
         motor:'004 - Motor 260811 - V1.2.xlsx',
         baseplate:'004 - Baseplate 260812 - V1.0.xlsx',
-        es:'005 - ES Imp (Selection) 260808 - V1.2.xlsx'
+        es:D.generatedFrom.es
       },
       pump:pump,motor:motor,baseplate:base,
       dimensions:{

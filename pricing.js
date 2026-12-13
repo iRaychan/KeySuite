@@ -1101,7 +1101,7 @@
 
 BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
       const qty=Math.max(0,Number(item?.qty||0));const snapshot={...source,...sourceSnapshot(found)};
-      if(String(snapshot.product_family).toUpperCase()==='ES'){snapshot.seal_material=source.seal_material||ES_DEFAULT_SEAL;snapshot.elastomer=source.elastomer||ES_DEFAULT_ELASTOMER}
+      if(String(snapshot.product_family).toUpperCase()==='ES'&&!isEsDsConfiguration(found.material)){snapshot.seal_material=source.seal_material||ES_DEFAULT_SEAL;snapshot.elastomer=source.elastomer||ES_DEFAULT_ELASTOMER}
       if(source.auto_sized_panel)snapshot.auto_sized_panel=true;if(source.auto_sized_manifold)snapshot.auto_sized_manifold=true;if(source.auto_sized_tank)snapshot.auto_sized_tank=true;
       snapshot.consolidated_fuel_excluded=true;snapshot.set_discount_retained=true;
       priced.push({id:item?.id||'',model:item?.model||'',qty,unitPrice:Number(found.calc.fixedPrice?found.calc.finalPrice-(found.calc.fixedAddon||0):found.calc.beforeFuel||0),pricingSource:snapshot});components.push({qty,calc:found.calc});
@@ -1216,7 +1216,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
       }
       const found=repriceSource(source,'quotation',{customer,category:cat});if(!found)continue;
       const blocked=quoteBlockReason(found.calc);if(blocked){row.dataset.pricingValidationError=blocked;continue}
-      delete row.dataset.pricingValidationError;row.querySelector('.item-price').value=found.calc.finalPrice.toFixed(2);const refreshed={...source,...sourceSnapshot(found)};if(source.product_family==='ES'){refreshed.seal_material=source.seal_material||ES_DEFAULT_SEAL;refreshed.elastomer=source.elastomer||ES_DEFAULT_ELASTOMER}row.dataset.pricingSource=JSON.stringify(refreshed);
+      delete row.dataset.pricingValidationError;row.querySelector('.item-price').value=found.calc.finalPrice.toFixed(2);const refreshed={...source,...sourceSnapshot(found)};if(source.product_family==='ES'&&!isEsDsConfiguration(found.material)){refreshed.seal_material=source.seal_material||ES_DEFAULT_SEAL;refreshed.elastomer=source.elastomer||ES_DEFAULT_ELASTOMER}row.dataset.pricingSource=JSON.stringify(refreshed);
     }
     if(typeof calcTotal==='function')calcTotal();
   }
@@ -1304,15 +1304,22 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     return book;
   }
 
+  function isEsDsConfiguration(material){return normMaterial(material)==='CICISSDS';}
+  function esSealSource(material,options={}){
+    if(isEsDsConfiguration(material))return {seal_type:'Dynamic Seal',seal_material:null,elastomer:null};
+    return {seal_type:options.sealType||(/\bGP\b/i.test(material)?'Gland Packing':'Mechanical Seal'),
+      seal_material:normalizeEsSeal(options.seal||options.keysuite_seal),
+      elastomer:options.elastomer||options.keysuite_elastomer||ES_DEFAULT_ELASTOMER};
+  }
   function findEsPrice(id,material=null,options={}){
     options={...options,...window.KeySuiteComponents.pumpOptions(options)};
     const product=(secureData.esProducts||[]).find(x=>x.id===id);if(!product)return null;
     const customer=options.customer||selectedCustomer(),cat=pricingCategory(options,customer);if(!cat)return null;
     const variants=product.variants||[];
-    const variant=material?variants.find(v=>normMaterial(v.material)===normMaterial(material)):variants.find(v=>['priceUsd','priceRmb','priceMyr'].some(key=>Number(v[key])>0));
+    const variant=material?variants.find(v=>normMaterial(v.material)===normMaterial(material)):variants.find(v=>!isEsDsConfiguration(v.material)&&['priceUsd','priceRmb','priceMyr'].some(key=>Number(v[key])>0));
     if(!variant)return null;
     const calc=window.KeySuiteComponents.apply(calculatePrice(esPriceBook(product),variant.material,cat,'ES',{...options,customer,stockProductId:product.id,stockVariant:variant.material,rarity:variant.rarity||product.rarity||'common'}),'ES',product.model,{...options,material:variant.material});
-    return calc?{product,variant,material:variant.material,calc,category:cat,customer,family:'ES',sourceExtra:{seal_type:options.sealType||(/\bGP\b/i.test(variant.material)?'Gland Packing':'Mechanical Seal'),seal_material:normalizeEsSeal(options.seal||options.keysuite_seal),elastomer:options.elastomer||options.keysuite_elastomer||'Viton'}}:null;
+    return calc?{product,variant,material:variant.material,calc,category:cat,customer,family:'ES',sourceExtra:esSealSource(variant.material,options)}:null;
   }
 
   const ES_DEFAULT_SEAL='Carbon Ceramic (Ca Ce)';
@@ -1330,6 +1337,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     return {suction:suctionMap[discharge]||discharge,discharge};
   }
   function esMaterialDescription(material){
+    if(isEsDsConfiguration(material))return window.KeySuiteESConfigurationOrder?.dynamic.description||'Cast Iron / Cast Iron / SS420 / Dynamic Seal';
     const raw=String(material||'').trim(),parts=raw.split('/').map(x=>x.trim()).filter(Boolean);
     if(parts.length>=4){const ending=/^GP$/i.test(parts[3])?'Gland Packing':'Mech Seal';return `${parts[0]} / ${parts[1]} / ${parts[2]} / ${ending}`}
     if(/^SS\s*304$/i.test(raw))return 'SS304';if(/^SS\s*316$/i.test(raw))return 'SS316';
@@ -1339,8 +1347,9 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const seal=normalizeEsSeal(options.seal),elastomer=String(options.elastomer||ES_DEFAULT_ELASTOMER),sizes=esConnectionSizes(product?.model),isGland=/\bGP\b/i.test(String(material||''));
     const lines=[`${window.KeySuiteCommercialIdentity?.cleanBrand(options.commercialIdentity?.brand??options.sellingBrand?.name??'')||''} End Suction Pump Model: ${String(product?.model||'').trim()}`.trim(),`Suction & Discharge: DN${sizes.suction} x DN${sizes.discharge}`,`Pump Material: ${esMaterialDescription(material)}`];
 
-    if(!isGland&&seal!==ES_DEFAULT_SEAL)lines.push(`Mech Seal Material: ${seal}`);
-    if(elastomer!==ES_DEFAULT_ELASTOMER)lines.push(`Elastomer: ${elastomer}`);
+    const dynamic=isEsDsConfiguration(material);
+    if(!dynamic&&!isGland&&seal!==ES_DEFAULT_SEAL)lines.push(`Mech Seal Material: ${seal}`);
+    if(!dynamic&&elastomer!==ES_DEFAULT_ELASTOMER)lines.push(`Elastomer: ${elastomer}`);
     if(options.bareShaft!==false)lines.push('(Bare shaft pump only)');return lines.join('\n');
   }
   function addEs(id,route='quotation',material='CI / SS / SS / MS',options={}){
@@ -1349,10 +1358,10 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const identity=window.KeySuiteCommercialIdentity?.captureSelection({...options,family:'ES',model:(secureData.esProducts||[]).find(row=>row.id===id)?.model}).commercialIdentity;
     const found=findEsPrice(id,material,{...options,commercialIdentity:identity,pricingMode:route==='assembly'?'assembly':'quotation'});
     const product=found?.product||(secureData.esProducts||[]).find(x=>x.id===id);if(!product)return;
-    const seal=normalizeEsSeal(options.seal),elastomer=String(options.elastomer||ES_DEFAULT_ELASTOMER),description=esDescription(product,material,{seal,elastomer});
-    if(!found||quoteBlockReason(found.calc)){void window.KeySuiteManualPrice.offer({commercialIdentity:identity,model:product.model,description,productFamily:'ES',pricingSource:{product_family:'ES',product_id:product.id,material,variant:material,seal_material:seal,elastomer}},quoteBlockReason(found?.calc));return;}
+    const sealSource=esSealSource(material,options),description=esDescription(product,material,{seal:sealSource.seal_material,elastomer:sealSource.elastomer});
+    if(!found||quoteBlockReason(found.calc)){void window.KeySuiteManualPrice.offer({commercialIdentity:identity,model:product.model,description,productFamily:'ES',pricingSource:{product_family:'ES',product_id:product.id,material,variant:material,...sealSource}},quoteBlockReason(found?.calc));return;}
     const {variant,calc}=found;
-    const pricingSource={...sourceSnapshot(found),seal_material:seal,elastomer};const brand=window.KeySuiteV40001?.brandContext?.(window.KeySuiteV40001?.state?.selectedBrandId,'ES','',route==='assembly'?'ES':undefined);const item={commercialIdentity:identity,model:product.model,description,qty:1,unitPrice:calc.finalPrice,pricingSource,brandId:identity?.brandId||brand?.id,brand:identity?.brand??brand?.name,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'pump'};
+    const pricingSource={...sourceSnapshot(found),...sealSource};const brand=window.KeySuiteV40001?.brandContext?.(window.KeySuiteV40001?.state?.selectedBrandId,'ES','',route==='assembly'?'ES':undefined);const item={commercialIdentity:identity,model:product.model,description,qty:1,unitPrice:calc.finalPrice,pricingSource,brandId:identity?.brandId||brand?.id,brand:identity?.brand??brand?.name,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'pump'};
     if(route==='assembly'&&brand?.id){Object.assign(pricingSource,assemblySellingBrand(brand,'ES'));const adjusted=applyAssemblyBrandMargin(found,pricingSource,found.customer);item.unitPrice=adjusted.calc.finalPrice;item.pricingSource={...pricingSource,...sourceSnapshot(adjusted)};}
     if(route==='assembly'){window.KeySuiteAssembly?.addItem?.(item);return}
     if(window.KeySuiteApp?.canEditQuotation&&!window.KeySuiteApp.canEditQuotation(true))return;

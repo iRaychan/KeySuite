@@ -1,6 +1,13 @@
 (() => {
   'use strict';
 
+  window.KeySuiteCatalogueOrder?.subscribe(()=>reorderEsPriceColumns());
+  function reorderEsPriceColumns(){
+    const body=el('esPriceRows');
+    if(!body?.querySelector('td[data-material]'))return;
+    const materials=window.KeySuiteCatalogueOrder.sort('ES',esMaterials());
+    window.KeySuiteConfigurationPriceGrid.reorder(body,materials,normMaterial);
+  }
   let access=null;
   let secureData={products:[],chcG1Products:[],chcSealAddons:[],esProducts:[],gwsProducts:[],keyplcProducts:[],productMultipliers:{CHC:{USD:5.8,RMB:.65,MYR:1},CHC_G1:{USD:5.8,RMB:.65,MYR:1},CHC_G2:{USD:5.8,RMB:.65,MYR:1},BFI:{USD:1,RMB:1,MYR:1},ES:{USD:5.8,RMB:.65,MYR:1},ISO:{USD:5.8,RMB:.65,MYR:1},GWS:{USD:5.8,RMB:.65,MYR:1},KEYPLC:{USD:5.8,RMB:.65,MYR:1}}};
   let selectedChcGeneration='G2';
@@ -29,7 +36,7 @@
   const multiplierFamilyCode=prefix=>prefix==='chc'?(selectedChcGeneration==='G1'?'CHC_G1':'CHC_G2'):familyCode(prefix);
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
-  const ES_MATERIALS=['CI / SS / SS / MS','CI / SS / SS / GP','CI / CI / SS / MS','CI / CI / SS / GP','CI / BZ / SS / MS','CI / BZ / SS / GP','SS304','SS316','Duplex 2205','Duplex 2507'];
+  const ES_MATERIALS=window.KeySuiteESConfigurationOrder?.codes||['CI / SS / SS / MS','CI / SS / SS / GP','CI / CI / SS / MS','CI / CI / SS / GP','CI / BZ / SS / MS','CI / BZ / SS / GP','SS304','SS316','Duplex 2205','Duplex 2507','CI / CI / SS / DS'];
   const esMaterials=()=>[...new Map([...ES_MATERIALS,...esProducts().flatMap(product=>(product.variants||[]).map(variant=>variant.material))].map(material=>[normMaterial(material),material])).values()];
   const esPriceField=currency=>({USD:'priceUsd',RMB:'priceRmb',MYR:'priceMyr'})[validCurrency(currency)];
   const keyplcPriceField=esPriceField;
@@ -204,7 +211,7 @@
     const body=el('esPriceRows');if(!body)return;
     const q=String(el('esPriceSearch')?.value||'').trim().toLowerCase();
     const currency=currentCurrency('es'),field=esPriceField(currency);
-    const materials=esMaterials();
+    const materials=window.KeySuiteCatalogueOrder?.sort('ES',esMaterials())||esMaterials();
     const rows=esProducts().filter(x=>!q||String(x.model||'').toLowerCase().includes(q));
     body.innerHTML=rows.map(product=>{
       const variants=product.variants||[], grid=window.KeySuiteConfigurationPriceGrid;

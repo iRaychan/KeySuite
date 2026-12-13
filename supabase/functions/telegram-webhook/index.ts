@@ -1827,7 +1827,7 @@ function exactBfiRatedPoint(model:any){
 function exactEsRatedPoint(model:any,pole:any){
   const core:any=(globalThis as any).ESCore,db:any=(globalThis as any).ES_SELECTOR_DB,p=Number(pole),rpm=p===2?2900:p===4?1450:0,wanted=String(model||'').replace(/^ES\s+/i,'').trim().toUpperCase();if(!core||!db||!rpm)return null;
   const pump=(db.pumps||[]).find((x:any)=>String(x.model||'').toUpperCase()===wanted&&Number(x.rpm||0)===rpm);if(!pump)return null;
-  try{const maxD=Number(core.dmax(pump)),pts=(core.curvePoints(pump,maxD,1,180)||[]).filter((x:any)=>Number(x.flowM3h)>0&&Number.isFinite(Number(x.headM)));if(!pts.length)return null;let best=pts[0];for(const x of pts)if(Number(x.efficiencyPct||0)>Number(best.efficiencyPct||0))best=x;return {flow_m3h:Number(best.flowM3h),head_m:Number(best.headM),efficiency:Number(best.efficiencyPct||0),impeller_mm:maxD,min_impeller_mm:Number(core.dmin(pump)||0)};}catch(_){return null}
+  try{const maxD=Number(core.dmax(pump)),pts=(core.curvePoints(pump,maxD,1,180)||[]).filter((x:any)=>Number(x.flowM3h)>0&&Number.isFinite(Number(x.headM))&&core.withinEnvelope(pump,maxD,1,x.flowLps));if(!pts.length)return null;let best=pts[0];for(const x of pts)if(Number(x.efficiencyPct||0)>Number(best.efficiencyPct||0))best=x;return {flow_m3h:Number(best.flowM3h),head_m:Number(best.headM),efficiency:Number(best.efficiencyPct||0),impeller_mm:maxD,min_impeller_mm:Number(core.dmin(pump)||0)};}catch(_){return null}
 }
 function exactEsImpellerRange(model:any,pole:any){
   const core:any=(globalThis as any).ESCore,db:any=(globalThis as any).ES_SELECTOR_DB,p=Number(pole),rpm=p===2?2900:p===4?1450:0,wanted=String(model||'').replace(/^ES\s+/i,'').trim().toUpperCase();if(!core||!db||!rpm)return null;
@@ -1837,7 +1837,7 @@ function exactEsMotorOptimizedPoint(model:any,pole:any,motorHp:any,flowM3h:any=0
   const core:any=(globalThis as any).ESCore,db:any=(globalThis as any).ES_SELECTOR_DB,p=Number(pole),rpm=p===2?2900:p===4?1450:0,hp=Number(motorHp),limitKw=hp*0.745699872,wanted=String(model||'').replace(/^ES\s+/i,'').trim().toUpperCase();if(!core||!db||!rpm||!(hp>0))return null;
   const pump=(db.pumps||[]).find((x:any)=>String(x.model||'').toUpperCase()===wanted&&Number(x.rpm||0)===rpm);if(!pump)return null;
   const maxD=Number(core.dmax(pump)),minD=Number(core.dmin(pump)),diameters:number[]=[];const add=(d:number)=>{if(d>=minD-1e-9&&d<=maxD+1e-9&&!diameters.some(x=>Math.abs(x-d)<.01))diameters.push(d)};add(maxD);for(let d=Math.floor(maxD/5)*5;d>=Math.ceil(minD/5)*5;d-=5)add(d);add(minD);diameters.sort((a,b)=>b-a);
-  const allowed=(d:number,perf:any)=>{if(!perf||!Number.isFinite(Number(perf.shaftKw)))return null;const m=core.sizeMotor(pump,d,1,perf);return m&&Number(m.requiredKw)<=limitKw+1e-9?m:null};
+  const allowed=(d:number,perf:any)=>{if(!perf||!Number.isFinite(perf.shaftKw)||!core.withinEnvelope(pump,d,1,perf.flowLps))return null;const m=core.sizeMotor(pump,d,1,perf);return m&&Number(m.requiredKw)<=limitKw+1e-9?m:null};
   const result=(d:number,perf:any,m:any,mode:string,requestedHead=0)=>({flow_m3h:Number(perf.flowM3h),head_m:requestedHead>0?Number(requestedHead):Number(perf.headM),curve_head_m:Number(perf.headM),efficiency:Number(perf.efficiencyPct||0),npshr_m:Number(perf.npshrM||0),impeller_mm:d,required_kw:Number(m?.requiredKw||0),motor_hp:hp,motor_kw:limitKw,pump,mode,min_impeller_mm:minD,max_impeller_mm:maxD});
   const q=Number(flowM3h),h=Number(headM);
   if(q>0&&h>0){

@@ -713,7 +713,15 @@ function read(options={}){
 function currentSessionDrafts(t=type){const session=quoteSessionId();return drafts.filter(x=>x.assembly_type===t&&x.quote_session_id===session&&((x.items||[]).length||String(x.model_item||'').trim()||String(x.description||'').trim()))}
 function renderList(){const list=$('assemblyDraftList');if(!list)return;const rows=currentSessionDrafts(type);list.innerHTML=rows.map(d=>`<button type="button" class="${d.id===current?.id?'active':''}" data-draft="${esc(d.id)}"><b>${esc(d.model_item||d.name)}</b><br><small>${esc(d.status)} · ${engineAssemblyProblem(d)?"Pricing incomplete":money(quoteUnitPrice(d))}</small></button>`).join('')||'<div class="muted">No saved drafts.</div>';list.querySelectorAll('[data-draft]').forEach(b=>b.onclick=()=>{current=drafts.find(x=>x.id===b.dataset.draft);currentPinned=true;render()})}
 function sanitizeEsPumpDescription(item){
- const source=sourceObject(item),seal=normalizeEsSeal(source.seal_material||item?.pumpData?.keysuite_seal||item?.pumpData?.keysuite_seal_material||item?.pumpData?.sealMaterial),elastomer=String(source.elastomer||item?.pumpData?.keysuite_elastomer||item?.pumpData?.elastomer||ES_DEFAULT_ELASTOMER);
+ const source=sourceObject(item);
+ const dynamic=window.KeySuiteESConfigurationOrder?.isDynamic(source.variant||source.material||item?.pumpData?.keysuite_material);
+ if(dynamic){
+   item.description=normalizeDescriptionIndentation(String(item?.description||'').replace(/\r\n?/g,'\n')
+     .split('\n').filter(line=>!/^\s*(Mech Seal Material|Elastomer):/i.test(line)).join('\n'));
+   item.pricingSource={...source,seal_type:'Dynamic Seal',seal_material:null,elastomer:null};
+   return item.description;
+ }
+ const seal=normalizeEsSeal(source.seal_material||item?.pumpData?.keysuite_seal||item?.pumpData?.keysuite_seal_material||item?.pumpData?.sealMaterial),elastomer=String(source.elastomer||item?.pumpData?.keysuite_elastomer||item?.pumpData?.elastomer||ES_DEFAULT_ELASTOMER);
  const lines=String(item?.description||'').replace(/\r\n?/g,'\n').split('\n').filter(line=>{const t=line.trim();if(/^Mech Seal Material:/i.test(t))return seal!==ES_DEFAULT_SEAL;if(/^Elastomer:/i.test(t))return elastomer!==ES_DEFAULT_ELASTOMER;return true});
  if(seal===ES_DEFAULT_SEAL){for(let i=lines.length-1;i>=0;i--)if(/^Mech Seal Material:\s*Carbon\s*Ceramic/i.test(lines[i].trim()))lines.splice(i,1)}
  item.description=normalizeDescriptionIndentation(lines.join('\n'));source.seal_material=seal;source.elastomer=elastomer;item.pricingSource=source;return item.description;

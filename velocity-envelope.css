@@ -1,0 +1,31 @@
+body .es-top-options.velocity-options,
+html.macos-safari .es-top-options.velocity-options,
+.velocity-options > .velocity-options-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.velocity-options > .velocity-options-row {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: inherit;
+}
+.velocity-options-row label:first-child:not(:has(#engineDriven)) {
+  grid-column: 2;
+}
+.velocity-options label, .velocity-options select, .velocity-options .bare-check {
+  box-sizing: border-box;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.velocity-options select, .velocity-options .bare-check {height: 36px; min-height: 36px}
+.velocity-options .bare-check {width: 100%}
+.velocity-options-toggle {
+  grid-column: 1 / -1;
+  justify-self: center;
+  cursor: pointer;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  padding: 0 18px;
+}

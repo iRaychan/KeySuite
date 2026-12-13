@@ -221,8 +221,8 @@
     body.innerHTML=models.map(model=>`<tr data-model="${model.id}"><th scope="row">${escape(model.model)}</th>
       ${materials.map(material=>{
         const value=prices.get(key(model.id,material,currency));
-        return `<td><div class="bfi-price-pair"><div class="currency-price-input"><span>${currency}</span>
-          <input aria-label="${escape(model.model+' '+material+' price')}" inputmode="decimal" value="${format.format(value?.price||0)}" ${editable?'':'disabled'}></div>
+        return `<td data-config-code="${material}"><div class="bfi-price-pair"><div class="currency-price-input"><span>${currency}</span>
+          <input aria-label="${escape(model.model+' '+material+' price')}" inputmode="decimal" value="${value?.price==null ? '' : format.format(value.price)}" ${editable?'':'disabled'}></div>
           <select aria-label="${escape(model.model+' '+material+' rarity')}" ${editable?'':'disabled'}>${rarities.map(r=>`<option value="${r}" ${r===(value?.rarity||'many')?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select></div></td>`;
       }).join('')}<td>${editable?'<button class="btn" data-save>Save</button>':''}</td></tr>`).join('');
     const parse=value=>value.trim()===''?NaN:Number(value.replaceAll(',',''));
@@ -246,14 +246,16 @@
     }
     for(const button of body.querySelectorAll('[data-save]'))button.onclick=async()=>{
       const row=button.closest('tr'), model=row.dataset.model, status=$('bgjPriceListMessage');
-      const entries=[...row.querySelectorAll('.bfi-price-pair')].map((group,i)=>({
-        product_id:model,material:materials[i],currency,price:parse(group.querySelector('input').value),rarity:group.querySelector('select').value
+      const entries=[...row.querySelectorAll('.bfi-price-pair')].map(group=>({
+        product_id:model,material:group.closest('td').dataset.configCode,currency,price:group.querySelector('input').value.trim()===''?null:parse(group.querySelector('input').value),rarity:group.querySelector('select').value
       }));
       status.className='auth-message show';
-      if(entries.some(r=>!Number.isFinite(r.price)||r.price<0)){status.textContent='Enter valid non-negative prices.';return;}
+      if(entries.some(r=>r.price!==null&&(!Number.isFinite(r.price)||r.price<0))){status.textContent='Enter valid non-negative prices.';return;}
+      const priced=entries.filter(r=>r.price!==null);
+      if(!priced.length){status.textContent='Enter a source price to save this row.';return;}
       button.disabled=true;
       try{
-        const {error}=await window.KeySuiteAuth.getClient().from('ks_bgj_prices').upsert(entries,{onConflict:'product_id,material,currency'});
+        const {error}=await window.KeySuiteAuth.getClient().from('ks_bgj_prices').upsert(priced,{onConflict:'product_id,material,currency'});
         if(error)throw error;
         for(const r of entries)prices.set(key(r.product_id,r.material,r.currency),r);
         status.textContent='BGJ prices and rarity saved.';

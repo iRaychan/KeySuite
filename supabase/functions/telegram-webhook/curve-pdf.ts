@@ -8,6 +8,7 @@ import '../shared-bfi/bfi-data.js';
 import '../shared-bfi/bfi-selector-core.js';
 import { CHC_DIMENSIONS } from './chc-dimensions.ts';
 import { CHC_G1_DIMENSIONS } from './chc-g1-dimensions.ts';
+import '../velocity-envelope.js';
 import './es-core.js';
 import './es-data.js';
 import './motor-data.js';
@@ -86,7 +87,7 @@ type ChartSpec={
   duty:XY;
   dutyLabel?:string;
   duties?:Array<{point:XY,label:string}>;
-  series?:Array<{points:XY[],label?:string,color?:any,width?:number,dash?:number[]}>;
+  series?:Array<{points:XY[],label?:string,color?:any,width?:number,dash?:number[],dotted?:boolean}>;
   bep?:XY|null;
   bepLabel?:string;
   xLabel?:string;
@@ -267,6 +268,19 @@ function selectBfiEnhanced(q:number,h:number,forcedModel:string=''){
   let rows=(BFI_DB?.models||[]).map((m:any)=>evaluateEnhancedBfi(m,q,h)).filter((x:any)=>x&&x.margin>=-.01&&Number(x.motor_kw)+1e-9>=Number(x.shaft));if(!rows.length)rows=(BFI_DB?.models||[]).map((m:any)=>evaluateEnhancedBfi(m,q,h)).filter((x:any)=>x&&x.margin>=-.01);rows.sort((a:any,b:any)=>BFI_CORE.mostSuitableCompare(a,b,q));return rows[0]||null;
 }
 
+function splitEsHeadCurve(series:any,allowableFlow:number){
+  const points:XY[]=series.points;
+  if(points.length<2||allowableFlow>=points[points.length-1].x)return [series];
+  const cut=Math.max(allowableFlow,points[0].x);
+  const edge={x:cut,y:interpolate(points,cut)};
+  const available=points.filter(p=>p.x<cut).concat(edge);
+  const unavailable=[edge,...points.filter(p=>p.x>cut)];
+  return [
+    ...(available.length>1?[{...series,points:available}]:[]),
+    {...series,points:unavailable,label:'',color:rgb(.54,.58,.62),dotted:true},
+  ];
+}
+
 function esSelect(q:number,h:number,pole:number,forcedModel:string=''){
   const core=(globalThis as any).ESCore,db=(globalThis as any).ES_SELECTOR_DB;
   if(!core||!db)throw new Error('ES selector engine is unavailable in the Telegram function.');
@@ -365,11 +379,24 @@ function drawDutyDrive(page:any,bold:any,font:any,duty:string,motorHp:number,pol
   drawRight(page,font,`${fmt(motorHp,2)} HP ${pole}P`,564,723,11,BLUE);
   drawRight(page,font,`${fmt(hz,1)} Hz`,564,707,11,BLUE);
 }
-function drawPolyline(page:any,pts:XY[],X:(v:number)=>number,Y:(v:number)=>number,color:any,thickness:number){
-  let prev:XY|null=null;
+function drawPolyline(page:any,pts:XY[],X:(v:number)=>number,Y:(v:number)=>number,color:any,thickness:number,dotted=false){
+  let prev:XY|null=null, distance=0;
   for(const p of pts){
-    if(!finite(p.x)||!finite(p.y)){prev=null;continue}
-    if(prev)page.drawLine({start:{x:X(prev.x),y:Y(prev.y)},end:{x:X(p.x),y:Y(p.y)},thickness,color});
+    if(!finite(p.x)||!finite(p.y)){prev=null;distance=0;continue}
+    if(prev){
+      const x=X(prev.x),y=Y(prev.y),dx=X(p.x)-x,dy=Y(p.y)-y;
+      if(dotted){
+        const length=Math.hypot(dx,dy);
+        if(length>0){
+          for(let dot=(4-distance%4)%4;dot<length;dot+=4){
+            page.drawCircle({x:x+dot/length*dx,y:y+dot/length*dy,size:Math.max(.5,thickness/2),color});
+          }
+        }
+        distance+=length;
+      }else{
+        page.drawLine({start:{x,y},end:{x:x+dx,y:y+dy},thickness,color});
+      }
+    }
     prev=p;
   }
 }
@@ -406,7 +433,7 @@ function drawFrozenChart(page:any,font:any,bold:any,x:number,y:number,w:number,h
   page.drawText(s.yLabel,{x:x+16,y:y+h/2-textWidth(bold,s.yLabel,8)/2,size:8,font:bold,color:rgb(.25,.34,.40),rotate:degrees(90)});
 
   allSeries.forEach((ser:any)=>{
-    const color=ser.color||BLUE,width=PDF_CURVE_WIDTH_PT;drawPolyline(page,ser.points,X,Y,color,width);
+    const color=ser.color||BLUE,width=PDF_CURVE_WIDTH_PT;drawPolyline(page,ser.points,X,Y,color,width,ser.dotted);
     if(ser.label&&ser.points?.length){
       const ep=ser.points[ser.points.length-1];
       if(finite(ep.x)&&finite(ep.y))page.drawText(ser.label,{x:Math.min(x+w-90,X(ep.x)+7),y:Y(ep.y)-2,size:7.6,font:bold,color});
@@ -684,9 +711,9 @@ export function selectPumpCandidates(family:string,q:number,h:number,esPole=0,li
     return rows.slice(0,max).map((x:any,rank:number)=>{const base=String(x.model||'').replace(/T$/i,''),phases=Array.isArray(x.phases)&&x.phases.length?x.phases:['3Ph'],phase=phases.includes('3Ph')?'3Ph':String(phases[0]||'1Ph'),display=phase==='3Ph'?`${base}T`:base;return {brand:'B.G.Reich',family:'BFI',series:String(x.series||'BFI'),model:base,base_model:base,display_model:display,quotation_model:display,motor_phase:phase,motor_efficiency_class:Number(x.motor_hp||0)>0&&Number(x.motor_hp)<=0.75+1e-9?'IE1':phase==='1Ph'?'IE1':'IE2',motor_kw:Number(x.motor_kw||0),motor_hp:Number(x.motor_hp||0),efficiency:Number(x.eff||0),npshr:Number(x.npsh||0),rpm:Number(x.rpm||2900),pole:2,stages:Number(x.stages||0),connection:String(x.connection||'-'),requested_flow_m3h:Number(q),requested_head_m:Number(h),selector_core_version:BFI_CORE.VERSION,selector_rank:rank+1};});
   }
   if(fam==='ES'){
-    const pole=Number(esPole),core=(globalThis as any).ESCore,db=(globalThis as any).ES_SELECTOR_DB;if(!core||!db||![2,4].includes(pole))return [];const rpm=pole===2?2900:1450,results=core.selectPumpsMulti(db,{dutyPoints:[{label:'D1',totalFlowLps:Number(q)/3.6,headM:Number(h),pumps:1}],mode:'trim',rpm});
-    let rr=(Array.isArray(results)?results:[]).filter((r:any)=>filterModel(`ES ${r?.pump?.model||''}`));let undersized=false;
-    if(!rr.length){rr=(db.pumps||[]).filter((p:any)=>Number(p.rpm||0)===rpm&&filterModel(`ES ${p.model||''}`)).map((p:any)=>{const d=Number(core.dmax(p)),perf=core.performance(p,d,Number(q)/3.6,1);if(!perf||Number(perf.headM)<Number(h)*.95-1e-9||Number(perf.headM)>=Number(h)-.01)return null;const motor=core.sizeMotor(p,d,1,perf)||{};return {pump:p,impellerMm:d,speedRatio:1,performance:perf,motor,dutyPoints:[{performance:perf,motor,impellerMm:d}],_undersized:true};}).filter(Boolean).sort((a:any,b:any)=>Number(b.performance?.headM||0)-Number(a.performance?.headM||0));undersized=rr.length>0;}
+    const pole=Number(esPole),core=(globalThis as any).ESCore,db=(globalThis as any).ES_SELECTOR_DB;if(!core||!db||![2,4].includes(pole))return [];const rpm=pole===2?2900:1450,results=core.selectPumpsMulti(db,{dutyPoints:[{label:'D1',totalFlowLps:Number(q)/3.6,headM:Number(h),pumps:1}],mode:'trim',rpm,groupVariants:false});
+    let rr=core.sortSelectionResults(core.groupVariants((Array.isArray(results)?results:[]).filter((r:any)=>filterModel(`ES ${r?.pump?.model||''}`))));let undersized=false;
+    if(!rr.length){rr=(db.pumps||[]).filter((p:any)=>Number(p.rpm||0)===rpm&&filterModel(`ES ${p.model||''}`)).map((p:any)=>{const d=Number(core.dmax(p)),perf=core.performance(p,d,Number(q)/3.6,1);if(!core.withinEnvelope(p,d,1,Number(q)/3.6)||!perf||Number(perf.headM)<Number(h)*.95-1e-9||Number(perf.headM)>=Number(h)-.01)return null;const motor=core.sizeMotor(p,d,1,perf)||{};return {pump:p,impellerMm:d,speedRatio:1,performance:perf,motor,dutyPoints:[{performance:perf,motor,impellerMm:d}],_undersized:true};}).filter(Boolean).sort((a:any,b:any)=>Number(b.performance?.headM||0)-Number(a.performance?.headM||0));undersized=rr.length>0;}
     return rr.slice(0,max).map((r:any,rank:number)=>{const pump=r?.pump||{},d=r?.dutyPoints?.[0]||{},perf=d?.performance||r?.performance||{},motor=d?.motor||r?.motor||{},u=!!r?._undersized;return {brand:'B.G.Reich',family:'ES',series:'ES',model:`ES ${String(pump.model||'')}`.trim(),motor_kw:Number(motor.motorKw||0),motor_hp:Number(motor.motorHp||0),efficiency:Number(perf.efficiencyPct||0),npshr:Number(perf.npshrM||0),rpm:Number(perf.rpm||pump.rpm||rpm),pole,impeller_mm:Number(r?.impellerMm||d?.impellerMm||0),suction:String(pump.dimensions?.suction||'-'),discharge:String(pump.dimensions?.discharge||'-'),requested_flow_m3h:Number(q),requested_head_m:Number(h),available_head_m:Number(perf.headM||0),undersized:u,head_shortfall_pct:u?Math.max(0,(Number(h)-Number(perf.headM))/Number(h)*100):0,selector_core_version:'ESCore',selector_rank:rank+1};});
   }
   return [];
@@ -706,7 +733,7 @@ export function pumpModelMeetsDutyPoints(family:string,model:any,esPole:any,duty
   if(fam==='ES'){
     const pole=Number(esPole),rpm=pole===2?2900:pole===4?1450:0,core=(globalThis as any).ESCore,db=(globalThis as any).ES_SELECTOR_DB,wanted=String(model||'').replace(/^ES\s+/i,'').trim().toUpperCase();
     if(!rpm||!core||!db||!wanted)return false;
-    const results=core.selectPumpsMulti(db,{dutyPoints:points.map((p:any,i:number)=>({label:`D${i+1}`,totalFlowLps:p.flow_m3h/3.6,headM:p.head_m,pumps:1})),mode:'trim',rpm});
+    const results=core.selectPumpsMulti(db,{dutyPoints:points.map((p:any,i:number)=>({label:`D${i+1}`,totalFlowLps:p.flow_m3h/3.6,headM:p.head_m,pumps:1})),mode:'trim',rpm,groupVariants:false});
     return (Array.isArray(results)?results:[]).some((r:any)=>String(r?.pump?.model||'').toUpperCase()===wanted);
   }
   return false;
@@ -744,7 +771,7 @@ export async function generateCurvePdf(family:string,q:number,h:number,dutyText:
     let s:any=esSelect(q,h,pole,forcedModel);if(!s)throw new Error(`No ES ${pole} Pole model can meet ${fmt(q)} m³/hr @ ${fmt(h)} Mtr.`);
     const core=(globalThis as any).ESCore,db=(globalThis as any).ES_SELECTOR_DB,forcedD=Number(displayIdentity?.es_impeller_mm||0),motorLimitHp=Number(displayIdentity?.es_motor_limit_hp||0),motorLimitKw=motorLimitHp*0.745699872;
     if(dutyPoints.length>1&&forcedD<=0){
-      const wanted=String(forcedModel||'').replace(/^ES\s+/i,'').trim().toUpperCase(),rpmFilter=pole===2?2900:1450,results=core.selectPumpsMulti(db,{dutyPoints:dutyPoints.map((p:any,i:number)=>({label:`D${i+1}`,totalFlowLps:p.flow_m3h/3.6,headM:p.head_m,pumps:1})),mode:'trim',rpm:rpmFilter}),match=(Array.isArray(results)?results:[]).find((r:any)=>!wanted||String(r?.pump?.model||'').toUpperCase()===wanted);
+      const wanted=String(forcedModel||'').replace(/^ES\s+/i,'').trim().toUpperCase(),rpmFilter=pole===2?2900:1450,results=core.selectPumpsMulti(db,{dutyPoints:dutyPoints.map((p:any,i:number)=>({label:`D${i+1}`,totalFlowLps:p.flow_m3h/3.6,headM:p.head_m,pumps:1})),mode:'trim',rpm:rpmFilter,groupVariants:!wanted}),match=(Array.isArray(results)?results:[]).find((r:any)=>!wanted||String(r?.pump?.model||'').toUpperCase()===wanted);
       if(match){const pump=match.pump,d=match.dutyPoints?.[0]||{},perf=d.performance||match.performance||{},motor=match.motor||d.motor||{},points=core.curvePoints(pump,Number(match.impellerMm),Number(match.speedRatio||1),240)||[];s={result:match,pump,duty:d,perf,motor,points,pole,rpm:rpmFilter};}
     }
     if(forcedD>0&&String(forcedModel||'').trim()){const pump=s.pump,perf=core.performance(pump,forcedD,q/3.6,1)||{},motor=perf?.shaftKw!=null?core.sizeMotor(pump,forcedD,1,perf)||{}:{},points=core.curvePoints(pump,forcedD,1,240)||[];s={result:{impellerMm:forcedD,speedRatio:1},pump,duty:{performance:perf,motor},perf,motor,points,pole,rpm:Number(pump.rpm||0)};}
@@ -769,13 +796,13 @@ export async function generateCurvePdf(family:string,q:number,h:number,dutyText:
       const maxD=Number(core.dmax(pump)),minD=Number(core.dmin(pump)),selD=Number(selected.result.impellerMm);
       const defs:any[]=[];const add=(d:number)=>{if(!defs.some(x=>Math.abs(x-d)<.01))defs.push(d)};
       add(maxD);add(selD);add(minD);
-      headEnvelope=defs.map((d:number)=>{
+      headEnvelope=defs.flatMap((d:number)=>{
         const selectedCurve=Math.abs(d-selD)<.01;
         const raw=trimEsTerminalCurvePoints(core.curvePoints(pump,d,ratio,120)||[]).map((p:any)=>({x:Number(p.flowM3h),y:Number(p.headM)}));
         const pts=sampleEsFit(raw,2,1);
         const exactFullMin=!!String(forcedModel||'').trim()&&Math.abs(selD-maxD)<.01;
         const label=exactFullMin?(Math.abs(d-maxD)<.01?`Full Size Ø${fmt(d,d%1?1:0)}`:Math.abs(d-minD)<.01?`Min Size Ø${fmt(d,d%1?1:0)}`:`Ø${fmt(d,d%1?1:0)}`):`Ø${fmt(d,d%1?1:0)}`;
-        return {points:pts,label,color:selectedCurve?BLUE:rgb(.36,.55,.68),width:PDF_CURVE_WIDTH_PT};
+        return splitEsHeadCurve({points:pts,label,color:selectedCurve?BLUE:rgb(.36,.55,.68),width:PDF_CURVE_WIDTH_PT},core.allowableFlow(pump,d,ratio)*3.6);
       });
     }
   }
@@ -783,9 +810,13 @@ export async function generateCurvePdf(family:string,q:number,h:number,dutyText:
     // V4.28.13: the displayed System Curve stops at 105% of the operating/system-point head.
     // For this zero-static quadratic H = Hpoint*(Q/Qpoint)^2, Qlimit = Qpoint*sqrt(1.05).
     const maxPumpFlow=Math.max(...headPoints.map(p=>Number(p.x)||0)),systemMaxFlow=Math.min(maxPumpFlow,q*Math.sqrt(1.05)),system=systemPoints(q,h,systemMaxFlow);
-    headEnvelope=[{points:headPoints,label:`Selected Ø${fmt(impellerMm,impellerMm%1?1:0)}`,color:BLUE,width:PDF_CURVE_WIDTH_PT},{points:system,label:'System Curve',color:rgb(.46,.50,.53),width:PDF_CURVE_WIDTH_PT}];
+    headEnvelope=[...splitEsHeadCurve({points:headPoints,label:`Selected Ø${fmt(impellerMm,impellerMm%1?1:0)}`,color:BLUE,width:PDF_CURVE_WIDTH_PT},(globalThis as any).ESCore.allowableFlow(selectedEs.pump,impellerMm,Number(selectedEs.result.speedRatio||1))*3.6),{points:system,label:'System Curve',color:rgb(.46,.50,.53),width:PDF_CURVE_WIDTH_PT}];
   }
   if(String(forcedModel||'').trim()&&dutyPoints.some((p:any)=>{const minQ=headPoints.length?Math.min(...headPoints.map(x=>x.x)):0,maxQ=headPoints.length?Math.max(...headPoints.map(x=>x.x)):0,pred=p.flow_m3h>=minQ&&p.flow_m3h<=maxQ?interpolate(headPoints,p.flow_m3h):NaN;return p.flow_m3h<minQ-1e-9||p.flow_m3h>maxQ+1e-9||!finite(pred)||p.head_m>pred*1.01;}))warning='One or more requested duty points are outside this model\'s curve.';
+  if(fam==='ES'&&selectedEs){
+    const limit=(globalThis as any).ESCore.allowableFlow(selectedEs.pump,impellerMm,Number(selectedEs.result.speedRatio||1))*3.6;
+    if(dutyPoints.some((point:any)=>point.flow_m3h>limit+1e-8))warning='One or more requested duty points exceed the allowable discharge flow. Curve shown for reference.';
+  }
   const xLabel='Flow (m³/hr)';
   const chartDuties=(points:XY[],head=false)=>dutyPoints.map((p:any,i:number)=>({point:{x:p.flow_m3h,y:head?p.head_m:interpolate(points,p.flow_m3h)},label:`D${i+1}`})).filter((d:any)=>finite(d.point.x)&&finite(d.point.y));
   const charts:ChartSpec[]=[

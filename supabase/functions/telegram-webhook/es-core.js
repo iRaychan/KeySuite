@@ -122,6 +122,22 @@
   function dmax(pump){return Math.max.apply(null,uniqueNumbers(pump.impellers));}
   function dmin(pump){return Math.min.apply(null,uniqueNumbers(pump.impellers));}
 
+  function diameterFlowRatio(pump,diameter,maxD){
+    return finite(pump.flowMultiplier)?Math.pow(diameter/maxD,pump.flowMultiplier):diameter/maxD;
+  }
+
+  var envelope=globalThis.KeySuiteVelocityEnvelope||
+    (typeof module==='object'&&module.exports?require('../velocity-envelope.js'):null);
+  function allowableFlow(pump,diameter,speedRatio){
+    var maxD=dmax(pump),fit=pumpFits(pump).head;
+    var referenceMax=fit?fit.max:Math.max.apply(null,uniqueNumbers(pump.flow_lps));
+    var original=function(d){return referenceMax*diameterFlowRatio(pump,d,maxD)*speedRatio;};
+    return envelope?envelope.maximumForPump(pump,diameter,original):original(diameter);
+  }
+  function withinEnvelope(pump,diameter,speedRatio,flow){
+    return flow<=allowableFlow(pump,diameter,speedRatio)+1e-8;
+  }
+
   function efficiencyAt(pump,diameter,qReference){
     var grouped={},fits=pumpFits(pump);
     (pump.impellers||[]).forEach(function(d,i){
@@ -153,8 +169,9 @@
     speedRatio=finite(speedRatio)?speedRatio:1;
     if(!pump||!finite(diameter)||!finite(flowLps)||diameter<=0||speedRatio<=0)return null;
     var maxD=dmax(pump);
-    var qRef=flowLps*(maxD/diameter)/speedRatio;
+    var qRef=finite(pump.flowMultiplier)?flowLps/(diameterFlowRatio(pump,diameter,maxD)*speedRatio):flowLps*(maxD/diameter)/speedRatio;
     var fits=pumpFits(pump);
+    if(finite(pump.flowMultiplier)&&fits.head&&Math.abs(qRef-fits.head.max)<1e-9)qRef=fits.head.max;
     var hRef=polyEval(fits.head,qRef,false);
     if(!finite(hRef))return null;
     hRef=Math.max(0,hRef);
@@ -243,14 +260,14 @@
       var count=Math.max(2,Number(samples)||181);
       for(var i=0;i<count;i++){
         var qRef=minQ+(maxQ-minQ)*(i/(count-1));
-        var actualQ=qRef*(diameter/maxD)*speedRatio;
+        var actualQ=qRef*diameterFlowRatio(pump,diameter,maxD)*speedRatio;
         var p=performance(pump,diameter,actualQ,speedRatio);
         if(p){p.referenceFlowLps=qRef;out.push(p);}
       }
       return out;
     }
     return uniqueNumbers(pump.flow_lps).map(function(qRef){
-      var actualQ=qRef*(diameter/maxD)*speedRatio;
+      var actualQ=qRef*diameterFlowRatio(pump,diameter,maxD)*speedRatio;
       var p=performance(pump,diameter,actualQ,speedRatio);
       if(!p)return null;
       p.referenceFlowLps=qRef;
@@ -277,6 +294,10 @@
       if(STANDARD_MOTORS[i].kw+1e-9>=requiredKw)return STANDARD_MOTORS[i];
     }
     return STANDARD_MOTORS[STANDARD_MOTORS.length-1];
+  }
+
+  function isMotorUndersized(hp,requiredBhp){
+    return hp+1e-9<requiredBhp;
   }
 
   function sizeMotor(pump,diameter,speedRatio,dutyPerformance){
@@ -330,11 +351,11 @@
     }else{
       theoretical=solveTheoreticalDiameter(pump,flowLps,targetHead);
       if(!finite(theoretical))return null;
-      var rounded=roundImpeller(pump,theoretical,flowLps,targetHead);
-      selectedD=rounded.diameterMm;
-      perf=rounded.performance;
+      selectedD=roundImpellerForDuties(pump,theoretical,[{perPumpFlowLps:flowLps,headM:targetHead}]);
+      if(!finite(selectedD))return null;
+      perf=performance(pump,selectedD,flowLps,1);
     }
-    if(!perf||perf.headM+1e-7<targetHead||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
+    if(!withinEnvelope(pump,selectedD,speedRatio,flowLps)||!perf||perf.headM+1e-7<targetHead||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
     var torque=torqueCheck(pump,perf);
     var motor=sizeMotor(pump,selectedD,speedRatio,perf);
     if(!motor)return null;
@@ -448,6 +469,26 @@
     return compareSelectionBase(a,b);
   }
 
+  function variantKey(pump){
+    return pump.rpm+'|'+String(pump.model||'').replace(/[GH]$/i,'').toUpperCase();
+  }
+  function groupVariants(results){
+    var groups=new Map(),rank={G:0,H:1};
+    results.forEach(function(result){
+      var pump=result.pump;
+      var key=/^es-/i.test(pump.id)?variantKey(pump):pump.id;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(result);
+    });
+    return Array.from(groups.values(),function(variants){
+      variants.sort(function(a,b){
+        return (rank[a.pump.model.slice(-1).toUpperCase()]??2)-
+          (rank[b.pump.model.slice(-1).toUpperCase()]??2);
+      });
+      return Object.assign({},variants[0],{eligibleVariants:variants});
+    });
+  }
+
   function selectPumps(db,options){
     options=options||{};
     var flow=Number(options.flowLps),head=Number(options.headM);
@@ -459,7 +500,7 @@
     }).map(function(p){
       try{return buildResult(p,mode,flow,head,options);}catch(e){return null;}
     }).filter(function(r){return r&&!r.torqueExceeded;});
-    return sortSelectionResults(results);
+    return sortSelectionResults(options.groupVariants===false?results:groupVariants(results));
   }
 
 
@@ -494,7 +535,7 @@
       selected=Math.max(Math.ceil(minD/5)*5,selected);
       if(selected>maxD)selected=maxD;
     }
-    function meets(d){var p=performance(pump,selected,d.perPumpFlowLps,1);return p&&p.headM+1e-8>=d.headM;}
+    function meets(d){var p=performance(pump,selected,d.perPumpFlowLps,1);return p&&p.headM+1e-8>=d.headM&&withinEnvelope(pump,selected,1,d.perPumpFlowLps);}
     while(selected<maxD&&!duties.every(meets))selected=Math.min(maxD,selected+5);
     if(!duties.every(meets))return null;
     return selected;
@@ -508,7 +549,7 @@
       selectedD=maxD;
       for(var f=0;f<duties.length;f++){
         var fd=duties[f],fp=performance(pump,selectedD,fd.perPumpFlowLps,1);
-        if(!fp||!finite(fp.efficiencyPct)||fp.efficiencyPct<=0||fp.headM+1e-7<fd.headM)return null;
+        if(!withinEnvelope(pump,selectedD,1,fd.perPumpFlowLps)||!fp||!finite(fp.efficiencyPct)||fp.efficiencyPct<=0||fp.headM+1e-7<fd.headM)return null;
         var fmc=sizeMotor(pump,selectedD,1,fp);if(!fmc)return null;
         dutyResults.push(Object.assign({},fd,{impellerMm:selectedD,exactFrequencyHz:50,frequencyHz:50,speedRatio:1,performance:fp,motor:fmc,torque:torqueCheck(pump,fp),meetsHead:true}));
       }
@@ -519,7 +560,7 @@
         var exactHz=ratio*50,selectedHz=Math.ceil(exactHz-1e-10);
         if(selectedHz>50)return null;
         var speedRatio=selectedHz/50,perf=performance(pump,maxD,d.perPumpFlowLps,speedRatio);
-        if(!perf||perf.headM+1e-7<d.headM||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
+        if(!withinEnvelope(pump,maxD,speedRatio,d.perPumpFlowLps)||!perf||perf.headM+1e-7<d.headM||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
         var motorCheck=sizeMotor(pump,maxD,speedRatio,perf);if(!motorCheck)return null;
         dutyResults.push(Object.assign({},d,{impellerMm:maxD,exactFrequencyHz:exactHz,frequencyHz:selectedHz,speedRatio:speedRatio,performance:perf,motor:motorCheck,torque:torqueCheck(pump,perf)}));
       }
@@ -559,7 +600,7 @@
     var results=(db.pumps||[]).filter(function(p){return !rpm||p.rpm===rpm;}).map(function(p){
       try{return buildMultiResult(p,mode,duties,options);}catch(e){return null;}
     }).filter(function(r){return r&&!r.torqueExceeded;});
-    return sortSelectionResults(results);
+    return sortSelectionResults(options.groupVariants===false?results:groupVariants(results));
   }
 
 
@@ -569,7 +610,7 @@
     diameterMm=Number(diameterMm);frequencyHz=Number(frequencyHz);
     if(!finite(diameterMm))diameterMm=maxD;
     if(!finite(frequencyHz))frequencyHz=50;
-    // Manual impeller is an exact whole-mm diameter. Frequency is an exact 0.1 Hz setting.
+    // Preserve the Telegram selector's existing tenth-Hz input precision.
     diameterMm=Math.round(Math.max(minD,Math.min(maxD,diameterMm)));
     frequencyHz=Math.round(frequencyHz*10)/10;
     if(!(frequencyHz>0))return null;
@@ -577,7 +618,7 @@
     if(!duties.length)return null;
     for(var i=0;i<duties.length;i++){
       var d=duties[i],perf=performance(pump,diameterMm,d.perPumpFlowLps,speedRatio);
-      if(!perf||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
+      if(!withinEnvelope(pump,diameterMm,speedRatio,d.perPumpFlowLps)||!perf||!finite(perf.efficiencyPct)||perf.efficiencyPct<=0)return null;
       var mc=sizeMotor(pump,diameterMm,speedRatio,perf);if(!mc)return null;
       dutyResults.push(Object.assign({},d,{impellerMm:diameterMm,exactFrequencyHz:frequencyHz,frequencyHz:frequencyHz,speedRatio:speedRatio,performance:perf,motor:mc,torque:torqueCheck(pump,perf),meetsHead:perf.headM+1e-7>=d.headM}));
     }
@@ -665,8 +706,7 @@
   function findParallelIntersection(pump,diameter,speedRatio,pumpCount,headFn){
     pumpCount=Math.max(1,Math.min(6,Math.round(Number(pumpCount)||1)));
     if(typeof headFn!=='function')return null;
-    var maxD=dmax(pump),fits=pumpFits(pump);
-    var maxPer=(fits.head?fits.head.max:Math.max.apply(null,uniqueNumbers(pump.flow_lps)))*(diameter/maxD)*speedRatio;
+    var maxPer=allowableFlow(pump,diameter,speedRatio);
     var maxTotal=maxPer*pumpCount;
     function diff(qTotal){
       var p=performance(pump,diameter,qTotal/pumpCount,speedRatio),hs=headFn(qTotal);
@@ -702,9 +742,9 @@
     polyFit:polyFit,
     polyEval:polyEval,
     pumpFits:pumpFits,
-    dmax:dmax,dmin:dmin,
+    dmax:dmax,dmin:dmin,diameterFlowRatio:diameterFlowRatio,
     efficiencyAt:efficiencyAt,
-    performance:performance,
+    performance:performance,allowableFlow:allowableFlow,withinEnvelope:withinEnvelope,
     shaftTorqueNm:shaftTorqueNm,
     torqueCheck:torqueCheck,
     solveTheoreticalDiameter:solveTheoreticalDiameter,
@@ -713,6 +753,8 @@
     curvePoints:curvePoints,
     bepData:bepData,
     sizeMotor:sizeMotor,
+    isMotorUndersized:isMotorUndersized,
+    variantKey:variantKey,groupVariants:groupVariants,
     buildResult:buildResult,
     selectPumps:selectPumps,
     compareSelectionPriority:compareSelectionPriority,sortSelectionResults:sortSelectionResults,selectionBepGroup:selectionBepGroup,selectionMaxImpeller:selectionMaxImpeller,

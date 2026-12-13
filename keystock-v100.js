@@ -47,31 +47,7 @@
     }catch(_){}
     return '';
   }
-  function emptyStockFilter(){return {location:'',supplier:'',serial:''};}
-  function panelPreferenceKey(id, account=statusPreferenceKey()){
-    return account ? account.replace(':stock-status:', ':stock-panel:')+':'+id : '';
-  }
-  function panelOpen(id){
-    try{return localStorage.getItem(panelPreferenceKey(id))==='open'?'open':'';}catch(_){return '';}
-  }
-  function bindPanelPreferences(){
-    const account=statusPreferenceKey();
-    $('stockContent').querySelectorAll('[data-stock-panel]').forEach(panel=>{
-      const key=panelPreferenceKey(panel.id,account);
-      // Ignore the initial toggle queued by parsing an open <details>.
-      let open=panel.open;
-      panel.ontoggle=()=>{
-        if(panel.open===open)return;
-        open=panel.open;
-        if(!key||!panel.isConnected||account!==statusPreferenceKey())return;
-        try{localStorage.setItem(key,open?'open':'closed');}catch(_){}
-      };
-    });
-  }
-  function stockTool(key,label){
-    return `<div class="stock-actions"><button type="button" class="btn secondary" data-stock-tool="${key}">${label}</button></div>`;
-  }
-  function emptyHistoryFilter(){return {model:'',serial:'',period:'all',from:'',to:'',open:false};}
+
   const timeFrameDays={stockMovementTime:[7,30,90],stockHistoryTime:[7,30,90,365]};
   let restoredPreferenceKey='';
   function timeFramePreference(id,filter,read=false){
@@ -109,7 +85,15 @@
   const caps = key => state?.permissions?.[key] === true;
   const mayEdit = () => ['add_stock_model','edit_stock_model','delete_stock_model'].some(caps);
   const natural = new Intl.Collator('en',{numeric:true,sensitivity:'base'});
-  const orderES=(rows,series,key=x=>x.variant||x.id||x.code)=>series==='ES'&&window.KeySuiteESConfigurationOrder?rows.sort((a,b)=>window.KeySuiteESConfigurationOrder.rank(key(a))-window.KeySuiteESConfigurationOrder.rank(key(b))):rows;
+  const catalogueOrder=window.KeySuiteCatalogueOrder;
+  const orderConfigurations=(rows,series,key=x=>x.variant||x.id||x.code)=>catalogueOrder?.sort(series,rows,key)||
+    (series==='ES'&&window.KeySuiteESConfigurationOrder?[...rows].sort((a,b)=>window.KeySuiteESConfigurationOrder.rank(key(a))-window.KeySuiteESConfigurationOrder.rank(key(b))):rows);
+  const orderSeries=(rows,key)=>catalogueOrder?.sort('@series',rows,key)||rows;
+  const legacyStockLabels={CHC_G1:'CHC C4',CHC_G2:'CHC C6'};
+  const seriesLabel=code=>legacyStockLabels[code]||window.KeySuiteProductFamilies?.label(code)||code;
+  const eligibleCatalogue=()=> (state?.catalog||[]).filter(i=>!i.unavailable&&!i.independent);
+  const eligibleSeries=()=>orderSeries([...new Set(eligibleCatalogue().map(i=>i.family))].sort(natural.compare));
+  const displayModel=(code,name)=>catalogueOrder?.modelName(code,name)??name;
   const rating = i => {
     if (i.family.toUpperCase() !== 'MOTOR') return null;
     const explicit = i.model.match(/(\d+(?:\.\d+)?)\s*(kW|HP)\b/i);
@@ -328,11 +312,11 @@
   }
 
   const item=key=>items().find(x=>x.key===(key||selected));
-  function items(){const all=new Map((state?.catalog||[]).map(x=>[x.key,x]));for(const x of state?.items||[])if(!all.has(x.key))all.set(x.key,{...x,choices:[],unavailable:!x.independent});return [...all.values()].sort(modelCompare);}
+  function items(){const all=new Map((state?.catalog||[]).map(x=>[x.key,x]));for(const x of state?.items||[])if(!all.has(x.key))all.set(x.key,{...x,choices:[],unavailable:!x.independent});return [...all.values()].map(x=>x.family==='ISO'?{...x,model:displayModel(x.family,x.model)}:x).sort(modelCompare);}
   const belongs=(g,key)=>g.item_key===key||!!g.series_key&&g.series_key===item(key)?.family;
   const groups=(kind)=>state.groups.filter(g=>belongs(g,selected)&&!g.retired&&(!kind||g.kind===kind)).sort(sort);
   const options=g=>state.options.filter(o=>o.group_id===g.id&&!o.retired).sort(sort);
-  const choices=()=>item()?.choices||[];
+  const choices=()=>orderConfigurations(item()?.choices||[],item()?.family);
   const choiceOptions=value=>'<option value="">Unmapped — select exact configuration</option>'+choices().map(v=>`<option value="${esc(v.code)}" ${v.code===value?'selected':''}>${esc(v.label)}</option>`).join('');
   function message(text,error=false){$('stockMessage').textContent=text;$('stockMessage').className='stock-message'+(error?' error':'');}
   async function rpc(action,payload={}){
@@ -347,7 +331,7 @@
     const token=++request;
     message('Loading catalogue and stock…');
     try {
-      const data=await rpc('state');
+      const [data]=await Promise.all([rpc('state'),catalogueOrder?.refresh()]);
       if(token!==request)return false;
       if(!data?.permissions)throw Error('The KeyStock V1.01 database migration is required.');
       state=data;
@@ -393,7 +377,7 @@
       busy=false;
     }
   }
-  function filters(withModel=false){return `<div class="stock-tools"><label>Product Family<select id="stockFamily"><option value="">All families</option>${[...new Set(items().map(i=>i.family))].sort(natural.compare).map(f=>`<option ${family===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label><label>Search model / brand<input id="stockQuery" value="${esc(query)}" placeholder="Search catalogue"></label>${withModel?`<label>Model / Item<select id="stockModel"><option value="">Select a model</option>${filtered().map(i=>`<option value="${esc(i.key)}" ${i.key===selected?'selected':''}>${esc(i.model)}</option>`).join('')}</select></label>`:''}</div>`;}
+  function filters(withModel=false){return `<div class="stock-tools"><label>Product Family<select id="stockFamily"><option value="">All families</option>${orderSeries([...new Set(items().map(i=>i.family))].sort(natural.compare)).map(f=>`<option ${family===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label><label>Search model / brand<input id="stockQuery" value="${esc(query)}" placeholder="Search catalogue"></label>${withModel?`<label>Model / Item<select id="stockModel"><option value="">Select a model</option>${filtered().map(i=>`<option value="${esc(i.key)}" ${i.key===selected?'selected':''}>${esc(i.model)}</option>`).join('')}</select></label>`:''}</div>`;}
   const filtered=()=>items().filter(i=>(!family||i.family===family)&&(!query||[i.brand,i.family,i.model].join(' ').toLowerCase().includes(query.toLowerCase())));
   function bindFilters(){if($('stockFamily'))$('stockFamily').onchange=e=>{family=e.target.value;render();};if($('stockQuery'))$('stockQuery').onchange=e=>{query=e.target.value;render();};if($('stockModel'))$('stockModel').onchange=e=>{selected=e.target.value;correction=null;entryId=uid();render();};}
   const optionLabel=value=>(Array.isArray(value)?value:[value]).map(id=>state.options.find(o=>o.id===id)?.label||'').filter(Boolean).join(', ')||'—';
@@ -620,7 +604,7 @@
     const r=input.getBoundingClientRect(),below=innerHeight-r.bottom-8,above=r.top-8,up=below<240&&above>below;
     Object.assign(results.style,{position:'fixed',left:r.left+'px',right:'auto',width:Math.min(Math.max(r.width,245),innerWidth-r.left-8)+'px',top:up?'auto':r.bottom+4+'px',bottom:up?innerHeight-r.top+4+'px':'auto',maxHeight:Math.max(60,Math.min(240,up?above:below))+'px',marginTop:'0',zIndex:'1000'});
   }
-  document.addEventListener('scroll',e=>{if(e.target.closest?.('.stock-dispatch-results'))return;document.querySelectorAll('#stockReceiptRows .stock-model-picker').forEach(placeReceiptPicker);},true);
+  document.addEventListener('scroll',e=>{if(e.target.closest?.('.stock-dispatch-results'))return;document.querySelectorAll('#stockReceiptRows .stock-model-picker, .stock-location-picker').forEach(placeReceiptPicker);},true);
   function bindModelPicker(control,choices,receipt=false){
     let root=control.closest('.stock-model-picker');
     if(!root){root=document.createElement('div');root.className='stock-picker stock-model-picker';control.before(root);
@@ -641,6 +625,82 @@
     input.onkeydown=e=>{if(e.key==='Escape')hide();if(e.key==='Enter'&&match()){e.preventDefault();set(...match());}if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();results.firstElementChild?.focus();}};
     root.querySelector('button').onclick=()=>set('','');
   }
+  function bindLocationPickers(container){
+    const selector='select[name="location"], select[name="location_id"], select[name="source_location"], select#stockLocation';
+    for(const select of container.querySelectorAll(selector)){
+      if(select.dataset.locationPicker)continue;
+      select.dataset.locationPicker='true';
+      const root=document.createElement('div');
+      root.className='stock-picker stock-location-picker';
+      select.before(root);
+      root.append(select);
+      select.hidden=true;
+      root.insertAdjacentHTML('beforeend','<div class="stock-dispatch-input"><input type="text" autocomplete="off" aria-label="Search location"><button type="button" data-location-list aria-label="Show all locations" aria-expanded="false">▾</button><button type="button" data-location-clear aria-label="Clear location">×</button></div><div class="stock-dispatch-results" hidden></div>');
+      const input=root.querySelector('input'), results=root.querySelector('.stock-dispatch-results');
+      const toggle=root.querySelector('[data-location-list]');
+      input.required=select.required;
+      select.required=false;
+      if(select.dataset.entryColor) input.dataset.entryColor=select.dataset.entryColor;
+      input.placeholder=select.querySelector('option[value=""]')?.textContent||'Search location';
+      const options=()=>[...select.options].filter(o=>o.value&&!o.disabled).sort((a,b)=>natural.compare(a.text,b.text));
+      const normalize=value=>value.trim().toLowerCase();
+      const match=()=>options().find(o=>normalize(o.text)===normalize(input.value));
+      const hide=()=>{results.hidden=true;results.replaceChildren();toggle.setAttribute('aria-expanded','false');};
+      const sync=()=>{
+        input.value=select.value ? select.selectedOptions[0]?.text||'' : '';
+        input.setCustomValidity('');
+        input.disabled=select.disabled;
+        toggle.disabled=select.disabled;
+        root.querySelector('[data-location-clear]').disabled=select.disabled;
+      };
+      select.addEventListener('change',sync);
+      const commit=value=>{
+        const changed=select.value!==value;
+        select.value=value;
+        sync();
+        hide();
+        if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      const draw=term=>{
+        results.replaceChildren(...options().filter(o=>normalize(o.text).includes(normalize(term))).map(o=>{
+          const button=document.createElement('button');
+          button.type='button';button.textContent=o.text;
+          button.onmousedown=event=>event.preventDefault();
+          button.onclick=()=>{commit(o.value);if(input.isConnected)input.focus();};
+          return button;
+        }));
+        results.hidden=!results.children.length;
+        toggle.setAttribute('aria-expanded',String(!results.hidden));
+        if(!results.hidden)placeReceiptPicker(root);
+      };
+      input.oninput=event=>{
+        event.stopPropagation();
+        input.setCustomValidity(input.value.trim()&&!match()?'Select an existing registered location.':'');
+        draw(input.value);
+      };
+      input.onchange=event=>{
+        event.stopPropagation();
+        const matched=match();
+        if(matched||!input.value.trim())commit(matched?.value||'');
+      };
+      input.onkeydown=event=>{
+        if(event.key==='Escape'){sync();hide();}
+        if(event.key==='ArrowDown'){event.preventDefault();if(results.hidden)draw('');results.firstElementChild?.focus();}
+        if(event.key==='Enter'&&(match()||!input.value.trim())){event.preventDefault();commit(match()?.value||'');}
+      };
+      root.addEventListener('focusout',()=>setTimeout(()=>{
+        if(!root.isConnected||root.contains(document.activeElement))return;
+        const matched=match();
+        if(matched||!input.value.trim())commit(matched?.value||'');
+        else hide();
+      },0));
+      toggle.onclick=()=>{input.focus();if(results.hidden)draw('');else hide();};
+      root.querySelector('[data-location-clear]').onclick=()=>{commit('');if(input.isConnected)input.focus();};
+      new MutationObserver(sync).observe(select,{childList:true,attributes:true,attributeFilter:['disabled']});
+      sync();
+    }
+  }
+
   function stockCheck(){
     return `<div class="stock-dispatch-row">
       <div><label for="stockSharedCustomer">Customer</label>${customerPicker('stockSharedCustomer','customer_name',sharedDispatch.customerName,sharedDispatch.customerId)}</div>
@@ -653,7 +713,7 @@
             <datalist id="stockSupplierChoices">${state.suppliers.map(s=>`<option value="${esc(s.label)}"></option>`).join('')}</datalist>
           </label>
           <label>Serial Number<input id="stockFilterSerial" type="search" value="${esc(stockFilter.serial)}" ${ledger()?'':'disabled placeholder="Serial tracking unavailable"'}></label>
-          <label>Product Family<select id="stockFamily"><option value="">All families</option>${[...new Set(items().map(i=>i.family))].sort(natural.compare).map(f=>`<option ${family===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+          <label>Product Family<select id="stockFamily"><option value="">All families</option>${orderSeries([...new Set(items().map(i=>i.family))].sort(natural.compare)).map(f=>`<option ${family===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
           <label>Stock Status<select id="stockStatus">${[['','All statuses'],['unconfigured','Not Configured'],['zero','Zero Stock'],['positive','In Stock']].map(([value,label])=>`<option value="${value}" ${value===status?'selected':''}>${label}</option>`).join('')}</select></label>
         </div>
       </details>
@@ -737,7 +797,7 @@
     }));
     const metrics=['Cost (RM)','Total','Reserve','Not Complete','On Hand'];
     const headings=labels=>labels.map(label=>`<th scope="col">${esc(label)}</th>`).join('');
-    const rows=[...buckets.entries()].map(([group,members],index)=>{
+    const rows=orderConfigurations([...buckets.entries()],model.family,([,members])=>configs.get(members[0].configuration_id)?.variant).map(([group,members],index)=>{
       const config=configs.get(members[0].configuration_id),variant=config.variant||configLabel(config);
       const qty=summarize(members),key=JSON.stringify([selected,group]),open=expandedConfigurations.has(key);
       const costs=members.filter(b=>b.available>0&&b.cost!=null).map(b=>Number(b.cost));
@@ -1023,7 +1083,7 @@
       }).join('');
       const titles={receive:'Add Spare Stock',remove:'Remove Spare Stock',repair:'Repair Incomplete Pump'};
       panel.innerHTML=`<form class="stock-inline-fields stock-spare-form"><h3>${titles[action]} · ${esc(model.model)} · ${esc(part.label)}</h3>
-        ${action==='receive'?`<label>Series<input readonly data-entry-color="auto" value="${esc(seriesLabels[model.family]||model.family)}"></label><label>Model<input readonly data-entry-color="auto" value="${esc(model.model)}"></label><label>Critical Group<input readonly data-entry-color="auto" value="${esc(part.label)}"></label>${specFields||'<p>Specification: all applicable pumps</p>'}
+        ${action==='receive'?`<label>Series<input readonly data-entry-color="auto" value="${esc(seriesLabel(model.family))}"></label><label>Model<input readonly data-entry-color="auto" value="${esc(model.model)}"></label><label>Critical Group<input readonly data-entry-color="auto" value="${esc(part.label)}"></label>${specFields||'<p>Specification: all applicable pumps</p>'}
           <label>Supplier<select name="supplier_id" required data-entry-color="${supplierPreset?'auto':'required'}"><option value="">Choose supplier</option>${opts(state.suppliers.filter(s=>!s.retired),supplierPreset)}</select></label>
           <label>Location<select name="location_id" required data-entry-color="${locationPreset?'auto':'required'}"><option value="">Choose location</option>${opts(state.locations.filter(l=>!l.retired),locationPreset)}</select></label>
           ${dateField().replace('name="date"','name="date" data-entry-color="auto"')}
@@ -1268,15 +1328,16 @@
     }
     const events=ledger()?.events||[];
     const rows=entries.map(({b,model,timestamp,type,status})=>({date:localDate(timestamp),at:timestamp,values:[
-      displayDate(timestamp),b.snapshot?.model||model.model,'—',type,formatQty(Number(b.quantity)),'—',
+      displayDate(timestamp),displayModel(model.family,b.snapshot?.model)||model.model,'—',type,formatQty(Number(b.quantity)),'—',
       b.supplier||'—',locationLabel(b.location_id),status
     ]}));
     for(const e of events){
-      if(!textMatch(e.model,historyFilter.model)
+      const modelName=displayModel(models.get(e.item_key)?.family,e.model);
+      if(!textMatch(modelName,historyFilter.model)
         ||(historyFilter.serial.trim()&&!e.serials.some(s=>textMatch(s,historyFilter.serial))))continue;
       const components=partRows().filter(m=>m.removed_event===e.id||m.restored_event===e.id);
       const note=components.length?[...new Set(components.map(x=>x.part_label+' · '+partPurpose[x.purpose]))].join(', '):'Recorded';
-      rows.push({date:e.effective_on,at:e.recorded_at,values:[displayDate(e.effective_on),e.model,e.serials.join(', ')||'—',
+      rows.push({date:e.effective_on,at:e.recorded_at,values:[displayDate(e.effective_on),modelName,e.serials.join(', ')||'—',
         actionLabels[e.kind]||e.kind,formatQty(Number(e.quantity)),e.reference||'—',e.customer||e.supplier||'—',
         [...new Set([e.source_location,e.destination_location].filter(Boolean))].join(' → ')||'—',note]});
     }
@@ -1377,7 +1438,6 @@
     });
   }
 
-  const seriesLabels={HSC:'HSC',ENGINE:'Engine',ES:'ES',ISO:'ISO',CHC_G1:'CHC C4',CHC_G2:'CHC C6',CR:'CR',KV:'KV',BSW:'BSW',BSV:'BSV',MOTOR:'Motor',BGF:'BGF',BFI:'BFI'};
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);
@@ -1491,13 +1551,130 @@
       };
     }
   }
+  let catalogueSortingOpen=false;
+  function catalogueSorting(series, configurations, editable){
+    if(!catalogueOrder) return '';
+    const enabled=editable&&catalogueOrder.ready();
+    const panel=(heading,scope,entries)=>`<form data-catalogue-scope="${esc(scope)}" data-order-revision="${catalogueOrder.revision(scope)}">
+      <h3>${esc(heading)}</h3>
+      <ol>${entries.map(({id,label},i)=>`<li data-code="${esc(id)}"><span>${esc(label)}</span>
+        <button type="button" class="btn secondary" data-order-step="-1" aria-label="Move ${esc(label)} up" ${!enabled||i===0?'disabled':''}>↑</button>
+        <button type="button" class="btn secondary" data-order-step="1" aria-label="Move ${esc(label)} down" ${!enabled||i===entries.length-1?'disabled':''}>↓</button></li>`).join('')}</ol>
+      ${entries.length===0?'<p>No catalogue configurations for this series.</p>':''}
+      <button class="btn secondary" type="submit" disabled>Save order</button> <output role="status"></output>
+    </form>`;
+    return `<details id="stockCatalogueSorting" class="stock-catalogue-sorting" ${catalogueSortingOpen?'open':''}>
+      <summary>Series and Configuration Sorting</summary>
+      ${!catalogueOrder.ready()?'<p>Shared sorting is unavailable. Refresh to try again.</p>':''}
+      ${!editable?'<p>Use Hold 3s to Edit to change the shared order.</p>':''}
+      <div class="stock-catalogue-sort-panels">
+        ${panel('Series','@series',series.map(id=>({id,label:seriesLabel(id)})))}
+        ${panel('Configurations · '+seriesLabel(dropdownSeries),dropdownSeries,configurations)}
+      </div>
+    </details>`;
+  }
+  function bindCatalogueSorting(){
+    const details=$('stockCatalogueSorting');
+    if(!details) return;
+    details.ontoggle=()=>{if(details.isConnected) catalogueSortingOpen=details.open;};
+    for(const form of details.querySelectorAll('form')){
+      const list=form.querySelector('ol'), submit=form.querySelector('[type=submit]');
+      const status=form.querySelector('output');
+      const orderedCodes=()=>[...list.children].map(row=>row.dataset.code);
+      const original=JSON.stringify(orderedCodes());
+      let saving=false, dragged=null;
+      const canEdit=()=>editMode&&canDropdowns()&&catalogueOrder.ready();
+      const update=()=>{
+        const enabled=canEdit()&&!saving;
+        for(const row of list.children){
+          row.draggable=enabled;
+          row.firstElementChild.nextElementSibling.disabled=!enabled||!row.previousElementSibling;
+          row.lastElementChild.disabled=!enabled||!row.nextElementSibling;
+        }
+        submit.disabled=!enabled||original===JSON.stringify(orderedCodes());
+      };
+      list.onclick=event=>{
+        const button=event.target.closest('[data-order-step]');
+        if(!button||button.disabled||!canEdit()) return;
+        const row=button.closest('li');
+        if(button.dataset.orderStep==='-1'&&row.previousElementSibling) row.previousElementSibling.before(row);
+        if(button.dataset.orderStep==='1'&&row.nextElementSibling) row.nextElementSibling.after(row);
+        status.textContent='';
+        update();
+        (button.disabled?row.querySelector('button:not(:disabled)'):button)?.focus({preventScroll:true});
+      };
+      list.ondragstart=event=>{
+        dragged=event.target.closest('li[data-code]');
+        if(!dragged||!canEdit()||saving){event.preventDefault();dragged=null;return;}
+        event.dataTransfer.effectAllowed='move';
+        event.dataTransfer.setData('text/plain',dragged.dataset.code);
+      };
+      list.ondragover=event=>{
+        if(!dragged||!canEdit()||saving)return;
+        const target=event.target.closest('li[data-code]');
+        if(target&&target!==dragged){event.preventDefault();event.dataTransfer.dropEffect='move';}
+      };
+      list.ondrop=event=>{
+        const target=event.target.closest('li[data-code]');
+        if(!dragged||!target||target===dragged||!canEdit()||saving)return;
+        event.preventDefault();
+        const bounds=target.getBoundingClientRect();
+        if(event.clientY<bounds.top+bounds.height/2)target.before(dragged);
+        else target.after(dragged);
+        dragged=null;
+        status.textContent='';
+        update();
+      };
+      list.ondragend=()=>{dragged=null;};
+      update();
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(submit.disabled||!canEdit()) return;
+        saving=true;
+        update();
+        try {
+          await catalogueOrder.save(form.dataset.catalogueScope,orderedCodes(),Number(form.dataset.orderRevision));
+          catalogueSortingOpen=true;
+          render();
+          message('Shared order saved.');
+        } catch(error) {
+          status.textContent=error.message||'Unable to save the shared order.';
+          saving=false;
+          update();
+        }
+      };
+    }
+  }
+  function emptyStockFilter(){return {location:'',supplier:'',serial:''};}
+  function panelPreferenceKey(id, account=statusPreferenceKey()){
+    return account ? account.replace(':stock-status:', ':stock-panel:')+':'+id : '';
+  }
+  function panelOpen(id){
+    try{return localStorage.getItem(panelPreferenceKey(id))==='open'?'open':'';}catch(_){return '';}
+  }
+  function bindPanelPreferences(){
+    const account=statusPreferenceKey();
+    $('stockContent').querySelectorAll('[data-stock-panel]').forEach(panel=>{
+      const key=panelPreferenceKey(panel.id,account);
+      // Ignore the initial toggle queued by parsing an open <details>.
+      let open=panel.open;
+      panel.ontoggle=()=>{
+        if(panel.open===open)return;
+        open=panel.open;
+        if(!key||!panel.isConnected||account!==statusPreferenceKey())return;
+        try{localStorage.setItem(key,open?'open':'closed');}catch(_){}
+      };
+    });
+  }
+  function stockTool(key,label){
+    return `<div class="stock-actions"><button type="button" class="btn secondary" data-stock-tool="${key}">${label}</button></div>`;
+  }
+  function emptyHistoryFilter(){return {model:'',serial:'',period:'all',from:'',to:'',open:false};}
   function seriesDropdowns(){
     if(!['v103','v104','v105'].includes(state.config_version))return '<h2>Dropdown Management</h2><p>The V1.04 database update is required for this interface.</p>';
-    const catalog=state.catalog||[], series=[...new Set(catalog.map(i=>i.family))];
-    const preferred=['ES','ISO','CHC_G1','CHC_G2','CR','KV','BSV','BSW'];
-    series.sort((a,b)=>(preferred.includes(a)?preferred.indexOf(a):99)-(preferred.includes(b)?preferred.indexOf(b):99)||natural.compare(a,b));
+    const catalog=items().filter(i=>!i.unavailable&&!i.independent), series=eligibleSeries();
     if(!series.includes(dropdownSeries)){dropdownSeries=series[0]||'';dropdownOption='';optionDraft=null;}
-    const members=catalog.filter(i=>i.family===dropdownSeries), label=seriesLabels[dropdownSeries]||dropdownSeries;
+    const members=catalog.filter(i=>i.family===dropdownSeries), label=seriesLabel(dropdownSeries);
     const group=state.groups.find(g=>g.series_key===dropdownSeries&&g.kind===dropdownKind&&!g.retired);
     const configurations=new Map();
     for(const model of members)for(const choice of model.choices||[]){
@@ -1505,7 +1682,8 @@
       configurations.get(choice.code).models.push(model);
     }
     const seriesParts=()=> (state.parts||[]).filter(p=>p.series_key===dropdownSeries&&!p.retired);
-    const list=dropdownKind==='linked'?orderES([...configurations.values()],dropdownSeries,x=>x.id):dropdownKind==='parts'?seriesParts():group?options(group):[];
+    const configurationOrder=orderConfigurations([...configurations.values()],dropdownSeries,x=>x.id);
+    const list=dropdownKind==='linked'?configurationOrder:dropdownKind==='parts'?seriesParts():group?options(group):[];
     if(!list.some(o=>o.id===dropdownOption))dropdownOption=list[0]?.id||'';
     const option=list.find(o=>o.id===dropdownOption), editable=editMode&&canDropdowns();
     const row=(attribute,id,text,active,sub='')=>`<button type="button" class="stock-browser-row" ${attribute}="${esc(id)}" aria-pressed="${active}"><span>${esc(text)}${sub?`<small>${esc(sub)}</small>`:''}</span><span aria-hidden="true">›</span></button>`;
@@ -1540,8 +1718,9 @@
         ${editable?'':'<p class="stock-browser-note">Hold the “Hold 3s to Edit” button to make changes.</p>'}`;
     }
     return `<div class="stock-browser-heading"><div><h2>Dropdown Management</h2><p>Configure once for every model in a series</p></div><span>${editable?'Editing enabled':'View mode'}</span></div>
+      ${catalogueSorting(series,configurationOrder,editable)}
       <div class="stock-browser-scroll" tabindex="0" aria-label="Four-column dropdown configuration"><div class="stock-browser">
-        <section aria-labelledby="stockSeriesTitle"><h3 id="stockSeriesTitle">1. Series</h3>${series.map(s=>row('data-series',s,seriesLabels[s]||s,s===dropdownSeries)).join('')}</section>
+        <section aria-labelledby="stockSeriesTitle"><h3 id="stockSeriesTitle">1. Series</h3>${series.map(s=>row('data-series',s,seriesLabel(s),s===dropdownSeries)).join('')}</section>
         <section aria-labelledby="stockGroupingTitle"><h3 id="stockGroupingTitle">2. Grouping</h3>${Object.entries(groupingLabels).filter(([k])=>k!=='parts'||stockV105()).map(([k,v])=>row('data-grouping',k,v,k===dropdownKind)).join('')}</section>
         <section aria-labelledby="stockOptionsTitle"><h3 id="stockOptionsTitle">3. ${dropdownKind==='linked'?'Configurations':dropdownKind==='parts'?'Parts':dropdownKind==='critical'?'Critical Options':'Normal Options'}</h3>
         ${list.map(o=>row('data-series-option',o.id,o.label,o.id===dropdownOption,dropdownKind==='linked'?(seriesMappings().some(m=>m.variant===o.id&&mappingStatus(m,configurations)==='Mapped')?'Mapped':'Unmapped'):'')).join('')||'<p class="stock-browser-note">No options configured.</p>'}
@@ -1550,6 +1729,7 @@
       </div></div><p class="stock-browser-note">Series settings are shared automatically. Scroll horizontally on narrower screens.</p>`;
   }
   function bindSeriesDropdowns(){
+    bindCatalogueSorting();
     const root=$('stockContent');
     root.querySelectorAll('[data-series],[data-grouping],[data-series-option]').forEach(b=>b.onclick=()=>{
       if(b.dataset.series){dropdownSeries=b.dataset.series;dropdownOption='';}
@@ -1673,9 +1853,9 @@
       const fill=(el,choices,placeholder,value)=>{el.replaceChildren(new Option(placeholder,''),...choices.map(([id,label])=>new Option(label,id)));if(choices.some(([id])=>id===value))el.value=value;else if(choices.length===1)el.value=choices[0][0];};
       const unique=(rows,fn,label)=>[...new Map(rows.map(x=>[fn(x),label(x)])).entries()];
       const updateAvailable=()=>{const x=configured.find(x=>x.id===fields.configuration_id.value);const scoped=position&&x?.id===position.configuration_id;const q=scoped?(currentBatches().find(p=>p.id===position.id)?.available||0):x?.quantity||0;fields.available.value=q;fields.quantity.max=q;};
-      const updateConfigurations=value=>{fill(fields.configuration_id,configured.filter(x=>x.model.key===fields.model.value).map(x=>[x.id,compactConfiguration(x.config)]),'Select configuration',value);updateAvailable();};
+      const updateConfigurations=value=>{fill(fields.configuration_id,orderConfigurations(configured.filter(x=>x.model.key===fields.model.value),fields.series.value,x=>x.config.variant).map(x=>[x.id,compactConfiguration(x.config)]),'Select configuration',value);updateAvailable();};
       const updateModels=(model,cfg)=>{fill(fields.model,unique(configured.filter(x=>x.model.family===fields.series.value),x=>x.model.key,x=>x.model.model),'Select model',model);updateConfigurations(cfg);bindModelPicker(fields.model);};
-      fill(fields.series,unique(configured,x=>x.model.family,x=>seriesLabels[x.model.family]||x.model.family),'Select series',initial?.model.family);updateModels(initial?.model.key,initial?.id);
+      fill(fields.series,orderSeries(unique(configured,x=>x.model.family,x=>seriesLabel(x.model.family)),x=>x[0]),'Select series',initial?.model.family);updateModels(initial?.model.key,initial?.id);
       fields.series.onchange=()=>updateModels();fields.model.onchange=()=>updateConfigurations();fields.configuration_id.onchange=updateAvailable;
       for(const n of ['date','series','model','configuration_id','available'])fields[n].dataset.entryColor='auto';
       fields.quantity.dataset.entryColor='required';
@@ -1806,10 +1986,10 @@
       const newSpecs=fromGroup&&draft.new_option?{...partSpecs(part,cfg),[fromGroup.id]:[...(cfg.selections[fromGroup.id]||[]).filter(v=>v!==draft.old_option),draft.new_option].sort()}:null;
       const spares=newSpecs?partRows().filter(m=>m.part_id===part.id&&m.spare_available>=part.units_per_pump&&sameSpecs(m.specifications,newSpecs)&&configs.get(unitById(m.unit_id)?.configuration_id)?.item_key===draft.model):[];
       const batchChoices=candidates().map(b=>[b.id,b.batch_no||'Batch number migration required']);
-      form.innerHTML=`${action==='return'?movementSelect('movement_id','Original delivery',returns.map(e=>[e.id,`${e.reference} · ${e.model} · ${e.quantity-e.returned} unreturned`]),draft.movement_id):
-        movementSelect('series','Series',unique(sources,b=>models.get(modelKey(b))?.family,b=>seriesLabels[models.get(modelKey(b))?.family]||models.get(modelKey(b))?.family).filter(([id])=>id),draft.series)
+      form.innerHTML=`${action==='return'?movementSelect('movement_id','Original delivery',returns.map(e=>[e.id,`${e.reference} · ${displayModel(models.get(e.item_key)?.family,e.model)} · ${e.quantity-e.returned} unreturned`]),draft.movement_id):
+        movementSelect('series','Series',orderSeries(unique(sources,b=>models.get(modelKey(b))?.family,b=>seriesLabel(models.get(modelKey(b))?.family)).filter(([id])=>id),x=>x[0]),draft.series)
         +movementSelect('model','Model',unique(bySeries,modelKey,b=>models.get(modelKey(b)).model),draft.model)
-        +movementSelect('configuration','Configuration',unique(byModel,b=>b.configuration_id,b=>compactConfiguration(configs.get(b.configuration_id))),draft.configuration)
+        +movementSelect('configuration','Configuration',orderConfigurations(unique(byModel,b=>b.configuration_id,b=>compactConfiguration(configs.get(b.configuration_id))),draft.series,x=>configs.get(x[0])?.variant),draft.configuration)
         +movementSelect('source_location',action==='receive'?'Reference Batch Location':'Source Location',unique(byConfig,sourceLoc,b=>locationLabel(b.location_id)),draft.source_location)
         +(action==='receive'?movementSelect('batch_method','Batch Selection Method',[['manual','Selected Batch']],draft.batch_method):!forcedBatch&&stockV105()&&action!=='return'?movementSelect('batch_method','Batch Selection Method',[['fifo','FIFO'],['manual','Selected Batch']],draft.batch_method):'')
         +(draft.batch_method==='manual'?movementSelect('position_id','Selected Batch',batchChoices,draft.position_id):'')}
@@ -1921,7 +2101,7 @@
     const rows=events.map(e=>{
       const cfg=eventConfiguration(e);
       const details=`<details class="stock-movement-detail"><summary>${esc(actionLabels[e.kind]||e.kind)}</summary><p>Recorded ${esc(displayTimestamp(e.recorded_at))} · Operator ID ${esc(e.actor)}</p></details>`;
-      const fields=[e.model,cfg.variant,cfg.label,formatQty(Number(e.quantity)),e.source_location||'',e.destination_location||'',e.customer,e.invoice_no,(e.serials||[]).join(', '),e.reason,e.reference,e.remark,operatorName(e)];
+      const fields=[displayModel(String(e.item_key||'').split(':')[0],e.model),cfg.variant,cfg.label,formatQty(Number(e.quantity)),e.source_location||'',e.destination_location||'',e.customer,e.invoice_no,(e.serials||[]).join(', '),e.reason,e.reference,e.remark,operatorName(e)];
       return `<tr><td>${esc(displayDate(e.effective_on))}</td><td>${details}</td>${fields.map((value,i)=>`<td class="${i===2?'stock-log-label':i===3?'stock-log-qty':''}">${esc(value)}</td>`).join('')}</tr>`;
     });
     const spares=(state.spare_movements||[]).filter(e=>matchesPeriod(e.effective_on,movementFilter)).map(e=>{
@@ -1993,7 +2173,7 @@
     return `<h2>Add Stock</h2>${mayEdit()||caps('manage_stock_suppliers')?stockTool('items','Stock Item Management'):''}<form id="stockReceiveForm">
       <details open><summary>General</summary><div class="receipt-general">
         <label>Series<select id="stockReceiveSeries" name="family" required><option value="">Select series</option>
-          ${Object.entries(seriesLabels).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
+          ${eligibleSeries().filter(id=>catalogueOrder?.canReceive(id)??true).map(id=>`<option value="${esc(id)}">${esc(seriesLabel(id))}</option>`).join('')}</select></label>
         <label>Supplier<select name="supplier_id" required><option value="">Select supplier</option>${refOptions('supplier')}</select></label>
         ${dateField()}
         <label>Reference<input name="reference"></label>
@@ -2025,7 +2205,8 @@
       const choices=model.choices||[];
       if(!linked.length)return choices.length?choices.map(v=>({variant:v.code,label:v.label,selections:{}})):[{variant:'',label:'Unmapped',selections:{}}];
       const mappings=[...(state.series_mappings||[]).filter(m=>m.series_key===model.family),...state.mappings.filter(m=>m.item_key===model.key)];
-      return mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id]))).map(m=>({...m,label:m.variant}));
+      const available=mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id])));
+      return [...new Map(available.map(m=>[key(m),{...m,label:m.variant}])).values()];
     }
     const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
     const normalKey=s=>JSON.stringify(Object.entries(s).sort()),normalValue=v=>Object.fromEntries(JSON.parse(v||'[]'));
@@ -2043,7 +2224,7 @@
       const d=drafts.get(row)||{variant:'',normal:{},configured:false,labelled:false};drafts.set(row,d);
       if(inherit&&!d.configured&&variant.value){d.variant=variant.value;d.configured=true;}
       if(inherit&&!d.labelled&&Object.keys(upperNormal()).length){d.normal=upperNormal();d.labelled=true;}
-      const ms=model?orderES(configurations(model),model.family,x=>x.variant):offered;
+      const ms=model?orderConfigurations(configurations(model),model.family,x=>x.variant):offered;
       const csOptions=ms.map(m=>new Option(m.variant||m.label,key(m)));cs.replaceChildren(new Option('Select configuration',''),...csOptions);
       if(!ms.some(m=>key(m)===d.variant)&&d.variant&&model){const prior=offered.find(m=>key(m)===d.variant),matches=ms.filter(m=>m.variant===prior?.variant);if(matches.length===1)d.variant=key(matches[0]);}
       cs.value=d.variant;if(d.variant&&!cs.value){const o=new Option('Not applicable — select','');o.selected=true;cs.replaceChildren(o,...csOptions);}
@@ -2064,7 +2245,7 @@
       members.forEach(m=>counts.set(norm(m.model),(counts.get(norm(m.model))||0)+1));
       models=members.map(model=>({model,label:counts.get(norm(model.model))>1?model.model+' · '+model.key:model.model}));
       list.innerHTML=models.map(({label})=>`<option value="${esc(label)}"></option>`).join('');
-      offered=orderES([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
+      offered=orderConfigurations([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
       variant.replaceChildren(new Option('Select configuration',''),...offered.map(m=>new Option(m.variant||m.label,key(m))));
       if(offered.length===1)variant.selectedIndex=1;
       normalGroups=state.groups.filter(g=>!g.retired&&g.kind==='normal'&&(g.series_key===series.value||models.some(({model})=>g.item_key===model.key))).sort(sort);
@@ -2133,8 +2314,8 @@
       required.value=row?String(row.required):'';
     }
     function updateSubjects(){
-      const available=scope.value==='series'?Object.entries(seriesLabels):items().filter(i=>Object.hasOwn(seriesLabels,i.family)&&!i.unavailable&&!i.independent)
-        .map(i=>[i.key,`${seriesLabels[i.family]} · ${i.model}`]);
+      const available=scope.value==='series'?eligibleSeries().map(code=>[code,seriesLabel(code)]):items().filter(i=>!i.unavailable&&!i.independent)
+        .map(i=>[i.key,`${seriesLabel(i.family)} · ${i.model}`]);
       subject.replaceChildren(new Option('Select', ''),...available.map(([key,label])=>new Option(label,key)));
       updateRule();
     }
@@ -2396,6 +2577,7 @@
       };
     }
     bindStockDates($('stockContent'));
+    bindLocationPickers($('stockContent'));
     $('stockContent').querySelectorAll(editFormSelector).forEach(form=>editFormDefaults.set(form,editFormValues(form)));
   }
   function bindRows() {
@@ -2426,7 +2608,7 @@
       <div class="stock-workspace"><div id="stockTabs" class="stock-tabs" role="navigation" aria-label="KeyStock"></div>
       <div id="stockContent" class="card"></div></div>`;
     main.append(section);
-    new MutationObserver(()=>bindStockDates($('stockContent'))).observe($('stockContent'),{childList:true,subtree:true});
+    new MutationObserver(()=>{bindStockDates($('stockContent'));bindLocationPickers($('stockContent'));}).observe($('stockContent'),{childList:true,subtree:true});
     const nav=document.createElement('button');
     nav.type='button';
     nav.innerHTML='<span>KeyStock</span>'+navIcon('M12 2l4 2.3v4.5L12 11 8 8.8V4.3L12 2zM8 4.3l4 2.3 4-2.3m-4 2.3V11m-5 0 4 2.3v4.5L7 20l-4-2.2v-4.5L7 11zm-4 2.3 4 2.3 4-2.3m-4 2.3V20m10-9 4 2.3v4.5L17 20l-4-2.2v-4.5l4-2.3zm-4 2.3 4 2.3 4-2.3m-4 2.3V20');
@@ -2455,6 +2637,7 @@
       restoredPreferenceKey='';
       missingFilter={model:'',series:'',component:''};
       dropdownFilter=['','','',''];
+      catalogueSortingOpen=false;
       dropdownSeries='';dropdownKind='critical';dropdownOption='';optionDraft=null;linkDraft=null;
       newestFirst=false;
       actionContext=null;clearSharedDispatch();checkWorkflow=true;

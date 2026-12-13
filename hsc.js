@@ -187,9 +187,10 @@
     const rates=window.KEYSUITE_SECURE_DATA?.productMultipliers?.HSC||{};
     $('hscUsdRate').value=rates.USD??data.usdMultiplier;
     $('hscRmbRate').value=rates.RMB??window.KEYSUITE_SECURE_DATA?.rmb_multiplier??0.65;
-    grid.headings(body.closest('table'),data.materials);
+    const materials=window.KeySuiteCatalogueOrder?.sort('HSC',data.materials)||data.materials;
+    grid.headings(body.closest('table'),materials);
     body.innerHTML=data.products.filter(p=>p.model.includes(query)).map(p=>{
-      const configurations=data.materials.map(material=>{
+      const configurations=materials.map(material=>{
         const row=source(p,material,currency);
         const inventory=stock&&window.KeySuiteStockCost?.lookup('HSC',material,{stockProductId:p.id,stockVariant:material},brand().id);
         return grid.cells(p.model,material,currency,stock?inventory?.cost:row.price,row.rarity,editable,stock);
@@ -249,6 +250,7 @@
   }
   $('hscMaterial').innerHTML=materialFamilies.map(m=>`<option>${esc(m)}</option>`).join('');
   $('hscMaterial').value=defaultMaterial.slice(0,-5);
+  window.KeySuiteESConfigurationOrder?.mount($('hscMaterial'),$('hscSealType'),'HSC',data.materials);
   $('hscSearch').oninput=$('hscMaterial').onchange=$('hscSealType').onchange=renderProducts;
   $('hscPriceSearch').oninput=$('hscCurrency').onchange=renderPrices;
   window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>void load().catch(error=>{$('hscPriceStatus').textContent=error.message;}));
@@ -268,6 +270,10 @@
       }
       if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
     }
+  });
+  window.KeySuiteCatalogueOrder?.subscribe(()=>{
+    const body=$('hscPriceRows');
+    if(body?.querySelector('td[data-material]'))window.KeySuiteConfigurationPriceGrid.reorder(body,window.KeySuiteCatalogueOrder.sort('HSC',data.materials));
   });
   window.KeySuiteHSC={findPrice,hasCataloguePrice,hasSourcePrice,makePump,route,description,load};
 })();

@@ -1907,9 +1907,9 @@ function chcAssemblyQuoteItem(p={}){
 
 function isEsSelectionPayload(p={}){return String(p.product||p.pumpData?.type||'').toUpperCase()==='ES'||/^KeySelector-ES/i.test(String(p.source||''))}
 function esSelectionProductId(p={}){
- const direct=String(p.es_product_id||'').trim();if(direct)return direct;
+ const direct=String(p.es_product_id||'').trim();
  const model=String(p.quotation_model||p.model||'').replace(/^ES\s+/i,'').trim().toLowerCase();
- return window.KEYSUITE_SECURE_DATA?.esProducts?.find(row=>String(row.model||'').replace(/^ES\s+/i,'').trim().toLowerCase()===model)?.id||'';
+ return window.KEYSUITE_SECURE_DATA?.esProducts?.find(row=>String(row.model||'').replace(/^ES\s+/i,'').trim().toLowerCase()===model)?.id||direct;
 }
 function esSelectionCapacity(p={}){
  // V4.04.15: transfer D1 only; any entered D1 Flow OR Head auto-enables Display Capacity.

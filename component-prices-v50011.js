@@ -1,14 +1,8 @@
 (() => {
  'use strict';
  const groups=['1_5','8_20','32_90','120_200'];
- // V1.3 Dimension sheets: model column B, shaft column O. Q:R is a separate torque reference.
+ // ISO retains its own source grouping. ES shaft sizes follow the current exact-model workbook import.
  const shaftModels={
-  ES: {
-   24:'32-13 32-16 32-20 32-26 40-13 40-16 40-20 40-26 50-13 50-16 50-20 50-26 65-13 65-16 65-20 80-16',
-   32:'40-32 40-32H 50-26G 50-32 50-32H 65-20G 65-26 65-32 65-32H 80-20 80-26 80-32 80-32H 100-16 100-20 100-26 100-26H 100-32 125-20 125-26 150-20',
-   42:'40-32G 50-32G 65-32G 80-32G 80-40 100-26G 100-32G 100-40 125-32 125-40 150-26 150-32 150-40 200-26',
-   48:'200-32 200-40 250-32 250-40',
-  },
   ISO: {
    24:'50-32-160 50-32-200 65-40-200 65-50-160 80-50-200 80-65-160',
    32:'65-40-250 65-40-315 80-50-250 80-50-315 100-65-200 100-65-250 100-80-160 125-100-200',
@@ -19,15 +13,23 @@
    75:'350-300-400 350-300-500',
   },
  };
+ const shaftGroups={ES:['24','32','42','48'],ISO:Object.keys(shaftModels.ISO)};
  const pumpMaterials={seal:['Car/Cer','SiC/SiC','Tungsten'],oring:['Viton','EPDM','NBR']};
  const shaftByModel=Object.fromEntries(Object.entries(shaftModels).map(([family,sizes])=>[
    family,new Map(Object.entries(sizes).flatMap(([size,models])=>models.split(' ').map(model=>[model,size])))
  ]));
- function shaftSize(family,model){return shaftByModel[family]?.get(String(model||'').trim().toUpperCase().replace(/^(?:ES|ISO)\s+/,''));}
+ function shaftSize(family,model){
+   const name=String(model||'').trim().toUpperCase().replace(/^(?:ES|ISO)\s+/,'');
+   if(family==='ES'){
+     const shaft=window.ES_SELECTOR_DB?.pumps.find(pump=>pump.model===name)?.dimensions.shaft_mm;
+     return shaft==null?undefined:String(shaft);
+   }
+   return shaftByModel[family]?.get(name);
+ }
  let rows=[],available=false,loadError=false;
  const key=r=>[r.family,r.kind,r.size_group,r.material].join('|');
  const defaults=[];
- for(const family of ['ES','ISO'])for(const size_group of Object.keys(shaftModels[family]))for(const [kind,materials] of Object.entries(pumpMaterials))for(const material of materials)defaults.push({family,kind,size_group,material,price_myr:null});
+ for(const family of ['ES','ISO'])for(const size_group of shaftGroups[family])for(const [kind,materials] of Object.entries(pumpMaterials))for(const material of materials)defaults.push({family,kind,size_group,material,price_myr:null});
  for(const family of ['CHC','CR'])for(const size_group of [...groups,...(family==='CR'?['320']:[])])for(const material of ['Viton','EPDM'])defaults.push({family,kind:'oring',size_group,material,price_myr:null});
  function group(model){const series=Number(String(model||'').match(/(?:CHC[SN]?|CR[SN]?)\s*(\d+)\s*-/i)?.[1]);return series===320?'320':[[1,5],[8,20],[32,90],[120,200]].find(([a,b])=>series>=a&&series<=b)?.join('_')||null;}
  function price(family,kind,size_group,material){
@@ -44,7 +46,10 @@
    };
  }
  function additions(family,model,options={}){
-   const pumpFamily=Object.hasOwn(shaftModels,family);
+   if(family==='ES'&&window.KeySuiteESConfigurationOrder?.isDynamic(options.material)){
+     return {total:0,details:[]};
+   }
+   const pumpFamily=Object.hasOwn(shaftGroups,family);
    const requests=[],rawElastomer=String(options.elastomer||options.keysuite_elastomer||'Viton').trim().toUpperCase();
    const elastomer=(pumpFamily?pumpMaterials.oring:['Viton','EPDM']).find(value=>value.toUpperCase()===rawElastomer);
    if(!elastomer)return {error:`No ${family} O-ring price table for ${rawElastomer}. Enter a manual selling price.`};
@@ -69,7 +74,7 @@
      :`Component price not entered: ${missing.join(', ')}.`,total:null,details}:{total,details};
  }
  function apply(calc,family,model,options={}){
-   const pump=Object.hasOwn(shaftModels,family);
+   const pump=Object.hasOwn(shaftGroups,family);
    if(!calc||calc.brandMarginError||(calc.fixedPrice&&!pump))return calc;
    const result=additions(family,model,options);
    const base=Number(calc.componentBasePrice??calc.finalPrice??0);
@@ -89,9 +94,9 @@
      if(!parent)continue;
      let box=parent.querySelector('.component-price-editor');
      if(!box){box=document.createElement('div');box.className='card component-price-editor';parent.appendChild(box);}
-     const pump=Object.hasOwn(shaftModels,family);
+     const pump=Object.hasOwn(shaftGroups,family);
      const owner=String(window.KEYSUITE_ACCESS?.role||'').toLowerCase()==='owner';
-     const sizes=pump?Object.keys(shaftModels[family]):family==='CR'?[...groups,'320']:groups;
+     const sizes=pump?shaftGroups[family]:family==='CR'?[...groups,'320']:groups;
      const table=(kind,title,materials)=>{
        const groupsHtml=sizes.map(size=>{
          const records=materials.map(material=>rows.find(row=>key(row)===key({family,kind,size_group:size,material})));

@@ -25,6 +25,8 @@
   const resolveAuthorityTarget=(brandId,family)=>authority()?.resolveBrandSeries?.(brandId,String(family||'').toUpperCase())||null;
   const KEYLARGO_SCOPE_ID='KEYLARGO';
   const GWS_SCOPE_ID='GWS';
+  const catalogueSeriesOrder=rows=>window.KeySuiteCatalogueOrder?.sort('@series',rows,
+    row=>row.productGroup||row.family)||rows;
   const activeBrands=()=>state.brands.filter(b=>b.active!==false).slice().sort((a,b)=>{
     const order=x=>String(x.brand_key||'')==='b.g.reich'?0:String(x.brand_key||'')==='tesk'?1:String(x.brand_key||'')==='o.k. pump'?2:String(x.brand_key||'')==='vec'?3:String(x.brand_key||'')==='keylargo'?4:10;
     return order(a)-order(b)||String(a.brand_name).localeCompare(String(b.brand_name));
@@ -979,7 +981,7 @@
       // V4.17.02: restricted users only see the Keylargo Product families
       // explicitly assigned under Key → Role → Brand Assigned → Keylargo.
       if(keyAllowed.length){
-        keyAllowed.slice().sort((a,b)=>String(a.label||'').localeCompare(String(b.label||''),undefined,{numeric:true,sensitivity:'base'})).forEach(f=>{
+        catalogueSeriesOrder(keyAllowed.slice().sort((a,b)=>String(a.label||'').localeCompare(String(b.label||''),undefined,{numeric:true,sensitivity:'base'}))).forEach(f=>{
           const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';btn.textContent=f.label;btn.dataset.brandId=KEYLARGO_SCOPE_ID;btn.dataset.family=f.family;btn.dataset.page=f.page;
           if(String(state.selectedFamily)===String(f.family))btn.classList.add('active');
           btn.onclick=()=>{state.selectedBrandId=KEYLARGO_SCOPE_ID;state.selectedFamily=f.family;state.selectedProductGroup=f.productGroup||f.family;document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(f.page);};
@@ -1001,7 +1003,7 @@
       masterHost.className='v391-direct-brand-root v391-bgreich-root';
       masterHost.innerHTML='<summary>B.G.Reich</summary><div class="v391-bgreich-list"></div>';
       if(allowed.some(item=>isMasterBrand(item.brand)))host.appendChild(masterHost);
-      allowed.forEach(item=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';const peers=allowed.filter(x=>String(x.brand?.id)===String(item.brand?.id));btn.textContent=visibleFamilyLabel(item,peers);btn.dataset.brandId=item.brand.id;btn.dataset.family=item.family;btn.dataset.page=item.page;if(item.generation)btn.dataset.generation=item.generation;const genOk=!item.generation||productChcGeneration()===item.generation;if(String(state.selectedBrandId)===String(item.brand.id)&&String(state.selectedFamily)===item.family&&genOk)btn.classList.add('active');btn.onclick=()=>{if(!setSelectedBrand(item.brand.id,item.family,item.page,item.productGroup||item.family))return;if(item.generation)activateChcGeneration(item.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(item.page);postBrandContext(item.page);decorateProductDisplaySoon()};(isMasterBrand(item.brand)?masterHost.lastElementChild:host).appendChild(btn)});
+      catalogueSeriesOrder(allowed).forEach(item=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';const peers=allowed.filter(x=>String(x.brand?.id)===String(item.brand?.id));btn.textContent=visibleFamilyLabel(item,peers);btn.dataset.brandId=item.brand.id;btn.dataset.family=item.family;btn.dataset.page=item.page;if(item.generation)btn.dataset.generation=item.generation;const genOk=!item.generation||productChcGeneration()===item.generation;if(String(state.selectedBrandId)===String(item.brand.id)&&String(state.selectedFamily)===item.family&&genOk)btn.classList.add('active');btn.onclick=()=>{if(!setSelectedBrand(item.brand.id,item.family,item.page,item.productGroup||item.family))return;if(item.generation)activateChcGeneration(item.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(item.page);postBrandContext(item.page);decorateProductDisplaySoon()};(isMasterBrand(item.brand)?masterHost.lastElementChild:host).appendChild(btn)});
       return;
     }
     // V4.04.21 Product hierarchy: Keylargo, B.G.Reich and TESK are first-class top-level groups.
@@ -1011,7 +1013,7 @@
     const navBrands=navigationCommercialBrands();
     const bg=navBrands.find(b=>String(b.brand_key||'').toLowerCase()==='b.g.reich'||String(b.brand_name||'').toLowerCase()==='b.g.reich')||null;
     const tesk=navBrands.find(b=>String(b.brand_key||'').toLowerCase()==='tesk'||String(b.brand_name||'').toLowerCase()==='tesk')||null;
-    const addFamilyButtons=(host,b,families)=>{if(!host||!b)return;const eligible=families.filter(f=>authority()?.isBrandSeriesAllowed?.(b.id,f.productGroup||f.family)&&customerAllowsProduct(b.id,f.productGroup||f.family,f.family));eligible.forEach(f=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';btn.textContent=visibleFamilyLabel({...f,brand:b},eligible);btn.dataset.brandId=b.id;btn.dataset.family=f.family;btn.dataset.page=f.page;if(f.generation)btn.dataset.generation=f.generation;const genOk=!f.generation||productChcGeneration()===f.generation;if(String(state.selectedBrandId)===String(b.id)&&String(state.selectedFamily)===f.family&&genOk)btn.classList.add('active');btn.onclick=()=>{setSelectedBrand(b.id,f.family,f.page,f.productGroup||f.family);if(f.generation)activateChcGeneration(f.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(f.page);postBrandContext(f.page);decorateProductDisplaySoon();};host.appendChild(btn)});};
+    const addFamilyButtons=(host,b,families)=>{if(!host||!b)return;const eligible=families.filter(f=>authority()?.isBrandSeriesAllowed?.(b.id,f.productGroup||f.family)&&customerAllowsProduct(b.id,f.productGroup||f.family,f.family));catalogueSeriesOrder(eligible).forEach(f=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';btn.textContent=visibleFamilyLabel({...f,brand:b},eligible);btn.dataset.brandId=b.id;btn.dataset.family=f.family;btn.dataset.page=f.page;if(f.generation)btn.dataset.generation=f.generation;const genOk=!f.generation||productChcGeneration()===f.generation;if(String(state.selectedBrandId)===String(b.id)&&String(state.selectedFamily)===f.family&&genOk)btn.classList.add('active');btn.onclick=()=>{setSelectedBrand(b.id,f.family,f.page,f.productGroup||f.family);if(f.generation)activateChcGeneration(f.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(f.page);postBrandContext(f.page);decorateProductDisplaySoon();};host.appendChild(btn)});};
     if(bg)addFamilyButtons(bgHost,bg,brandFamilies(bg));else tree.querySelector('.v391-bgreich-root')?.remove();
     if(tesk&&brandFamilies(tesk).length)addFamilyButtons(teskHost,tesk,brandFamilies(tesk));else tree.querySelector('.v391-tesk-root')?.remove();
     // V4.13: GWS is a first-class expandable left-panel group below TESK.
@@ -1033,8 +1035,9 @@
       otherBrands.forEach(b=>{const families=brandFamilies(b);if(!families.length)return;const d=document.createElement('details');d.innerHTML=`<summary>${esc(b.brand_name)}</summary><div></div>`;const inner=d.lastElementChild;addFamilyButtons(inner,b,families);brandHost.appendChild(d);});
       if(!brandHost.children.length)tree.querySelector('.v391-brand-root')?.remove();
     }
-    if(navigationAllowsKeylargo())BUILTIN_FAMILIES.keylargo.slice().filter(f=>authority()?.isBrandSeriesAllowed?.(KEYLARGO_SCOPE_ID,f.productGroup||f.family)&&customerAllowsProduct(KEYLARGO_SCOPE_ID,f.productGroup||f.family,f.family)).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true,sensitivity:'base'})).forEach(f=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';btn.textContent=f.label;btn.dataset.brandId=KEYLARGO_SCOPE_ID;btn.dataset.family=f.family;btn.dataset.page=f.page;if(String(state.selectedBrandId)===KEYLARGO_SCOPE_ID&&String(state.selectedFamily)===f.family)btn.classList.add('active');btn.onclick=()=>{state.selectedBrandId=KEYLARGO_SCOPE_ID;state.selectedFamily=f.family;state.selectedProductGroup=f.productGroup||f.family;document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(f.page);};keyHost.appendChild(btn);});
+    if(navigationAllowsKeylargo())catalogueSeriesOrder(BUILTIN_FAMILIES.keylargo.slice().filter(f=>authority()?.isBrandSeriesAllowed?.(KEYLARGO_SCOPE_ID,f.productGroup||f.family)&&customerAllowsProduct(KEYLARGO_SCOPE_ID,f.productGroup||f.family,f.family)) .sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true,sensitivity:'base'}))).forEach(f=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';btn.textContent=f.label;btn.dataset.brandId=KEYLARGO_SCOPE_ID;btn.dataset.family=f.family;btn.dataset.page=f.page;if(String(state.selectedBrandId)===KEYLARGO_SCOPE_ID&&String(state.selectedFamily)===f.family)btn.classList.add('active');btn.onclick=()=>{state.selectedBrandId=KEYLARGO_SCOPE_ID;state.selectedFamily=f.family;state.selectedProductGroup=f.productGroup||f.family;document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(f.page);};keyHost.appendChild(btn);});
   }
+  window.KeySuiteCatalogueOrder?.subscribe(()=>{renderProductTree();renderSelectorTree();});
 
 
   function bindMaterialContext(){
@@ -1141,7 +1144,7 @@
 
     const addButtons=(host,brand,families)=>{
       if(!host||!brand)return 0;let count=0;
-      families.forEach(f=>{
+      catalogueSeriesOrder(families).forEach(f=>{
         const page=route(f.family),btn=document.createElement('button');
         btn.type='button';btn.className='v391-family-btn';
         // V4.21.02: Selection visible name follows the saved Brand Series.

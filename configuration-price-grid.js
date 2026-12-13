@@ -4,7 +4,11 @@
   const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function headings(table, materials) {
     table.tHead.innerHTML = '<tr><th scope="col" rowspan="2">Model</th><th scope="col" rowspan="2">Save</th>'+
-      materials.map(material=>'<th scope="colgroup" colspan="2">'+esc(material)+'</th>').join('')+
+      materials.map(material=>{
+        const dynamic=window.KeySuiteESConfigurationOrder?.dynamic;
+        const title=material===dynamic?.code?' title="'+esc(dynamic.description)+'"':'';
+        return '<th scope="colgroup" colspan="2"'+title+'>'+esc(material)+'</th>';
+      }).join('')+
       '</tr><tr>'+materials.map(()=>'<th scope="col">Price</th><th scope="col">Rarity</th>').join('')+'</tr>';
   }
   function cells(model,material,currency,price,rarity,editable,stock=false) {
@@ -58,5 +62,16 @@
     requestAnimationFrame(refresh);
   }
   const saveIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5z"></path><path d="M8 4v6h8V4"></path><path d="M8 20v-6h8v6"></path></svg>';
-  window.KeySuiteConfigurationPriceGrid={headings,cells,read,commit,bind,saveIcon};
+  function reorder(body, materials, identity=material=>material) {
+    for (const row of body.rows) {
+      const cells = new Map([...row.querySelectorAll('td[data-material]')].map(cell=>[identity(cell.dataset.material),cell]));
+      if (!cells.size) continue;
+      for (const material of materials) {
+        const cell = cells.get(identity(material));
+        if (cell) row.append(cell, cell.nextElementSibling);
+      }
+    }
+    headings(body.closest('table'),materials);
+  }
+  window.KeySuiteConfigurationPriceGrid={headings,reorder,cells,read,commit,bind,saveIcon};
 })();
