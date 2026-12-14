@@ -31,6 +31,7 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
     await load('V41512_CHC_PRODUCT_DISPLAY_SETTINGS.sql');
     await load('20261205162346_v50108_hsc_display_settings.sql');
     await load(lookup('_v50202_preferences_and_components'));
+    if(process.env.KEYSUITE_TEST_V50203)await load(lookup('_v50203_stock_history_corrections'));
   }
   const afterAll=(await db.query("select id,variants from public.ks_products_es where model<>'ES 65-16H' order by id")).rows;
   assert.deepEqual(afterAll,beforeAll);
@@ -102,6 +103,27 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
     await assert.rejects(cannibalise([details(cover),details(part)]),/already missing/);
     await assert.rejects(cannibalise([details(cover),details(cover)]),/only once/);
     const multi=await cannibalise([details(cover),details(impeller)]);
+    if(process.env.KEYSUITE_TEST_V50203){
+      const correction={event_id:multi.event_id,position_id:pos.id,source_configuration:pos.configuration_id,
+        source_location:secondLoc,revision:0,quantity:1,unit_id:donor.id,date:'2026-12-10',purpose:'repair'};
+      const before=await state();
+      await assert.rejects(run('correct_component_removal',{...correction,parts:[details(part)]}),/already missing/);
+      assert.equal((await state()).ledger.events.length,before.ledger.events.length);
+      assert.equal((await run('correct_component_removal',{...correction,parts:[details(cover),details(impeller)],remark:'corrected'})).event_id,multi.event_id);
+      const after=await state();
+      assert.equal(after.ledger.events.length,before.ledger.events.length);
+      assert(after.missing_components.filter(x=>x.removed_event===multi.event_id).every(x=>x.purpose==='repair'&&x.unit_id===donor.id));
+      await assert.rejects(run('correct_component_removal',{...correction,parts:[details(cover)]}),/Refresh before editing/);
+      const receipt=await run('spare_receive',{item_key:so.key,part_id:cover.id,specifications:{},supplier_id:supplier,
+        location_id:secondLoc,quantity:3,date:'2026-12-10',reason:'fixture receipt'});
+      const spare=(await state()).spare_movements.find(x=>x.id===receipt.movement_id);
+      assert(spare);
+      assert.equal((await run('edit_spare_movement',{event_id:spare.id,revision:0,quantity:4,remark:'corrected receipt'})).event_id,spare.id);
+      const corrected=await state();
+      assert.equal(corrected.spare_batches.find(x=>x.id===spare.batch_id).quantity,4);
+      assert.equal(corrected.spare_movements.filter(x=>x.batch_id===spare.batch_id).length,1);
+      console.log('PASS component correction rollback, stable event and pump IDs, stale revision, and spare receipt quantity reconciliation.');
+    }
     let updated=await state();
     assert.equal(updated.incomplete_units.filter(unit=>unit.position_id===pos.id&&!unit.closed_at).length,1);
     const removed=updated.missing_components.filter(record=>record.removed_event===multi.event_id);
@@ -169,12 +191,91 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
     assert.equal(Number(reservation.quantity),1);
     assert.equal(Number(saved.ledger.positions.find(p=>p.id===source.id).quantity),1);
   }
+  if(process.env.KEYSUITE_TEST_V50203){
+    await run('ledger_receive',{family:'SO',supplier_id:supplier,date:'2026-12-12',
+      rows:[{item_key:so.key,location_id:loc,variant:codes[0],quantity:10,unit_cost_myr:111,selections:{},serials:[]}]});
+    const receipt=(await state()).ledger.events.find(x=>x.kind==='receive'&&Number(x.quantity)===10&&x.item_key===so.key);
+    const position=(await state()).ledger.positions.find(x=>x.id===receipt.destination_id);
+    const balance=async()=>{const row=(await state()).ledger.positions.find(x=>x.id===position.id);
+      return [Number(row.quantity),Number(row.reserved),Number(row.quantity)-Number(row.reserved)];};
+    assert.deepEqual(await balance(),[10,0,10]);
+    const reserve=quantity=>run('ledger_reserve',{configuration_id:position.configuration_id,position_id:position.id,
+      quantity,date:'2026-12-12',customer_name:'Fixture Customer',serials:[]});
+    const first=await reserve(3);
+    assert.deepEqual(await balance(),[10,3,7]);
+    const fulfill=(reservation_id,quantity,request_id)=>run('ledger_fulfill',{reservation_id,quantity,request_id,date:'2026-12-12',serials:[]});
+    const sameRequest=randomUUID();
+    await fulfill(first.reservation_id,2,sameRequest);
+    await fulfill(first.reservation_id,2,sameRequest);
+    assert.deepEqual(await balance(),[8,1,7]);
+    await run('ledger_release',{reservation_id:first.reservation_id});
+    assert.deepEqual(await balance(),[8,0,8]);
+    const second=await reserve(1);
+    await fulfill(second.reservation_id,1,randomUUID());
+    assert.deepEqual(await balance(),[7,0,7]);
+    const reservations=(await state()).ledger.reservations;
+    assert(reservations.find(x=>x.id===first.reservation_id).released_at);
+    assert.equal(Number(reservations.find(x=>x.id===second.reservation_id).fulfilled),1);
+    console.log('PASS reservation balances 10/0/10 → 10/3/7 → 8/1/7 → 8/0/8, full fulfilment, and idempotent stock-out.');
+    const pump=(await state()).catalog.find(i=>i.family==='ES');
+    const a=await run('series_option_save',{series_key:'ES',kind:'normal',label:'Fixture Square',prefix:'S'});
+    const b=await run('series_option_save',{series_key:'ES',kind:'normal',label:'Fixture Round',prefix:'R'});
+    const group=(await state()).options.find(option=>option.id===a.id).group_id;
+    const housing=await run('part_save',{series_key:'ES',label:'Fixture Housing',units_per_pump:1,group_ids:[group],normal_quantity_group:group});
+    const receive=async(option,qty,cost)=>{await run('ledger_receive',{family:'ES',supplier_id:supplier,date:'2026-12-11',
+      rows:[{item_key:pump.key,location_id:loc,quantity:qty,unit_cost_myr:cost,variant:pump.choices[0].code,selections:{[group]:[option]},serials:[]}]});
+      const data=await state();return data.ledger.positions.find(row=>data.ledger.lots.find(lot=>lot.id===row.lot_id)?.unit_cost_myr===cost);};
+    const donor=await receive(b.id,1,4801),recipient=await receive(a.id,5,4802);
+    const selection=position=>({position_id:position.id,source_configuration:position.configuration_id,source_location:loc,
+      batch_method:'manual',date:'2026-12-12',quantity:1,serials:[],reason:'Fixture method correction',
+      parts:[{part_id:housing.id,part_revision:1,part_quantity:1}]});
+    await run('ledger_cannibalise',{...selection(donor),purpose:'spare'});
+    const spare=(await state()).missing_components.find(m=>m.part_id===housing.id&&m.purpose==='spare');
+    const removed=await run('ledger_cannibalise',{...selection(recipient),purpose:'customer'});
+    const count=(await state()).ledger.events.length;
+    const replace={...selection(recipient),event_id:removed.event_id,revision:0,cannibalise_mode:'replace',
+      part_id:housing.id,part_revision:1,old_option:a.id,new_option:b.id,spare_source:spare.id};
+    await run('correct_component_removal',replace);
+    let data=await state();
+    assert.equal(data.ledger.events.length,count);
+    assert.equal(data.ledger.events.find(x=>x.id===removed.event_id).kind,'reconfigure');
+    assert.equal(data.missing_components.find(x=>x.id===spare.id).spare_available,0);
+    await run('correct_component_removal',{...selection(recipient),event_id:removed.event_id,revision:1,cannibalise_mode:'remove',purpose:'repair'});
+    data=await state();
+    assert.equal(data.ledger.events.length,count);
+    assert.equal(data.ledger.events.find(x=>x.id===removed.event_id).kind,'cannibalise');
+    assert.equal(data.missing_components.find(x=>x.id===spare.id).spare_available,1);
+    assert.equal(Number(data.ledger.positions.find(x=>x.id===recipient.id).quantity),4);
+    console.log('PASS in-place Remove → Replace → Remove correction, donor reconciliation, and stable event count.');
+    const newBatch=await receive(a.id,3,4803);
+    await run('correct_component_removal',{...selection(newBatch),event_id:removed.event_id,revision:2,
+      cannibalise_mode:'remove',purpose:'customer',quantity:2,
+      parts:[{part_id:housing.id,part_revision:1,part_quantity:2}]});
+    data=await state();
+    assert.equal(data.ledger.events.length,count+1);
+    assert.equal(Number(data.ledger.positions.find(x=>x.id===recipient.id).quantity),5);
+    assert.equal(Number(data.ledger.positions.find(x=>x.id===newBatch.id).quantity),1);
+    assert.equal(data.ledger.events.find(x=>x.id===removed.event_id).source_id,newBatch.id);
+    assert.equal(data.missing_components.filter(x=>x.removed_event===removed.event_id).length,2);
+    console.log('PASS reassignment to a different batch and corrected pump quantity reconcile both positions.');
+  }
   await db.exec('reset role');
   const audit=(await db.query("select detail from keystock.audit where action='movement_edited'")).rows;
-  assert.equal(audit.length,process.env.KEYSUITE_TEST_V50202?8:7);
+  assert.equal(audit.length,process.env.KEYSUITE_TEST_V50203?12:process.env.KEYSUITE_TEST_V50202?8:7);
   assert(audit.every(entry=>entry.detail.before.id===entry.detail.after.id));
   await as(db,'viewer','test-links');
   await assert.rejects(run('edit_movement',{event_id:issues[0].id,revision:1,remark:'unauthorised'}),/permission required|Access denied/);
+  if(process.env.KEYSUITE_TEST_V50203){
+    await owner();
+    const before=await state();
+    await db.exec('reset role');
+    await db.exec(fs.readFileSync(path.join(__dirname,'../ROLLBACK_V50203.sql'),'utf8'));
+    await owner();
+    const after=await state();
+    assert.deepEqual(after.ledger,before.ledger);
+    assert.deepEqual(after.spare_movements,before.spare_movements);
+    console.log('PASS rollback restores the V5.02.02 API and preserves stock and transaction rows.');
+  }
   console.log('PASS shared SO sorting, ES variant catalogue and original prices, ISO retirement, SO receiving, receipt corrections, FIFO/manual duplicate serials, dependency and permission checks, audit, cannibalisation customer and invoice.');
  }finally{await db.close();}
 })().catch(error=>{console.error(error.message,error.where||'',error.stack);process.exitCode=1;});

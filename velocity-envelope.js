@@ -99,7 +99,7 @@
     try { globalThis.parent?.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',refresh); } catch (_) { /* Standalone selector. */ }
     refresh();
   }
-  function mount(panel, onChange, headRow) {
+  function mount(panel, onChange) {
     if (!panel) return;
     panel.classList.add('velocity-options');
     const row = document.createElement('div');
@@ -112,8 +112,8 @@
     }
     const label = document.createElement('label');
     label.className = 'velocity-check';
-    label.innerHTML = '<input id="velocityLimit" type="checkbox"> Velocity Limit';
-    (headRow || row).append(label);
+    label.innerHTML = '<span>Use Velocity Limit</span><span class="bare-check"><input id="velocityLimit" type="checkbox"> Use Velocity Limit</span>';
+    row.append(label);
     const input = label.querySelector('input');
     bind(input, onChange);
     const arrow = document.createElement('button');
@@ -129,5 +129,35 @@
     panel.append(arrow);
     draw();
   }
-  return {flowLimitM3h, maximum, maximumForPump, showComplianceLabel, split, mount, bind, isEnabled, setEnabled};
+  function rankCandidates(core, database, options) {
+    const normal = core.selectPumpsMulti(database, options);
+    if (!isEnabled()) return normal;
+    const eligible = new Set(normal.flatMap(row => [row, ...(row.eligibleVariants || [])]).map(row => row.pump.id));
+    const exceeded = core.selectPumpsMulti(database, {...options, ignoreVelocity:true, groupVariants:false})
+      .filter(row => applies(row.pump) && !eligible.has(row.pump.id) &&
+        row.dutyPoints.some(duty => !core.withinEnvelope(row.pump, duty.impellerMm ?? row.impellerMm,
+          duty.speedRatio ?? row.speedRatio, duty.perPumpFlowLps)))
+      .map(row => ({...row, velocityExceeded:true}));
+    return normal.concat(exceeded);
+  }
+
+  function renderLeastFavourable(container, rows, formatModel, open) {
+    if (!container || !rows.length) return;
+    const section = document.createElement('section');
+    section.className = 'velocity-least-favourable';
+    const title = document.createElement('h3');
+    title.textContent = 'Least Favourable — Velocity Exceeded';
+    section.append(title);
+    for (const row of rows) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'alt velocity-result-warning';
+      button.textContent = formatModel(row) + ' · Velocity exceeded';
+      button.onclick = () => open(row);
+      section.append(button);
+    }
+    container.append(section);
+  }
+
+  return {rankCandidates, renderLeastFavourable, flowLimitM3h, maximum, maximumForPump, showComplianceLabel, split, mount, bind, isEnabled, setEnabled};
 });

@@ -128,11 +128,12 @@
 
   var envelope=globalThis.KeySuiteVelocityEnvelope||
     (typeof module==='object'&&module.exports?require('../velocity-envelope.js'):null);
+  let ignoreVelocityForSelection = false;
   function allowableFlow(pump,diameter,speedRatio){
     var maxD=dmax(pump),fit=pumpFits(pump).head;
     var referenceMax=fit?fit.max:Math.max.apply(null,uniqueNumbers(pump.flow_lps));
     var original=function(d){return referenceMax*diameterFlowRatio(pump,d,maxD)*speedRatio;};
-    return envelope?envelope.maximumForPump(pump,diameter,original):original(diameter);
+    return envelope?envelope.maximumForPump(pump,diameter,original,!ignoreVelocityForSelection && envelope.isEnabled()):original(diameter);
   }
   function withinEnvelope(pump,diameter,speedRatio,flow){
     return flow<=allowableFlow(pump,diameter,speedRatio)+1e-8;
@@ -595,6 +596,13 @@
   }
 
   function selectPumpsMulti(db,options){
+    const previous = ignoreVelocityForSelection;
+    ignoreVelocityForSelection = options?.ignoreVelocity === true;
+    try { return selectPumpsMultiInternal(db,options); }
+    finally { ignoreVelocityForSelection = previous; }
+  }
+
+  function selectPumpsMultiInternal(db,options){
     options=options||{};var mode=options.mode==='vfd'?'vfd':options.mode==='flex'?'flex':'trim',rpm=Number(options.rpm||0);
     var duties=normalizeDutyPoints(options.dutyPoints||[]);if(!duties.length)return [];
     var results=(db.pumps||[]).filter(function(p){return !rpm||p.rpm===rpm;}).map(function(p){

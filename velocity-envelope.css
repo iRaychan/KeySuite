@@ -8,9 +8,11 @@ html.macos-safari .es-top-options.velocity-options,
   grid-column: 1 / -1;
   gap: inherit;
 }
-.velocity-options-row label:first-child:not(:has(#engineDriven)) {
+.velocity-options-row .velocity-check {
   grid-column: 2;
+  grid-row: 1;
 }
+.velocity-options > .velocity-options-row[hidden] {display:none}
 .velocity-options label, .velocity-options select, .velocity-options .bare-check {
   box-sizing: border-box;
   min-width: 0;
@@ -20,10 +22,23 @@ html.macos-safari .es-top-options.velocity-options,
 }
 .velocity-options select, .velocity-options .bare-check {height: 36px; min-height: 36px}
 .velocity-options .bare-check {width: 100%}
-#headUnitRow:has(.velocity-check) {grid-template-columns:minmax(56px,1fr) auto max-content}
-#headUnitRow .velocity-check {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;margin:0;font-size:12px}
-#headUnitRow .velocity-check input {width:auto;min-height:0;margin:0}
-@media(max-width:460px){#headUnitRow .velocity-check{grid-column:1/-1}}
+#flowUnitRow, #headUnitRow {grid-template-columns:minmax(0,1fr) minmax(94px,30%)}
+.es-result-heading .model-motor-row {justify-content:space-between;flex-wrap:nowrap;gap:12px}
+.es-result-heading .motor-inline {margin-inline-start:auto;flex-wrap:nowrap;justify-content:flex-end}
+.es-result-heading .motor-inline select {height:38px;white-space:nowrap}
+.es-result-meta-row {grid-template-columns:minmax(0,1fr)}
+.es-result-meta-row .badges {justify-content:flex-end!important;flex-wrap:nowrap!important}
+.es-result-meta-row .motor-warning {grid-column:1 / -1}
+@media(max-width:640px){
+  .es-result-meta-row .badges {overflow-x:auto;justify-content:safe flex-end!important}
+}
+.selection-drive .drive-model {display:flex;align-items:center;justify-content:flex-end;gap:7px;white-space:nowrap}
+.selection-drive .drive-model select {height:38px}
+.selection-drive .selection-action-row {justify-content:flex-end}
+.velocity-result-warning {font-weight:700;color:#9a3412}
+.velocity-least-favourable {grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
+.velocity-least-favourable h3 {flex-basis:100%;margin:6px 0 2px}
+.velocity-least-favourable .alt {min-height:0}
 .velocity-options-toggle {
   grid-column: 1 / -1;
   justify-self: center;

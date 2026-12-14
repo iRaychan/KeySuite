@@ -11,6 +11,24 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   const receipt=s.ledger.events.find(e=>e.kind==='receive'&&s.ledger.positions.some(p=>p.id===e.destination_id));
   receipt.remark='Fixture original remark';
   s.spare_stock_version='v50117';s.spare_batches=[];s.spare_movements=[];
+  const activeId=randomUUID(),closedId=randomUUID(),cancelledId=randomUUID();
+  const spareEditId=randomUUID();
+  if(process.env.KEYSUITE_TEST_V50203){
+    const reservation={configuration_id:cfg.id,customer:'Fixture Industry',customer_id:'fixture-customer',quantity:3,
+      fulfilled:0,reserved_on:'2026-12-10'};
+    s.ledger.reservations=[{...reservation,id:activeId},{...reservation,id:closedId,customer:'Former Customer',fulfilled:3},
+      {...reservation,id:cancelledId,customer:'Other Customer',released_at:'2026-12-11'}];
+    receipt.customer_id='fixture-customer';
+    receipt.customer='Fixture Industry';
+    s.spare_batches.push({id,item_key:key,part_id:part.id,part_label:part.label,batch_no:'261211-001',
+      specifications:{},quantity:2,original_quantity:2,received_on:'2026-12-11',location_id:pos.location_id,
+      unit_cost_myr:25,supplier_id:s.suppliers[0].id,supplier:s.suppliers[0].label,created_at:'2026-12-11T01:00:00Z'});
+    s.spare_movements.push({id:spareEditId,batch_id:id,item_key:key,part_id:part.id,part_label:part.label,
+      source_batch_no:'261211-001',movement_type:'receive',specifications:{},specification_labels:{},
+      location_id:pos.location_id,quantity:2,quantity_before:0,quantity_after:2,unit_cost_myr:25,
+      supplier:s.suppliers[0].label,effective_on:'2026-12-11',recorded_at:'2026-12-11T01:00:00Z',
+      reason:'Fixture purchase',remark:'',edit_revision:0});
+  }
   s.ledger.lots.forEach((l,i)=>l.batch_no='261209-'+String(i+1).padStart(3,'0'));
   if(process.env.KEYSUITE_TEST_V50202){
     const existing=new Set(s.incomplete_units.filter(unit=>s.configurations.find(c=>c.id===unit.configuration_id)?.item_key===key).map(unit=>unit.id));
@@ -25,6 +43,7 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   await page.evaluate(({s,part,key,id,missingId,unitId,pos})=>{
    document.getElementById('appView').classList.remove('hidden');document.getElementById('loginView').classList.add('hidden');window.KEYSUITE_ACCESS={company_id:'fixture'};window.KeySuitePermissions={level:()=> 'full'};
    window.qaCalls=[];
+   window.KeySuiteCustomerStore={assignedSaveName:id=>id==='fixture-customer'?'Assigned Fixture Name':''};
    window.KeySuiteAuth={getSession:()=>({user:{id:'fixture-owner'}}),getClient:()=>({rpc:async(_,{p_action,p_payload:p})=>{
     if(p_action==='state')return {data:s,error:null};
     qaCalls.push({p_action,p_payload:p});
@@ -33,6 +52,9 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
     else if(p_action==='spare_repair'){s.spare_batches.find(b=>b.id===p.batch_id).quantity-=1;s.missing_components.find(m=>m.id===missingId).restored_event='fixture';s.incomplete_units.find(u=>u.id===unitId).closed_at='2026-12-11';const x=s.ledger.positions.find(x=>x.id===pos.id);x.quantity+=1;x.incomplete-=1}
     else if(p_action==='ledger_cannibalise')return {data:{saved:true},error:null};
     else if(p_action==='edit_movement'){const event=s.ledger.events.find(e=>e.id===p.event_id);event.remark=p.remark;event.edit_revision=1;}
+    else if(p_action==='ledger_fulfill'){s.ledger.reservations.find(r=>r.id===p.reservation_id).fulfilled+=Number(p.quantity);}
+    else if(p_action==='ledger_release'){s.ledger.reservations.find(r=>r.id===p.reservation_id).released_at='2026-12-12';}
+    else if(p_action==='edit_spare_movement'){Object.assign(s.spare_movements.find(r=>r.id===p.event_id),{quantity:Number(p.quantity),remark:p.remark,edit_revision:1});}
     else return {error:{message:'Unexpected fixture action'}};
     return {data:{saved:true},error:null}
    }})};
@@ -81,9 +103,13 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   console.log('PASS pump Selected Batch displays permanent number only; internal position UUID remains value; date and available fields populate');
   } else {
   await page.locator('#keyStock [data-tab="history"]').click();
+  await page.locator('#stockEdit').click({delay:3150});
+  assert.equal(await page.locator('#stockEdit').textContent(),'Done Editing');
+  assert.equal(await page.locator('[data-tab="history"]').getAttribute('aria-current'),'page');
   const target=page.locator('tr').filter({has:page.locator('[data-edit-movement="'+receipt.id+'"]')});
   assert.deepEqual(await page.locator('#stockHistoryTable thead th').allTextContents(),
     ['Date','Model','Customer Name','Movement Type','Qty','Location','Status','Remark','Action']);
+  if(process.env.KEYSUITE_TEST_V50203)assert.equal(await target.locator('td').nth(2).textContent(),'Assigned Fixture Name');
   await target.getByText('Remark',{exact:true}).click();
   await target.getByText('Fixture original remark',{exact:true}).waitFor();
   await target.getByRole('button',{name:'Edit'}).click();
@@ -124,6 +150,59 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   assert.equal(remove.p_payload.unit_id,unitId);
   assert.deepEqual(remove.p_payload.parts.map(x=>x.part_id).sort(),[donorPart.id,casing.id].sort());
   console.log('PASS component shortcut preselects the incomplete pump and submits two available parts together.');
+  if(process.env.KEYSUITE_TEST_V50203){
+   await page.locator('[data-tab="reservations"]').click();
+   assert.equal(await page.locator('#stockEdit').textContent(),'Done Editing');
+   const active=page.locator('section.stock-reservations-group'),history=page.locator('details.stock-reservations-group');
+   assert.equal(await history.evaluate(el=>el.open),false);
+   await active.locator('input[type=search]').fill('signed fixture');
+   const reservation=active.locator('[data-reservation="'+activeId+'"]');
+   assert(await reservation.isVisible());
+   await reservation.locator('summary').click();
+   const fulfill=reservation.locator('[data-fulfill]');
+   const metrics=await fulfill.evaluate(form=>[...form.querySelectorAll(':scope > label')].map(el=>[
+     el.firstChild.textContent.trim(),el.querySelector('input:not([type=hidden])').getBoundingClientRect().height]));
+   assert.deepEqual(metrics.map(x=>x[0]),['Quantity','Date','Invoice No.','Delivery Reference','Serial No.']);
+   assert.equal(new Set(metrics.map(x=>x[1])).size,1);
+   const buttons=await fulfill.locator('.stock-inline-footer button').evaluateAll(items=>items.map(el=>{
+     const box=el.getBoundingClientRect();
+     return [box.y,box.height,getComputedStyle(el).backgroundColor];
+   }));
+   assert.deepEqual(buttons[0].slice(0,2),buttons[1].slice(0,2));
+   assert.deepEqual(buttons.map(b=>b[2]),['rgb(21, 128, 61)','rgb(180, 35, 24)']);
+   if(process.env.KEYSUITE_V50203_EVIDENCE)await page.screenshot({path:path.join(process.env.KEYSUITE_V50203_EVIDENCE,'reservation-action.png')});
+   await fulfill.locator('[name=quantity]').fill('2');
+   await fulfill.getByText('Confirm Stock Out',{exact:true}).click();
+   await page.getByText('Saved successfully.',{exact:true}).waitFor();
+   assert.match(await reservation.locator('summary').textContent(),/1 open/);
+   await reservation.locator('summary').click();
+   page.once('dialog',d=>d.accept());
+   await reservation.getByText('Return to Available',{exact:true}).click();
+   await page.getByText('Saved successfully.',{exact:true}).waitFor();
+   assert.equal(await active.locator('[data-reservation="'+activeId+'"]').count(),0);
+   await history.locator(':scope > summary').click();
+   await history.getByRole('combobox',{name:'Reservation status'}).selectOption('Cancelled');
+   assert(await history.locator('[data-reservation="'+activeId+'"]').isVisible());
+   assert(!await history.locator('[data-reservation="'+closedId+'"]').isVisible());
+   await history.locator('input[type=search]').fill('fixture industry');
+   assert(!await history.locator('[data-reservation="'+cancelledId+'"]').isVisible());
+   await page.locator('#stockReservationFormPanel > summary').click();
+   const create=page.locator('#stockReservationForm');
+   const heights=await create.locator('label :is(input:not([type=hidden]),select)').evaluateAll(fields=>
+     fields.filter(el=>el.getBoundingClientRect().width>0).map(el=>el.getBoundingClientRect().height));
+   assert.deepEqual([...new Set(heights)],[40]);
+   await page.locator('[data-tab="history"]').click();
+   await page.locator('[data-edit-spare="'+spareEditId+'"]').click();
+   await editor.getByRole('heading',{name:'Edit Spare Stock In'}).waitFor();
+   await editor.locator('[name=quantity]').fill('3');
+   await editor.getByRole('button',{name:'Save Changes'}).click();
+   await page.getByText('Saved successfully.',{exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>qaCalls.at(-1).p_payload.event_id),spareEditId);
+   if(process.env.KEYSUITE_V50203_EVIDENCE)await page.screenshot({path:path.join(process.env.KEYSUITE_V50203_EVIDENCE,'stock-history.png')});
+   await page.locator('#stockEdit').click();
+   assert.equal(await page.locator('#stockEdit').textContent(),'Hold 3s to Edit');
+   console.log('PASS reservation form layout, independent filters, active-to-history transfer, and edit mode navigation.');
+  }
   }
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}

@@ -41,6 +41,33 @@ const server=createServer((req,res)=>{
     await page.locator('[data-pump="es-100-26h-2900"]').click();
     assert.match(await page.locator('#summary h1').textContent(),/ES 100-26H/);
     assert.equal(await page.locator('#flow').inputValue(),'198');
+    assert.equal(await page.locator('#velocityMoreOptions').evaluate(el=>el.hidden),true);
+    assert.equal(await page.locator('#headUnitRow #velocityLimit').count(),0);
+    assert.deepEqual(await page.evaluate(()=>['flow','flowUnit'].map((id,i)=>
+      document.getElementById(id).getBoundingClientRect().width===document.getElementById(['head','headUnit'][i]).getBoundingClientRect().width)),[true,true]);
+    await page.locator('.velocity-options-toggle').click();
+    assert(await page.locator('#velocityLimit').isVisible());
+    assert.equal(await page.locator('#velocityLimit').isChecked(),true);
+    const metrics=await page.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      return {engine:box('#engineDriven').closest, controls:box('.motor-inline').right,
+        badges:box('#summary .badge:last-child').right,summary:box('#esSummaryToggle').right,
+        fields:[...document.querySelectorAll('#velocityMoreOptions .bare-check')].map(el=>[el.offsetWidth,el.offsetHeight]),
+        labels:[...document.querySelectorAll('#summary .badges .badge')].map(el=>el.textContent)};
+    });
+    assert.deepEqual(metrics.fields[0],metrics.fields[1]);
+    assert.equal(Math.round(metrics.controls),Math.round(metrics.summary));
+    assert.equal(Math.round(metrics.badges),Math.round(metrics.summary));
+    assert.match(metrics.labels[1],/Pole/);
+    if(process.env.KEYSUITE_V50203_EVIDENCE)await page.screenshot({path:path.join(process.env.KEYSUITE_V50203_EVIDENCE,'selector-alignment.png')});
+    await page.fill('#flow','130');await page.fill('#head','40');await page.locator('#run').click();
+    const exceeded=page.locator('.velocity-least-favourable .alt');
+    assert(await exceeded.count()>0);
+    assert.match(await exceeded.first().textContent(),/Velocity exceeded/);
+    if(process.env.KEYSUITE_V50203_EVIDENCE)await page.screenshot({path:path.join(process.env.KEYSUITE_V50203_EVIDENCE,'selector-velocity-exceeded.png'),fullPage:true});
+    await page.locator('#velocityLimit').uncheck();
+    assert.equal(await exceeded.count(),0);
+    await page.locator('#velocityLimit').check();
     for(const url of ['/selector-es/index.html','/selector-iso/index.html','/selector-es/index.html?family=HSC']){
       await page.goto(base+url);
       const result=await page.evaluate(()=>{

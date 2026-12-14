@@ -2711,7 +2711,7 @@ $('dashboardRecentQuotesButton')?.addEventListener('click',()=>{refreshQuotes();
 $('closeRecentQuotes')?.addEventListener('click',()=>$('recentQuotesDialog')?.close());
 $('closeRecentQuotesBottom')?.addEventListener('click',()=>$('recentQuotesDialog')?.close());
 
-window.KeySuiteCustomerStore={load:loadSecureCustomers,getMode:()=>customerSyncMode,getError:()=>customerSyncError};
+window.KeySuiteCustomerStore={load:loadSecureCustomers,assignedSaveName:id=>id?customers().find(c=>c.id===id)?.quotationAssignedSaveName||'':'',getMode:()=>customerSyncMode,getError:()=>customerSyncError};
 window.KeySuiteQuotationStore={
  getCustomerName:quoteDisplayCustomerName,
  renderNotice:renderQuotationHistoryNotice,

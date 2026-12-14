@@ -342,6 +342,16 @@
 #stockHistoryTable th:last-child,#stockHistoryTable td:last-child {text-align:right;width:1%}
 #stockHistoryTable .stock-history-remark summary {background:#d3b94a;color:#302602;font-weight:700;cursor:pointer;list-style:none}
 .stock-history-remark div {white-space:pre-wrap;max-width:24rem;padding:8px}
+#keyStock #stockHistoryTable .stock-history-remark {margin:0;padding:0;border:0;background:none}
+#keyStock #stockHistoryTable :is(td,th):nth-child(8) {text-align:center}
+#keyStock #stockHistoryTable :is(td,th):nth-child(3) {width:9rem;max-width:9rem;overflow:hidden;text-overflow:ellipsis}
+#keyStock .stock-reservation-form label :is(input:not([type=hidden]),select,textarea),
+#keyStock .stock-reservation-form .stock-date-editor {height:40px;min-height:40px;max-height:40px}
+#keyStock .stock-reservation-form .stock-inline-footer {display:flex;align-items:center;gap:10px}
+#keyStock .stock-reservation-form .stock-inline-footer button {height:40px}
+#keyStock .stock-reservation-confirm {background:#15803d;color:#fff}
+#keyStock .stock-reservations-group > input[type=search] {margin-block:8px}
+#keyStock .stock-reservations-group > [hidden] {display:none}
 .stock-inline-fields fieldset[aria-label="Parts Removed"] {display:grid;gap:8px;min-width:0;border:1px solid #c8d4e1;border-radius:8px;padding:8px}
 .stock-inline-fields fieldset[aria-label="Parts Removed"] label {display:flex;align-items:center;gap:8px}
 .stock-inline-fields fieldset[aria-label="Parts Removed"] input {width:auto;min-height:0}
