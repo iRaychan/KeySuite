@@ -5,7 +5,7 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BFI','BGF','BSV','BSW','ES','HSC','ISO'];
+  const FAMILIES=['CHC','CR','KV','BFI','BGF','BSV','BSW','ES','HSC','ISO','SO'];
   const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
@@ -36,7 +36,7 @@
     if(group==='BSV')return 'BSV';
     if(group==='BSW')return 'BSW';
     if(group==='HSC')return 'HSC';
-    if(group==='ES')return 'ES';if(group==='ISO')return 'ISO';
+    if(group==='ES')return 'ES';if(group==='ISO'||group==='SO')return group;
     return '';
   };
   const keyOf=(brandId,family)=>`${norm(brandId)}|${upper(family)}`;

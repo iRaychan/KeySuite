@@ -4,8 +4,8 @@
   if (window.KeySuiteProductFamilies) return;
   const families = Object.freeze([
     { code: 'BASEPLATE', label: 'Baseplate' }, { code: 'BFI', label: 'BFI' },
-    { code: 'B', label: 'B Series' }, { code: 'BCP', label: 'BCP Series' },
-    { code: 'BGF', label: 'BGF' }, { code: 'BGJ', label: 'BGJ' }, { code: 'G', label: 'G Series' }, { code: 'BSV', label: 'BSV' },
+    { code: 'B', label: 'B' }, { code: 'BCP', label: 'BCP' },
+    { code: 'BGF', label: 'BGF' }, { code: 'BGJ', label: 'BGJ' }, { code: 'G', label: 'G' }, { code: 'BSV', label: 'BSV' },
     { code: 'BSW', label: 'BSW' },
     { code: 'CHC_G1', label: 'CHC G1', baseFamily: 'CHC', generation: 'G1' },
     { code: 'CHC_G2', label: 'CHC G2', baseFamily: 'CHC', generation: 'G2', legacyCodes: ['CHC'] },
@@ -13,7 +13,7 @@
     { code: 'ENGINE', label: 'Engine' }, { code: 'ES', label: 'ES', mappingLabel: 'End Suction' }, { code: 'GWS', label: 'GWS' },
     { code: 'HSC', label: 'HSC' }, { code: 'ISO', label: 'ISO' }, { code: 'KEYPLC', label: 'KeyPLC' },
     { code: 'KV', label: 'KV' }, { code: 'MANIFOLD', label: 'Manifold' },
-    { code: 'MOTOR', label: 'Motor' }
+    { code: 'MOTOR', label: 'Motor' }, { code: 'SO', label: 'SO' }
   ].map(item => Object.freeze({ ...item, legacyCodes: Object.freeze([...(item.legacyCodes || [])]) })));
   const byCode = new Map(families.map(item => [item.code, item]));
   function normalize(value) { const code=String(value||'').trim().toUpperCase().replace(/\s+/g,'_');return code==='CHC'?'CHC_G2':code; }

@@ -8,8 +8,15 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   await ctx.route('**/*',r=>{const u=new URL(r.request().url()),p=path.resolve(root,'.'+u.pathname);if(u.origin!==origin||!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile())return r.abort();return u.pathname==='/index.html'?r.fulfill({contentType:'text/html',body:fs.readFileSync(p,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/(<iframe[^>]*?\s)src="[^"]*"/g,'$1src="about:blank"')}):r.fulfill({path:p})});
   const s=require('./fixtures/v50115-browser-state.json');const part=s.parts.find(p=>p.label==='Critical Cover'),pos=s.ledger.positions.find(p=>p.quantity===19&&!p.incomplete);
   const cfg=s.configurations.find(c=>c.id===pos.configuration_id),key=cfg.item_key,id=randomUUID(),missingId=randomUUID(),unitId=randomUUID();
+  const receipt=s.ledger.events.find(e=>e.kind==='receive'&&s.ledger.positions.some(p=>p.id===e.destination_id));
+  receipt.remark='Fixture original remark';
   s.spare_stock_version='v50117';s.spare_batches=[];s.spare_movements=[];
   s.ledger.lots.forEach((l,i)=>l.batch_no='261209-'+String(i+1).padStart(3,'0'));
+  if(process.env.KEYSUITE_TEST_V50202){
+    const existing=new Set(s.incomplete_units.filter(unit=>s.configurations.find(c=>c.id===unit.configuration_id)?.item_key===key).map(unit=>unit.id));
+    s.incomplete_units=s.incomplete_units.filter(unit=>!existing.has(unit.id));
+    s.missing_components=s.missing_components.filter(row=>!existing.has(row.unit_id));
+  }
   pos.quantity-=1;pos.incomplete+=1;
   s.incomplete_units.push({id:unitId,position_id:pos.id,configuration_id:cfg.id,location_id:pos.location_id,lot_id:pos.lot_id,closed_at:null});
   s.missing_components.push({id:missingId,part_id:part.id,part_label:part.label,unit_id:unitId,purpose:'customer',quantity:1,specifications:{},specification_labels:{},spare_available:0,restored_event:null});
@@ -24,12 +31,15 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
     if(p_action==='spare_receive')s.spare_batches.push({id,item_key:key,part_id:part.id,part_label:part.label,batch_no:'261211-001',specifications:p.specifications,quantity:Number(p.quantity),original_quantity:Number(p.quantity),received_on:p.date,location_id:p.location_id,unit_cost_myr:p.unit_cost_myr,supplier_id:p.supplier_id,supplier:'Test Supplier',created_at:'2026-12-11T01:00:00Z'});
     else if(p_action==='spare_remove')s.spare_batches.find(b=>b.id===p.batch_id).quantity-=Number(p.quantity);
     else if(p_action==='spare_repair'){s.spare_batches.find(b=>b.id===p.batch_id).quantity-=1;s.missing_components.find(m=>m.id===missingId).restored_event='fixture';s.incomplete_units.find(u=>u.id===unitId).closed_at='2026-12-11';const x=s.ledger.positions.find(x=>x.id===pos.id);x.quantity+=1;x.incomplete-=1}
+    else if(p_action==='ledger_cannibalise')return {data:{saved:true},error:null};
+    else if(p_action==='edit_movement'){const event=s.ledger.events.find(e=>e.id===p.event_id);event.remark=p.remark;event.edit_revision=1;}
     else return {error:{message:'Unexpected fixture action'}};
     return {data:{saved:true},error:null}
    }})};
   },{s,part,key,id,missingId,unitId,pos});
   await page.addStyleTag({url:origin+'/keystock-v100.css'});await page.addScriptTag({url:origin+'/keystock-v100.js'});
   await page.evaluate(()=>{document.dispatchEvent(new Event('DOMContentLoaded'));document.querySelectorAll('.page.active').forEach(x=>x.classList.remove('active'));document.getElementById('keyStock').classList.add('active');return KeyStock.refresh()});
+  if(!process.env.KEYSUITE_TEST_V50202){
   await page.locator('[data-stock-detail="'+key+'"]').click();
   const critical=page.locator('[data-detail-section="critical"]'),component=page.locator('[data-component-availability="'+part.id+'"]');
   if(!await critical.evaluate(e=>e.open))await critical.locator('summary').first().click();
@@ -37,7 +47,8 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   const panel=component.locator('[data-spare-panel]'),form=panel.locator('form');
   await component.locator('[data-stock-spare="receive"]').first().click();
   await form.locator('[name="quantity"]').fill('5');await form.locator('[name="unit_cost_myr"]').fill('25');
-  await form.locator('[name="supplier_id"]').selectOption(s.suppliers[0].id);await form.locator('[name="location_id"]').selectOption(s.locations[0].id);
+  await form.locator('[name="supplier_id"]').selectOption(s.suppliers[0].id);await form.getByRole('textbox',{name:'Search location'}).click();
+  await form.getByRole('button',{name:s.locations[0].label,exact:true}).click();
   await form.locator('[type="checkbox"]').check();await form.locator('button[type="submit"],button.btn:not([type])').first().click();
   await page.waitForFunction(()=>qaCalls.length===1);await page.getByText('Saved successfully.',{exact:true}).waitFor();
   assert.match(await component.locator('summary').first().innerText(),/Separate spares: 5/);
@@ -68,6 +79,52 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   assert.equal(await movement.locator('[name="batch_date"]').inputValue(),s.ledger.lots.find(l=>l.id===pos.lot_id).received_on);
   assert.equal(await movement.locator('[name="available"]').inputValue(),String(pos.quantity+1-Number(pos.reserved)));
   console.log('PASS pump Selected Batch displays permanent number only; internal position UUID remains value; date and available fields populate');
+  } else {
+  await page.locator('#keyStock [data-tab="history"]').click();
+  const target=page.locator('tr').filter({has:page.locator('[data-edit-movement="'+receipt.id+'"]')});
+  assert.deepEqual(await page.locator('#stockHistoryTable thead th').allTextContents(),
+    ['Date','Model','Customer Name','Movement Type','Qty','Location','Status','Remark','Action']);
+  await target.getByText('Remark',{exact:true}).click();
+  await target.getByText('Fixture original remark',{exact:true}).waitFor();
+  await target.getByRole('button',{name:'Edit'}).click();
+  const editor=page.locator('#stockMovementEditPanel');
+  await editor.getByRole('heading',{name:'Edit Stock In'}).waitFor();
+  assert.equal(await editor.locator('[name="quantity"]').inputValue(),String(receipt.quantity));
+  assert.equal(await editor.locator('[name="remark"]').inputValue(),'Fixture original remark');
+  await editor.locator('[name="remark"]').fill('Corrected fixture remark');
+  await editor.getByRole('button',{name:'Save Changes'}).click();
+  await page.waitForFunction(()=>qaCalls.length===1);
+  const edit=await page.evaluate(()=>qaCalls.at(-1));
+  assert.equal(edit.p_action,'edit_movement');
+  assert.equal(edit.p_payload.event_id,receipt.id);
+  assert.equal(edit.p_payload.remark,'Corrected fixture remark');
+  assert(!('quantity' in edit.p_payload));
+  console.log('PASS Stock History columns, expandable remark, Stock In form and original-event remark save.');
+  await page.locator('#keyStock [data-tab="check"]').click();
+  await page.locator('[data-stock-detail="'+key+'"]').click();
+  const donorPart=s.parts.find(p=>p.label==='Impeller');
+  const group=page.locator('[data-detail-section="critical"]');
+  if(!await group.evaluate(e=>e.open))await group.locator('summary').first().click();
+  const impeller=page.locator('[data-component-availability="'+donorPart.id+'"]');
+  await impeller.locator('summary').first().click();
+  const donorControl=impeller.locator('[data-unit="'+unitId+'"]');
+  assert(await donorControl.count(),JSON.stringify(await impeller.locator('[data-stock-cannibalise]').evaluateAll(buttons=>buttons.map(b=>b.dataset))));
+  await donorControl.first().click();
+  const removal=page.locator('#stockMovementForm');
+  assert.equal(await removal.locator('[name="unit_id"]').inputValue(),unitId);
+  assert(await removal.locator('[data-component-id="'+donorPart.id+'"]').isChecked());
+  const casing=s.parts.find(p=>p.label==='Pump Casing');
+  await removal.locator('[data-component-id="'+casing.id+'"]').check();
+  assert.equal(await removal.locator('[data-component-id="'+part.id+'"]').count(),0);
+  await removal.locator('[name="purpose"]').selectOption('customer');
+  await removal.getByRole('button',{name:'Save Cannibalise Stock'}).click();
+  await page.waitForFunction(()=>qaCalls.length===2);
+  const remove=await page.evaluate(()=>qaCalls.at(-1));
+  assert.equal(remove.p_action,'ledger_cannibalise');
+  assert.equal(remove.p_payload.unit_id,unitId);
+  assert.deepEqual(remove.p_payload.parts.map(x=>x.part_id).sort(),[donorPart.id,casing.id].sort());
+  console.log('PASS component shortcut preselects the incomplete pump and submits two available parts together.');
+  }
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -5,8 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.01</title>
-  <script src="release-version.js?v=50201"></script>
+  <title>KeySuite V5.02.02</title>
+  <script src="release-version.js?v=50202"></script>
+  <script src="velocity-envelope.js?v=50202"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -709,7 +710,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.01</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.02</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -725,7 +726,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.01</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.02</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -751,7 +752,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.01</div>
+    <div class="suite-version">KeySuite V5.02.02</div>
   </aside>
 
   <main>
@@ -1720,16 +1721,16 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <span class="module-icon">BGF</span><h2>BGF</h2><p>Maintain BGF 350M, BGF 350E, BGF 400 and BGF 500 source prices from the supplied BGF reference.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="bPriceList">
-          <span class="module-icon">B</span><h2>B Series</h2><p>Maintain B Series source prices and rarity by currency.</p><span class="module-order">OPEN PRICE LIST</span>
+          <span class="module-icon">B</span><h2>B</h2><p>Maintain B source prices and rarity by currency.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="bcpPriceList">
-          <span class="module-icon">BCP</span><h2>BCP Series</h2><p>Maintain separate 1 Phase and 3 Phase source prices and rarity by speed and model.</p><span class="module-order">OPEN PRICE LIST</span>
+          <span class="module-icon">BCP</span><h2>BCP</h2><p>Maintain separate 1 Phase and 3 Phase source prices and rarity by speed and model.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="bgjPriceList">
           <span class="module-icon">BGJ</span><h2>BGJ Series</h2><p>Maintain independent BGJ source prices and rarity by material and currency.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="gPriceList">
-          <span class="module-icon">G</span><h2>G Series</h2><p>Manage separate M and T prices for the G close-coupled pumps.</p><span class="module-order">OPEN PRICE LIST</span>
+          <span class="module-icon">G</span><h2>G</h2><p>Manage separate M and T prices for the G close-coupled pumps.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="bsvPriceList"><span class="module-icon">BSV</span><h2>BSV</h2><p>Review BSV models and variant price status.</p><span class="module-order">OPEN PRICE LIST</span></button>
         <button type="button" class="key-module-card" data-go="bswPriceList"><span class="module-icon">BSW</span><h2>BSW</h2><p>Maintain the BSW V1.1 submersible pump catalogue and source-price status.</p><span class="module-order">OPEN PRICE LIST</span></button>
@@ -2035,7 +2036,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     </section>
 
     <section id="selectorG" class="page">
-      <div class="page-title-row"><div><h1>Selector · G Series</h1><div class="muted">Select a G close-coupled pump. A curve is shown only for G32-10-2.</div></div></div>
+      <div class="page-title-row"><div><h1>Selector · G</h1><div class="muted">Select a G close-coupled pump. A curve is shown only for G32-10-2.</div></div></div>
       <div class="card"><div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>Power</th><th>Phase</th><th>Suction × Discharge</th><th>Cost</th><th>Curve</th><th>Quote</th></tr></thead><tbody id="gSelectorRows"></tbody></table></div></div>
     </section>
     <section id="productB" class="page"></section>
@@ -2064,13 +2065,13 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       </div>
     </section>
     <section id="productG" class="page">
-      <div class="page-title-row"><div><h1>B.G.Reich · G Series</h1><div class="muted">Close-coupled pumps · M and T phase variants</div></div></div>
+      <div class="page-title-row"><div><h1>B.G.Reich · G</h1><div class="muted">Close-coupled pumps · M and T phase variants</div></div></div>
       <div class="card product-toolbar g-product-toolbar">
         <div><label for="gProductSearch">Model Search</label><input id="gProductSearch" placeholder="Example: G32-10-2"></div>
         <div><label for="gProductPhase">Supply</label><select id="gProductPhase"><option value="3Ph">3 Phase</option><option value="1Ph">1 Phase</option></select></div>
       </div>
       <div class="product-layout">
-        <div class="card"><h2>G Series</h2><div id="gProductGroups" class="product-series-list"></div></div>
+        <div class="card"><h2>G</h2><div id="gProductGroups" class="product-series-list"></div></div>
         <div class="card"><div class="page-title-row"><div><h2>G Models</h2><div id="gProductCount" class="muted"></div></div></div><div id="gProductGrid" class="product-model-grid"></div></div>
       </div>
       <p id="gQuoteMessage" role="status"></p>
@@ -2078,7 +2079,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     <section id="productGCurve" class="page"></section>
     <section id="gPriceList" class="page">
       <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
-      <div class="page-title-row"><div><h1>G Series Price List</h1><div class="muted">G workbook M and T columns remain separate. Source values are 0 until Owner sets prices.</div></div></div>
+      <div class="page-title-row"><div><h1>G Price List</h1><div class="muted">G workbook M and T columns remain separate. Source values are 0 until Owner sets prices.</div></div></div>
       <div id="gPriceListMessage" class="auth-message"></div>
             <details class="card pricelist-currency-panel">
         <summary>Currency &amp; Multipliers</summary>
@@ -2571,7 +2572,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50095"></script>
-<script src="v40407-role-authority.js?v=50201"></script>
+<script src="v40407-role-authority.js?v=50202"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
 <script src="assembly.js?v=50201-v22"></script>
@@ -2595,7 +2596,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="selector-es/es-data.js?v=50201-v22"></script>
 <script src="component-prices-v50011.js?v=50201-v22"></script>
 <script src="manual-price-v50011.js?v=50201"></script>
-<script src="product-family-registry-v50047.js?v=50119"></script>
+<script src="product-family-registry-v50047.js?v=50202"></script>
 <script src="pricing.js?v=50201-v22"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
@@ -2770,8 +2771,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
 <script src="v50051-version-lock.js?v=50071"></script>
-<link rel="stylesheet" href="keystock-v100.css?v=50201">
-<script src="keystock-v100.js?v=50201"></script>
+<link rel="stylesheet" href="keystock-v100.css?v=50202">
+<script src="keystock-v100.js?v=50202"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{

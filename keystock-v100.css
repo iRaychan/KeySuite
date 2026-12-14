@@ -338,3 +338,10 @@
 #keyStock .stock-location-picker .stock-dispatch-input input {min-width: 0; text-overflow: ellipsis; padding-right: 40px !important; background: #fff !important}
 #keyStock .stock-location-picker .stock-dispatch-input button[data-location-clear] {background: #b42318; color: #fff}
 #keyStock .stock-catalogue-sorting [draggable="true"] {cursor: grab}
+#stockHistoryTable th,#stockHistoryTable td {white-space:nowrap}
+#stockHistoryTable th:last-child,#stockHistoryTable td:last-child {text-align:right;width:1%}
+#stockHistoryTable .stock-history-remark summary {background:#d3b94a;color:#302602;font-weight:700;cursor:pointer;list-style:none}
+.stock-history-remark div {white-space:pre-wrap;max-width:24rem;padding:8px}
+.stock-inline-fields fieldset[aria-label="Parts Removed"] {display:grid;gap:8px;min-width:0;border:1px solid #c8d4e1;border-radius:8px;padding:8px}
+.stock-inline-fields fieldset[aria-label="Parts Removed"] label {display:flex;align-items:center;gap:8px}
+.stock-inline-fields fieldset[aria-label="Parts Removed"] input {width:auto;min-height:0}

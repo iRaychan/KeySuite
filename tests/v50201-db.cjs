@@ -26,6 +26,12 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
   const beforeAll=(await db.query("select id,variants from public.ks_products_es order by id")).rows;
   const beforeISO=(await db.query("select * from keystock.catalog() where family='ISO' order by key")).rows;
   await load(lookup('_v50201_es_and_stock'));
+  if(process.env.KEYSUITE_TEST_V50202){
+    await load('V41216_SELECTOR_DISPLAY_SETTINGS.sql');
+    await load('V41512_CHC_PRODUCT_DISPLAY_SETTINGS.sql');
+    await load('20261205162346_v50108_hsc_display_settings.sql');
+    await load(lookup('_v50202_preferences_and_components'));
+  }
   const afterAll=(await db.query("select id,variants from public.ks_products_es where model<>'ES 65-16H' order by id")).rows;
   assert.deepEqual(afterAll,beforeAll);
   assert.deepEqual((await db.query("select * from keystock.catalogue_before_v50201() where family='ISO' order by key")).rows,beforeISO);
@@ -85,6 +91,41 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
   assert.equal(cannibalise.customer,'Fixture Customer');
   assert.equal(cannibalise.customer_id,who);
   assert.equal(s.ledger.events.filter(e=>e.kind==='issue'&&e.item_key===so.key).length,2);
+  if(process.env.KEYSUITE_TEST_V50202){
+    const cover=await run('part_save',{series_key:'SO',label:'Fixture Casing Cover',units_per_pump:1,group_ids:[]});
+    const impeller=await run('part_save',{series_key:'SO',label:'Fixture Impeller',units_per_pump:1,group_ids:[]});
+    const donor=s.incomplete_units.find(unit=>unit.position_id===pos.id&&!unit.closed_at);
+    assert(donor);
+    const details=part=>({part_id:part.id,part_revision:1,part_quantity:1});
+    const cannibalise=(parts)=>run('ledger_cannibalise',{position_id:pos.id,source_configuration:pos.configuration_id,
+      source_location:secondLoc,batch_method:'manual',quantity:1,unit_id:donor.id,date:'2026-12-10',parts,purpose:'customer'});
+    await assert.rejects(cannibalise([details(cover),details(part)]),/already missing/);
+    await assert.rejects(cannibalise([details(cover),details(cover)]),/only once/);
+    const multi=await cannibalise([details(cover),details(impeller)]);
+    let updated=await state();
+    assert.equal(updated.incomplete_units.filter(unit=>unit.position_id===pos.id&&!unit.closed_at).length,1);
+    const removed=updated.missing_components.filter(record=>record.removed_event===multi.event_id);
+    assert.equal(removed.length,2);
+    assert(removed.every(record=>record.unit_id===donor.id));
+    assert.equal(Number(updated.ledger.positions.find(p=>p.id===pos.id)?.quantity||0),0);
+    const restore=record=>run('ledger_restore_parts',{missing_id:record.id,part_id:record.part_id,
+      specifications:record.specifications,quantity:record.quantity,replacement_reference:'FIXTURE',
+      reason:'Valid replacement fitted',date:'2026-12-11'});
+    await restore(removed[0]);
+    updated=await state();
+    assert(!updated.incomplete_units.find(unit=>unit.id===donor.id)?.closed_at);
+    assert.equal(Number(updated.ledger.positions.find(p=>p.id===pos.id)?.quantity||0),0);
+    await restore(removed[1]);
+    const remaining=(await state()).missing_components.find(record=>record.unit_id===donor.id&&!record.restored_event);
+    assert(remaining);
+    await restore(remaining);
+    updated=await state();
+    assert(updated.incomplete_units.find(unit=>unit.id===donor.id)?.closed_at);
+    assert.equal(Number(updated.ledger.positions.find(p=>p.id===pos.id)?.quantity),1);
+    await assert.rejects(restore(remaining),/outstanding missing quantity|no longer missing/);
+    console.log('PASS additional and multiple removals, atomic validation, individual restorations, and restoration of original stock quantity.');
+
+  }
   const delivery=s.ledger.events.find(e=>e.kind==='issue'&&e.item_key===so.key&&e.serials.includes('repeat'));
   await run('ledger_return',{movement_id:delivery.id,location_id:loc,quantity:1,date:'2026-12-11',
     reason:'Fixture return',reference:'SO-RETURN',serials:['repeat']});
@@ -114,9 +155,23 @@ const migrations=path.join(__dirname,'../supabase/migrations'),migration='202612
   const writeOff=s.ledger.events.find(e=>e.kind==='write_off'&&e.source_id===source.id);
   await run('edit_movement',{event_id:writeOff.id,revision:0,quantity:2});
   assert.equal(Number((await state()).ledger.positions.find(p=>p.id===source.id).quantity),1);
+  if(process.env.KEYSUITE_TEST_V50202){
+    await run('ledger_reserve',{configuration_id:source.configuration_id,position_id:source.id,quantity:1,
+      date:'2026-12-12',customer_name:'Fixture Customer',reference:'Original reservation',serials:[]});
+    const original=(await state()).ledger.events.find(event=>event.kind==='reserve'&&event.reference==='Original reservation');
+    assert(original);
+    await run('edit_movement',{event_id:original.id,revision:0,remark:'Edited reservation',po_no:'PO-22'});
+    const saved=await state();
+    assert.equal(saved.ledger.events.find(event=>event.id===original.id).remark,'Edited reservation');
+    const reservation=saved.ledger.reservations.find(row=>row.id===original.reservation_id);
+    assert.equal(reservation.po_no,'PO-22');
+    assert.equal(reservation.remark,'Edited reservation');
+    assert.equal(Number(reservation.quantity),1);
+    assert.equal(Number(saved.ledger.positions.find(p=>p.id===source.id).quantity),1);
+  }
   await db.exec('reset role');
   const audit=(await db.query("select detail from keystock.audit where action='movement_edited'")).rows;
-  assert.equal(audit.length,7);
+  assert.equal(audit.length,process.env.KEYSUITE_TEST_V50202?8:7);
   assert(audit.every(entry=>entry.detail.before.id===entry.detail.after.id));
   await as(db,'viewer','test-links');
   await assert.rejects(run('edit_movement',{event_id:issues[0].id,revision:1,remark:'unauthorised'}),/permission required|Access denied/);

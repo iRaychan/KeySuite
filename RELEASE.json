@@ -1,7 +1,7 @@
 {
-  "version": "5.02.01",
-  "baseline": "5.02.00",
-  "upgrade_supported_from": "5.02.00",
+  "version": "5.02.02",
+  "baseline": "5.02.01",
+  "upgrade_supported_from": "5.02.01",
   "release_status": "local_review_candidate",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
@@ -20,6 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "V5.02.02 corrects SO route authorization, pump chart rendering and preferences, Stock History editing and layout, and multi-component cannibalisation.",
     "V5.02.01 updates the shared catalogue order, ISO and SO price grids, ES variant presentation, all four velocity plots, Stock Out serial traceability and cannibalisation contact details.",
     "ES V2.2 engineering with independent head/flow exponents, exact variant selection, and the approved ES 100-32G A+F correction to 666 mm. Velocity envelope for ES, ISO and HSC.",
     "ISO identity display and shared catalogue ordering. BGJ and central stock catalogue integration.",
@@ -36,13 +37,12 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50201-v22",
+  "asset_revision": "50202",
   "new_database_migrations": [
-    "20261212091022_v50120_catalogue_order.sql",
-    "20261214143000_v50201_es_and_stock.sql"
+    "20261214150000_v50202_preferences_and_components.sql"
   ],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.01_RELEASE_REVIEW.md"
+    "report": "KeySuite_V5.02.02_RELEASE_REVIEW.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

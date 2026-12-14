@@ -281,7 +281,24 @@ function ensurePdfItemInput(){
 
 function ensureUi(){const box=$('ksDashboardDutyFinder');if(!box)return false;if(!canQuick()){box.style.display='none';return true}box.style.display='';ensurePdfItemInput();removeMaterialControls();$('ks405QuickEnhanced')?.remove();$('ks405QuickEnhancedLocked')?.remove();
 // V4.25.14: Check Pumps stays directly below Head; Brand / Series Settings is inserted immediately after it before its controls are bound.
-let checkRow=$('ks42513CheckRow');if(!checkRow){checkRow=document.createElement('div');checkRow.id='ks42513CheckRow';checkRow.className='ks42513-check-row';const headRow=$('ksDashHead')?.closest?.('.ks-duty-row');if(headRow)headRow.insertAdjacentElement('afterend',checkRow);else{const actions=box.querySelector('.ks-duty-actions');box.insertBefore(checkRow,actions||box.firstChild)}}const checkButton=$('ksDashSelect');if(checkButton&&checkButton.parentElement!==checkRow)checkRow.appendChild(checkButton);
+let checkRow=$('ks42513CheckRow');if(!checkRow){checkRow=document.createElement('div');checkRow.id='ks42513CheckRow';checkRow.className='ks42513-check-row';const headRow=$('ksDashHead')?.closest?.('.ks-duty-row');if(headRow)headRow.insertAdjacentElement('afterend',checkRow);else{const actions=box.querySelector('.ks-duty-actions');box.insertBefore(checkRow,actions||box.firstChild)}}const headUnit=$('ksDashHeadUnit');
+if (headUnit && !$('ksQuickVelocityLimit')) {
+  const label=document.createElement('label');
+  label.className='ks39442-check-label';
+  headUnit.parentElement.style.gridTemplateColumns='minmax(45px,82px) minmax(65px,150px) minmax(60px,150px) max-content';
+  headUnit.parentElement.style.maxWidth='none';
+  label.style.gridColumn='4';
+  label.innerHTML='<input type="checkbox" id="ksQuickVelocityLimit"> Velocity Limit';
+  headUnit.after(label);
+  window.KeySuiteVelocityEnvelope.bind(label.firstElementChild,()=>{
+    cancelPending();
+    state.results={};
+    $('ksV39442Results')?.replaceChildren();
+    const status=$('ksDutyStatus');
+    if(status)status.textContent='Press Check Pumps to update results.';
+  });
+}
+const checkButton=$('ksDashSelect');if(checkButton&&checkButton.parentElement!==checkRow)checkRow.appendChild(checkButton);
 let coldLabel=$('ks42704ColdLabel');if(!coldLabel){coldLabel=document.createElement('label');coldLabel.id='ks42704ColdLabel';coldLabel.className='ks42704-cold-inline';coldLabel.title='Include suitable pump models without a filled price';coldLabel.innerHTML='<input type="checkbox" id="ks42704IncludeCold"><span>Cold Item</span>';checkRow.appendChild(coldLabel)}const coldCheck=$('ks42704IncludeCold');if(coldCheck)coldCheck.checked=state.includeColdItems;
 let d=$('ks39442Pref');if(!d){d=document.createElement('details');d.id='ks39442Pref';d.className='ks39442-pref';d.open=false;d.dataset.ksInitialCollapsed='1';d.innerHTML='<summary>Brand / Series Settings</summary><div class="ks39442-pref-body"><div id="ks39442PrefHint" class="muted" style="font-size:11px;margin:2px 0 8px">No customer selected: showing only Brand / Series assigned to this user.</div><div class="ks39442-pref-actions"><button class="btn secondary" type="button" id="ks39442All">Select All Allowed</button><button class="btn secondary" type="button" id="ks39442None">Clear All</button><button class="btn" type="button" id="ks39442Save">Save Preference</button></div><div id="ks39442PrefGrid" class="ks39442-pref-grid"></div></div>';checkRow.insertAdjacentElement('afterend',d);d.querySelector('#ks39442All').onclick=()=>{d.querySelectorAll('input[data-pref-key]').forEach(x=>x.checked=true);syncAllBrandMasters()};d.querySelector('#ks39442None').onclick=()=>{d.querySelectorAll('input[data-pref-key]').forEach(x=>x.checked=false);syncAllBrandMasters()};d.querySelector('#ks39442Save').onclick=savePreference}
 if(checkRow.nextElementSibling!==d)checkRow.insertAdjacentElement('afterend',d);

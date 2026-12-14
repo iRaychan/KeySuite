@@ -20,6 +20,10 @@ html.macos-safari .es-top-options.velocity-options,
 }
 .velocity-options select, .velocity-options .bare-check {height: 36px; min-height: 36px}
 .velocity-options .bare-check {width: 100%}
+#headUnitRow:has(.velocity-check) {grid-template-columns:minmax(56px,1fr) auto max-content}
+#headUnitRow .velocity-check {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;margin:0;font-size:12px}
+#headUnitRow .velocity-check input {width:auto;min-height:0;margin:0}
+@media(max-width:460px){#headUnitRow .velocity-check{grid-column:1/-1}}
 .velocity-options-toggle {
   grid-column: 1 / -1;
   justify-self: center;

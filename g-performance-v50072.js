@@ -149,7 +149,7 @@
   function mount(){
     const page=$('productGCurve');
     page.innerHTML=`<div class="page-title-row g-page-title"><h2 id="gCurveHeading"></h2><button class="btn secondary" type="button" data-g-back>← Back</button></div>
-      <header class="g-engineering-header"><img src="selector-bgf/bgreich-logo.png" alt="B.G.REICH"><div><h2>G Series</h2><small class="muted">Database Version: 261113-V1.0</small></div>
+      <header class="g-engineering-header"><img src="selector-bgf/bgreich-logo.png" alt="B.G.REICH"><div><h2>G</h2><small class="muted">Database Version: 261113-V1.0</small></div>
         <div class="g-header-actions"><button class="btn keysuite-cost-button" data-g-cost>Cost</button><button class="btn g-pdf-button" data-g-pdf>PDF</button><button class="btn action-assembly" data-g-assembly>Assembly</button><button class="btn action-quote" data-g-quote>Quote</button></div>
       </header>
       <div class="g-engineering-body">
