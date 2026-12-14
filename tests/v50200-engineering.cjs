@@ -11,10 +11,17 @@ const hsc=window.KeySuiteHscData;
 const near=(actual,expected,tolerance=1e-8)=>assert.ok(Math.abs(actual-expected)<tolerance,`${actual} != ${expected}`);
 const find=(model,rpm)=>es.pumps.find(pump=>pump.model===model&&pump.rpm===rpm);
 
-assert.equal(es.pumps.filter(pump=>pump.pole===2).length,38);
-assert.equal(es.pumps.filter(pump=>pump.pole===4).length,42);
-assert.equal(new Set(es.pumps.map(pump=>pump.model)).size,56);
-assert.equal(new Set(es.pumps.map(pump=>pump.id)).size,80);
+assert.equal(es.pumps.filter(pump=>pump.pole===2).length,39);
+assert.equal(es.pumps.filter(pump=>pump.pole===4).length,43);
+assert.equal(new Set(es.pumps.map(pump=>pump.model)).size,57);
+assert.equal(new Set(es.pumps.map(pump=>pump.id)).size,82);
+for(const rpm of [1450,2900]){
+  const {id:baseId,model:baseName,...base}=find('65-16',rpm);
+  const {id:variantId,model:variantName,...variant}=find('65-16H',rpm);
+  assert.notEqual(baseId,variantId);
+  assert.notEqual(baseName,variantName);
+  assert.deepEqual(variant,base);
+}
 for(const variant of ['100-32','100-32H','100-32G']){
   assert.deepEqual(find(variant,2900).npsh_m,[2.3,2.4,2.5,2.6,2.6,2.6,2.6,2.7,2.8,3,3.2,3.5,4,5.5,5.5,5.5,5.5,5.5,5.5,5.5]);
 }

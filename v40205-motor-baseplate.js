@@ -108,7 +108,7 @@
 
   function lookupEsPump(model){
     var key=normalizeEsModel(model);
-    var r=D.es.dimensions[key];
+    var r=D.es.dimensions[key==='65-16H'?'65-16':key];
     if(!r) return {available:false,code:'ES_MODEL_NOT_AVAILABLE',message:'ES model '+str(model)+' is not in ES Dimension master.',model:key};
     var out=clone(r); out.available=true; out.model='ES '+key; out.masterModel=key; out.source=D.generatedFrom.es;
     return out;
@@ -227,7 +227,7 @@
   }
   function isEsLike(input){
     var m=str(input&&input.model);
-    return !!m && (normalizeEsModel(m) in D.es.dimensions);
+    return !!m && (normalizeEsModel(m)==='65-16H'||normalizeEsModel(m) in D.es.dimensions);
   }
   function toPumpData(result){
     if(!result||!result.available) return null;

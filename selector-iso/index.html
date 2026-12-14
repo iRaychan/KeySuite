@@ -4,7 +4,7 @@
 <head>
 <script src="../operating-speed.js?v=50084"></script>
 <script src="../catalogue-order-v50120.js"></script>
-<script src="../es-configuration-order.js?v=50200"></script>
+<script src="../es-configuration-order.js?v=50201"></script>
 <meta charset="utf-8">
 <script defer src="../technical-pdf.js?v=50059"></script>
 <script src="../power-curve.js?v=42872"></script>
@@ -158,8 +158,8 @@ html.macos-safari .grid2{width:100%;max-width:100%;grid-template-columns:minmax(
 <script src="../iso-products-v50011.js"></script>
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
 <script src="../v40205-motor-baseplate.js?v=50112"></script>
-<script src="../velocity-envelope.js?v=50200"></script>
-<script src="es-core.js?v=50200"></script>
+<script src="../velocity-envelope.js?v=50201"></script>
+<script src="es-core.js?v=50201"></script>
 <script src="../engine-catalogue.js?v=50112"></script>
 <script src="../engine-selector.js?v=50112"></script>
 <script>
@@ -186,7 +186,8 @@ var lastMechanicalSealMaterial='Carbon Ceramic';
 function sealType(){return String($('sealType')&&$('sealType').value||'Mechanical Seal')}
 function sealMaterial(){return String($('sealMaterial')&&$('sealMaterial').value||'Carbon Ceramic')}
 function normalizeMaterialUi(raw){raw=String(raw||'').trim();return raw.replace(/\s*\/\s*(MS|GP)\s*$/i,'').trim()||'CI / SS / SS'}
-const syncIsoConfiguration=window.KeySuiteESConfigurationOrder?.mount($('material'),$('sealType'),'ISO',[...new Set(window.KEYSUITE_ISO_PRODUCTS.flatMap(p=>p.variants.map(v=>v.material)))]);
+const syncIsoConfiguration=window.KeySuiteESConfigurationOrder?.mount($('material'),$('sealType'),'ISO',
+ ['CI / SS / SS / MS','CI / SS / SS / GP','CI / CI / SS / MS','CI / CI / SS / GP','SS304','SS316','Duplex 2205','Duplex 2507']);
 function materialPricingKey(){var raw=String($('material')&&$('material').value||'CI / SS / SS');if(/^(SS30[46]|Duplex (2205|2507))$/i.test(raw))return raw;return raw+' / '+(sealType()==='Gland Packing'?'GP':'MS')}
 function sealMaterialAbbrev(v){v=String(v||'');if(v==='Silicon Carbide')return 'SiC SiC';if(v==='Tungsten')return 'TC TC';return ''}
 function shaftSealDisplay(){if(sealType()==='Gland Packing')return 'Gland Packing';var mat=sealMaterial();return mat==='Carbon Ceramic'?'Mechanical Seal':'Mech Seal ('+sealMaterialAbbrev(mat)+')'}
@@ -400,6 +401,14 @@ function chartBundle(r,screen,scope){scope=scope||'screen';var cfg=displayConfig
   function metricPoints(metric,totalPower){if(!cfg.showDuty||(scope==='pdf'&&!!$('pdfHideDuty')&&$('pdfHideDuty').checked))return [];return (r.dutyPoints||[]).map(function(d,i){return {x:d.totalFlowLps*3.6,y:d.performance[metric]*(totalPower?d.pumps:1),label:d.label,color:palette[i%palette.length],radius:5}})}
   var powerInHp=scope==='pdf',powerScale=powerInHp?(1/0.746):1;
   var effSeries=metricSeries('efficiencyPct',6,false),powerFit=curveFitFor(r,r.impellerMm,r.speedRatio,'shaftKw',3),powerSmooth=esPowerSmoothFit(powerFit),powerSeries=powerSmooth?[{fn:function(q){return esPowerSmoothValue(powerSmooth,q)},min:0,max:powerSmooth.max,label:'',color:'#1264a3',width:3,opacity:1,xScale:1,yScale:1,dash:''}].concat(cfg.pumpCounts.map(function(n){return {fn:function(q){var perPump=esPowerSmoothValue(powerSmooth,q/n);return Number.isFinite(perPump)?perPump*n:null},min:0,max:powerSmooth.max*n,label:n+'P Total',color:'#5c7d91',width:1.8,opacity:.78,xScale:1,yScale:1,dash:'7 4'}})):metricSeries('shaftKw',3,true),npsSeries=metricSeries('npshrM',3,false),effPts=metricPoints('efficiencyPct',false),pwrPts=metricPoints('shaftKw',true),npsPts=metricPoints('npshrM',false);
+  var metricEndpoint=headCurveSeries(r,r.impellerMm,r.speedRatio,{}).allowedMax;
+  function splitMetrics(list){return list.flatMap(function(series,i){
+    var n=i===0?1:cfg.pumpCounts[i-1];
+    return window.KeySuiteVelocityEnvelope.split(Object.assign({},series,{
+      min:seriesMin(series),max:seriesMax(series),allowedMax:metricEndpoint*n
+    }));
+  });}
+  effSeries=splitMetrics(effSeries);powerSeries=splitMetrics(powerSeries);npsSeries=splitMetrics(npsSeries);
   if(powerInHp){powerSeries.forEach(function(s){s.yScale=(s.yScale||1)*powerScale});pwrPts.forEach(function(p){p.y*=powerScale})}
   if(scope==='pdf'){[effSeries,powerSeries,npsSeries].forEach(function(list){list.forEach(function(ser){ser.width=1.8})})}
   // B4.06.10: auxiliary charts show the operating value, never D1/BEP text. Whole numbers have no .0; otherwise max 1 decimal.
@@ -579,6 +588,6 @@ if(new URLSearchParams(location.search).get('product')==='1'){var productRun=$('
 })();
 </script>
 <style>.es-top-options,html.macos-safari .es-top-options{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.es-top-options,html.macos-safari .es-top-options{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
-<link rel="stylesheet" href="../velocity-envelope.css?v=50200">
+<link rel="stylesheet" href="../velocity-envelope.css?v=50201">
 
 </body></html>

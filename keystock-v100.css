@@ -325,13 +325,16 @@
 .stock-catalogue-sort-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
 .stock-catalogue-sort-panels ol{padding-inline-start:1.6rem;max-height:22rem;overflow:auto}
 .stock-catalogue-sort-panels li{margin-bottom:.3rem}
-.stock-catalogue-sort-panels li span{display:inline-block;margin-inline-end:.5rem}
-.stock-catalogue-sort-panels li button{padding:.25rem .5rem;margin-inline-end:.2rem}
+.stock-catalogue-sort-panels li span{display:inline-block;width:calc(100% - 5.2rem);white-space:nowrap;vertical-align:middle}
+#keyStock .stock-catalogue-sort-panels li{white-space:nowrap}
+#keyStock .stock-catalogue-sort-panels li button[data-order-step]{padding:0;width:2.2rem;height:2.2rem;margin-inline-start:.3rem;color:#fff}
+#keyStock .stock-catalogue-sort-panels li button[data-order-step="-1"]{background:#15803d}
+#keyStock .stock-catalogue-sort-panels li button[data-order-step="1"]{background:#b42318}
+#keyStock .stock-catalogue-sort-panels li button[data-order-step]:disabled{opacity:.4}
 
 #keyStock .stock-location-picker {min-width: 0; width: 100%}
 #keyStock .stock-location-picker select[hidden] {display: none}
 #keyStock .stock-location-picker .stock-dispatch-input {min-height: var(--stock-control-height, 38px)}
-#keyStock .stock-location-picker .stock-dispatch-input input {min-width: 0; text-overflow: ellipsis; padding-right: 76px !important; background: #fff !important}
-#keyStock .stock-location-picker .stock-dispatch-input button[data-location-list] {right: 40px !important; background: #e1e8ef; color: #172335}
+#keyStock .stock-location-picker .stock-dispatch-input input {min-width: 0; text-overflow: ellipsis; padding-right: 40px !important; background: #fff !important}
 #keyStock .stock-location-picker .stock-dispatch-input button[data-location-clear] {background: #b42318; color: #fff}
 #keyStock .stock-catalogue-sorting [draggable="true"] {cursor: grab}

@@ -1,5 +1,10 @@
 (function(root,factory){
   var data=factory();
+  // The approved 65-16H engineering is identical to 65-16 at both speeds.
+  data.pumps=data.pumps.flatMap(function(pump){
+    if(pump.model!=='65-16')return [pump];
+    return [pump,Object.assign({},pump,{model:'65-16H',id:pump.id.replace('65-16','65-16H').toLowerCase()})];
+  });
   if(typeof module==='object'&&module.exports){module.exports=data;}
   else{root.ES_SELECTOR_DB=data;}
 })(typeof globalThis!=='undefined'?globalThis:this,function(){

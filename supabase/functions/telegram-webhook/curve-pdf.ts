@@ -818,12 +818,18 @@ export async function generateCurvePdf(family:string,q:number,h:number,dutyText:
     if(dutyPoints.some((point:any)=>point.flow_m3h>limit+1e-8))warning='One or more requested duty points exceed the allowable discharge flow. Curve shown for reference.';
   }
   const xLabel='Flow (m³/hr)';
+  const metricLimit=fam==='ES'&&selectedEs
+    ? (globalThis as any).ESCore.allowableFlow(selectedEs.pump,impellerMm,Number(selectedEs.result.speedRatio||1))*3.6
+    : Infinity;
+  const metricEnvelope=(points:XY[])=>Number.isFinite(metricLimit)
+    ? splitEsHeadCurve({points,color:BLUE,width:PDF_CURVE_WIDTH_PT},metricLimit)
+    : undefined;
   const chartDuties=(points:XY[],head=false)=>dutyPoints.map((p:any,i:number)=>({point:{x:p.flow_m3h,y:head?p.head_m:interpolate(points,p.flow_m3h)},label:`D${i+1}`})).filter((d:any)=>finite(d.point.x)&&finite(d.point.y));
   const charts:ChartSpec[]=[
     {yLabel:'Head (m)',points:headPoints,series:headEnvelope,duty:{x:q,y:h},duties:chartDuties(headPoints,true),bep,bepLabel:'BEP',xLabel,dutyLabel:''},
-    {yLabel:'Efficiency (%)',points:effPoints,duty:{x:q,y:eff},duties:chartDuties(effPoints),xLabel,yMax:100,dutyLabel:`${fmt(eff,1)}%`},
-    {yLabel:fam==='ES'?'Total Power (HP)':'Power (HP)',points:powerPoints,duty:{x:q,y:brakeHp},duties:chartDuties(powerPoints),xLabel,dutyLabel:`${fmt(brakeHp,1)} HP`},
-    {yLabel:fam==='ES'?'NPSH (m)':'NPSHr (m)',points:npsPoints,duty:{x:q,y:npsh},duties:chartDuties(npsPoints),xLabel,dutyLabel:`${fmt(npsh,1)} Mtr`}
+    {yLabel:'Efficiency (%)',points:effPoints,series:metricEnvelope(effPoints),duty:{x:q,y:eff},duties:chartDuties(effPoints),xLabel,yMax:100,dutyLabel:`${fmt(eff,1)}%`},
+    {yLabel:fam==='ES'?'Total Power (HP)':'Power (HP)',points:powerPoints,series:metricEnvelope(powerPoints),duty:{x:q,y:brakeHp},duties:chartDuties(powerPoints),xLabel,dutyLabel:`${fmt(brakeHp,1)} HP`},
+    {yLabel:fam==='ES'?'NPSH (m)':'NPSHr (m)',points:npsPoints,series:metricEnvelope(npsPoints),duty:{x:q,y:npsh},duties:chartDuties(npsPoints),xLabel,dutyLabel:`${fmt(npsh,1)} Mtr`}
   ];
   const pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
   const font={regular,bold};

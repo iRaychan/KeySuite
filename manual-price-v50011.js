@@ -22,6 +22,10 @@
       // The BOM slot and associated pump brand are not the Engine's price-access identity.
       brand=s.v391_brand_id||item.commercialIdentity?.brandId||window.KeySuiteEngine?.catalogueBrandId?.();
     }
+    if(actual==='SO'){
+      group='ISO';
+      brand=brand||window.KeySuiteV391?.defaultPricingBrand?.('ISO');
+    }
     return {brand,group};
   }
   async function authorized(item,customerId){
@@ -69,6 +73,7 @@
     dialog.style.cssText='max-width:620px;width:90%;border:0;border-radius:16px;padding:24px';
     dialog.innerHTML='<form><h2>Enter selling price</h2><p class="reason"></p><pre style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre><label>Unit selling price (MYR)<input name="price" type="number" min="0.01" step="0.01" required placeholder="Enter price" style="display:block;width:100%;margin:12px 0"></label><p>This price will remain unchanged when categories or price lists refresh.</p><button class="btn" type="submit">Add to quotation</button> <button class="btn secondary" type="button">Cancel</button></form>';
     dialog.querySelector('.reason').textContent=reason;
+    if(options.addToAssembly)dialog.querySelector('[type=submit]').textContent='Add to Assembly';
     dialog.querySelector('pre').textContent=[item.model,item.description].filter(Boolean).join('\n');
     document.body.appendChild(dialog);
     return new Promise(resolve=>{
@@ -90,10 +95,11 @@
           if(dialog.open)dialog.close();return;
         }
         if(!dialog.open)return;
-        result=app.addExternalQuoteItem({...item,unitPrice:price,pricingSource:{...(item.pricingSource||{}),
+        const priced={...item,unitPrice:price,pricingSource:{...(item.pricingSource||{}),
           product_family:item.pricingSource?.product_family||item.productFamily||'MANUAL',
-          manual_override:true,manual_price_reason:reason,calculated_price:price}});
-        if(result)app.showPage('quotation');
+          manual_override:true,manual_price_reason:reason,calculated_price:price}};
+        result=options.addToAssembly?await options.addToAssembly(priced):app.addExternalQuoteItem(priced);
+        if(result&&!options.addToAssembly)app.showPage('quotation');
         dialog.close();
       };
       dialog.showModal();dialog.querySelector('input').focus();

@@ -925,6 +925,7 @@
       {label:'G',family:'G',productGroup:'G',page:'productG'},
       {label:'HSC',family:'HSC',productGroup:'HSC',page:'productHSC'},
       {label:'ISO',family:'ISO',page:'productIso'},
+      {label:'SO',family:'SO',page:'productSo'},
       {label:'Motor',family:'MOTOR',page:'productMotor'}
     ],
     'keylargo':[{label:'Baseplate',family:'BASEPLATE',page:'productBaseplate'},{label:'Coupling',family:'COUPLING',page:'productCoupling'},{label:'KeyPLC Panel',family:'KEYPLC',page:'productKeyplc'},{label:'Manifold',family:'MANIFOLD',page:'productManifold'}]
@@ -936,7 +937,7 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
     if(built)return built.map(f=>{

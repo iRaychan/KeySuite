@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.00</title>
-  <script src="release-version.js?v=50200"></script>
+  <title>KeySuite V5.02.01</title>
+  <script src="release-version.js?v=50201"></script>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{--navy:#17365d;--blue:#2f75b5;--light:#eef3f8;--line:#cbd5e1;--text:#172033;--muted:#64748b;--ok:#15803d}
@@ -709,7 +709,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.00</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.01</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -725,7 +725,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.00</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.01</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -751,7 +751,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.00</div>
+    <div class="suite-version">KeySuite V5.02.01</div>
   </aside>
 
   <main>
@@ -1182,6 +1182,12 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <iframe id="productIsoSelectorFrame" src="about:blank" data-src="selector-iso/index.html?product=1&amp;v=50119" title="ISO Product Curve" style="display:none"></iframe>
     </section>
     <section id="selectorIso" class="page"><h1>ISO Selection</h1><iframe id="selectorIsoFrame" src="about:blank" data-src="selector-iso/index.html?v=50119" title="ISO Selection" style="width:100%;height:2600px;border:0;display:block"></iframe></section>
+    <section id="productSo" class="page">
+      <div class="page-title-row"><div><h1>Product · SO</h1><div class="muted">B.G.Reich Semi-Open Pump products.</div></div></div>
+      <div class="card es-product-toolbar iso-product-toolbar"><div><label>Material</label><select id="soMaterial"></select></div><div><label>Seal Type</label><select id="soSealType"><option>Mechanical Seal</option><option>Gland Packing</option></select></div><div><label>Seal Material</label><select id="soSeal"><option value="Carbon Ceramic">Carbon Ceramic</option><option value="Silicon Carbide">Silicon Carbide</option><option value="Tungsten">Tungsten</option><option value="Graphite">Graphite</option></select></div><div><label>Elastomer</label><select id="soElastomer"><option>Viton</option><option>EPDM</option><option>NBR</option></select></div></div>
+      <div class="page-title-row" style="margin:16px 0 0"><div><h2 style="margin:0">SO Models</h2></div><div class="price-list-search"><label>Search Model</label><input id="soSearch" placeholder="Example: SO 50-32-160"></div></div>
+      <div class="product-layout es-product-layout iso-product-layout"><div class="card"><h2>SO Series</h2><div id="soProductSeriesList" class="product-series-list"></div></div><div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="soProductSeriesTitle" style="margin:0">SO Models</h2><div id="soProductCount" class="muted"></div></div></div><div id="soProducts" class="product-model-grid"></div></div></div>
+    </section>
     <section id="isoPriceList" class="page">
       <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
       <div class="page-title-row"><div><h1>ISO Price List</h1><div class="muted">Maintain independent ISO source prices by material, selected currency and rarity.</div></div></div>
@@ -1198,7 +1204,26 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         </div>
       </details>
       <div class="card" style="margin-top:16px"><div class="page-title-row"><div><h2 style="margin:0">ISO Models</h2><div id="isoPriceListCount" class="muted"></div></div><div class="price-list-search"><label for="isoPriceSearch">Search Model</label><input id="isoPriceSearch" placeholder="Example: 100-80-160"></div></div>
-        <div class="table-wrap" style="max-height:680px"><table class="pricelist-table"><thead><tr><th>Model</th><th>Rarity</th><th>Material Selection</th><th>Selected Currency Price</th><th></th></tr></thead><tbody id="isoPriceRows"></tbody></table></div>
+        <div id="isoPriceTopScroll" class="es-price-top-scroll" aria-label="ISO price list top horizontal scrollbar"><div class="es-price-top-scroll-inner"></div></div>
+        <div id="isoPriceTableWrap" class="table-wrap configuration-price-wrap"><table class="pricelist-table configuration-price-table"><thead></thead><tbody id="isoPriceRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="soPriceList" class="page">
+      <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
+      <div class="page-title-row"><div><h1>SO Price List</h1><div class="muted">Maintain independent SO source prices by material, selected currency and rarity.</div></div></div>
+      <div id="soPriceListMessage" class="auth-message"></div>
+      <details class="card pricelist-currency-panel">
+        <summary>Currency &amp; Multipliers</summary>
+        <div class="pricelist-currency-panel-body">
+          <div class="pricelist-settings">
+            <div class="pricelist-currency-setting"><label>Currency Selection</label><select id="soPriceCurrency"><option value="USD">USD</option><option value="RMB">RMB</option><option value="MYR">MYR</option></select><div class="multiplier-hold-feedback">&nbsp;</div></div>
+          </div>
+          <div class="pricelist-note" style="margin-top:12px">Select USD, RMB or MYR to edit one source price per material. Each SO material keeps its own saved price.</div>
+        </div>
+      </details>
+      <div class="card" style="margin-top:16px"><div class="page-title-row"><div><h2 style="margin:0">SO Models</h2><div id="soPriceListCount" class="muted"></div></div><div class="price-list-search"><label for="soPriceSearch">Search Model</label><input id="soPriceSearch" placeholder="Example: 100-80-160"></div></div>
+        <div id="soPriceTopScroll" class="es-price-top-scroll" aria-label="SO price list top horizontal scrollbar"><div class="es-price-top-scroll-inner"></div></div>
+        <div id="soPriceTableWrap" class="table-wrap configuration-price-wrap"><table class="pricelist-table configuration-price-table"><thead></thead><tbody id="soPriceRows"></tbody></table></div>
       </div>
     </section>
     <section id="productEs" class="page">
@@ -1709,6 +1734,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <button type="button" class="key-module-card" data-go="bsvPriceList"><span class="module-icon">BSV</span><h2>BSV</h2><p>Review BSV models and variant price status.</p><span class="module-order">OPEN PRICE LIST</span></button>
         <button type="button" class="key-module-card" data-go="bswPriceList"><span class="module-icon">BSW</span><h2>BSW</h2><p>Maintain the BSW V1.1 submersible pump catalogue and source-price status.</p><span class="module-order">OPEN PRICE LIST</span></button>
         <button type="button" class="key-module-card" data-go="isoPriceList"><span class="module-icon">ISO</span><h2>ISO End Suction</h2><p>Maintain independent ISO source prices by material, currency and rarity.</p><span class="module-order">OPEN PRICE LIST</span></button>
+        <button type="button" class="key-module-card" data-go="soPriceList"><span class="module-icon">SO</span><h2>SO Semi-Open Pump</h2><p>Maintain independent SO source prices by material, currency and rarity.</p><span class="module-order">OPEN PRICE LIST</span></button>
         <button type="button" class="key-module-card" data-go="esPriceList">
           <span class="module-icon">ES</span><h2>End Suction</h2><p>Maintain B.G.Reich ES source prices by material construction.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -2545,10 +2571,10 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50095"></script>
-<script src="v40407-role-authority.js?v=50119"></script>
+<script src="v40407-role-authority.js?v=50201"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
-<script src="assembly.js?v=50200-v22"></script>
+<script src="assembly.js?v=50201-v22"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2562,26 +2588,26 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="quotation-history-v50087.js?v=50087"></script>
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50119"></script>
-<script src="app.js?v=50200-v22"></script>
-<script src="catalogue-order-v50120.js"></script>
+<script src="app.js?v=50201-v22"></script>
+<script src="catalogue-order-v50120.js?v=50201"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
-<script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50120"></script>
-<script src="selector-es/es-data.js?v=50200-v22"></script>
-<script src="component-prices-v50011.js?v=50200-v22"></script>
-<script src="manual-price-v50011.js?v=50119"></script>
+<script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50201"></script>
+<script src="selector-es/es-data.js?v=50201-v22"></script>
+<script src="component-prices-v50011.js?v=50201-v22"></script>
+<script src="manual-price-v50011.js?v=50201"></script>
 <script src="product-family-registry-v50047.js?v=50119"></script>
-<script src="pricing.js?v=50200-v22"></script>
+<script src="pricing.js?v=50201-v22"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
 <script src="categories.js?v=50119"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
-<script src="configuration-price-grid.js?v=50200-v22"></script>
-<script src="pricelist.js?v=50200"></script>
+<script src="configuration-price-grid.js?v=50201-v22"></script>
+<script src="pricelist.js?v=50201"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
 <script src="kv-pricelist-v50017.js?v=50119"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
-<script src="es-configuration-order.js?v=50200-v22"></script>
-<script src="product.js?v=50200-v22"></script>
+<script src="es-configuration-order.js?v=50201-v22"></script>
+<script src="product.js?v=50201-v22"></script>
 <script src="cr-product.js?v=50097"></script>
 <script src="kv-product-v50017.js?v=50119"></script>
 <script src="bfi-v42302.js?v=50085"></script>
@@ -2696,7 +2722,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="keyai.js?v=50119"></script>
 <script src="keylab.js?v=50119"></script>
 <script src="stock-source-v50088.js?v=50119"></script>
-<script src="auth.js?v=50119"></script>
+<script src="auth.js?v=50201"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -2744,8 +2770,8 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">
 <script src="v50051-version-lock.js?v=50071"></script>
-<link rel="stylesheet" href="keystock-v100.css?v=50200">
-<script src="keystock-v100.js?v=50200"></script>
+<link rel="stylesheet" href="keystock-v100.css?v=50201">
+<script src="keystock-v100.js?v=50201"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{
@@ -2834,6 +2860,6 @@ document.addEventListener('click',event=>{
 })();
 </script>
 
-<script src="costing-audit-v50032.js?v=50119"></script>
+<script src="costing-audit-v50032.js?v=50201"></script>
 <script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50119"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50037"></script></body>
 </html>

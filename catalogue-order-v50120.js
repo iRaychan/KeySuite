@@ -11,9 +11,8 @@
 
   const seriesScope = '@series';
   const event = 'KEYSUITE_CATALOGUE_ORDER_CHANGED';
-  const isoOrder = ['CI / BR / SS / MS', 'CI / SS / SS / MS', 'CI / CI / SS / MS',
-    'CI / BR / SS / GP', 'CI / SS / SS / GP', 'CI / CI / SS / GP',
-    'SS304', 'SS316', 'Duplex 2205', 'Duplex 2507'];
+  const isoOrder = ['CI / SS / SS / MS', 'CI / SS / SS / GP', 'CI / CI / SS / MS',
+    'CI / CI / SS / GP', 'SS304', 'SS316', 'Duplex 2205', 'Duplex 2507'];
   let ranks = {};
   let defaults = {};
   let receivable = [];
@@ -23,7 +22,7 @@
   let company = '';
 
   function sort(scope, rows, identity = row => row) {
-    const codes = ranks[scope]?.codes || (scope === 'ISO' ? isoOrder :
+    const codes = ranks[scope]?.codes || (scope === 'ISO'||scope==='SO' ? isoOrder :
       scope === 'ES' ? window.KeySuiteESConfigurationOrder?.codes : null) || defaults[scope];
     if (!codes?.length) return [...rows];
     const rank = new Map(codes.map((code, index) => [code, index]));

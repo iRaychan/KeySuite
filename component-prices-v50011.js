@@ -13,23 +13,23 @@
    75:'350-300-400 350-300-500',
   },
  };
- const shaftGroups={ES:['24','32','42','48'],ISO:Object.keys(shaftModels.ISO)};
+ const shaftGroups={ES:['24','32','42','48'],ISO:Object.keys(shaftModels.ISO),SO:Object.keys(shaftModels.ISO)};
  const pumpMaterials={seal:['Car/Cer','SiC/SiC','Tungsten'],oring:['Viton','EPDM','NBR']};
  const shaftByModel=Object.fromEntries(Object.entries(shaftModels).map(([family,sizes])=>[
    family,new Map(Object.entries(sizes).flatMap(([size,models])=>models.split(' ').map(model=>[model,size])))
  ]));
  function shaftSize(family,model){
-   const name=String(model||'').trim().toUpperCase().replace(/^(?:ES|ISO)\s+/,'');
+   const name=String(model||'').trim().toUpperCase().replace(/^(?:ES|ISO|SO)\s+/,'');
    if(family==='ES'){
      const shaft=window.ES_SELECTOR_DB?.pumps.find(pump=>pump.model===name)?.dimensions.shaft_mm;
      return shaft==null?undefined:String(shaft);
    }
-   return shaftByModel[family]?.get(name);
+   return shaftByModel[family==='SO'?'ISO':family]?.get(name);
  }
  let rows=[],available=false,loadError=false;
  const key=r=>[r.family,r.kind,r.size_group,r.material].join('|');
  const defaults=[];
- for(const family of ['ES','ISO'])for(const size_group of shaftGroups[family])for(const [kind,materials] of Object.entries(pumpMaterials))for(const material of materials)defaults.push({family,kind,size_group,material,price_myr:null});
+ for(const family of ['ES','ISO','SO'])for(const size_group of shaftGroups[family])for(const [kind,materials] of Object.entries(pumpMaterials))for(const material of materials)defaults.push({family,kind,size_group,material,price_myr:null});
  for(const family of ['CHC','CR'])for(const size_group of [...groups,...(family==='CR'?['320']:[])])for(const material of ['Viton','EPDM'])defaults.push({family,kind:'oring',size_group,material,price_myr:null});
  function group(model){const series=Number(String(model||'').match(/(?:CHC[SN]?|CR[SN]?)\s*(\d+)\s*-/i)?.[1]);return series===320?'320':[[1,5],[8,20],[32,90],[120,200]].find(([a,b])=>series>=a&&series<=b)?.join('_')||null;}
  function price(family,kind,size_group,material){
@@ -89,7 +89,7 @@
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const savedKeys=new Set();
  function render(){
-   for(const family of ['CHC','CR','ES','ISO']){
+   for(const family of ['CHC','CR','ES','ISO','SO']){
      const parent=document.getElementById(`${family.toLowerCase()}PriceList`);
      if(!parent)continue;
      let box=parent.querySelector('.component-price-editor');
@@ -124,7 +124,8 @@
    try{
      const client=window.KeySuiteAuth?.getClient?.();
      if(!client)throw Error('Supabase is not connected.');
-     const {data,error}=await client.from('ks_component_prices_v50011').upsert(payload,{onConflict:'family,kind,size_group,material'}).select();
+     const table=payload[0]?.family==='SO'?'ks_so_component_prices_v50201':'ks_component_prices_v50011';
+     const {data,error}=await client.from(table).upsert(payload,{onConflict:'family,kind,size_group,material'}).select();
      if(error)throw error;
      if(data?.length!==records.length)throw Error('Price group could not be confirmed.');
      for(const row of data)Object.assign(records.find(record=>key(record)===key(row)),row);
@@ -142,7 +143,8 @@
      const result=await window.KeySuiteAuth.getClient().from('ks_component_prices_v50011').select('family,kind,size_group,material,price_myr');
      if(result.error)throw result.error;
      available=true;
-     for(const row of result.data||[]){
+     const so=await window.KeySuiteAuth.getClient().from('ks_so_component_prices_v50201').select('family,kind,size_group,material,price_myr');
+     for(const row of [...(result.data||[]),...(so.data||[])]){
        const target=rows.find(record=>key(record)===key(row));
        if(target){Object.assign(target,row);savedKeys.add(key(row));}
      }

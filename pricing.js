@@ -130,10 +130,11 @@
     switch (family) {
       case 'HSC':
         return window.KeySuiteHSC?.hasSourcePrice(options.productId || model, material || 'CI / SS / SS / MS') === true;
+      case 'SO':
       case 'ISO':
       case 'ES': {
         const id = options.productId;
-        product = family === 'ISO' ? window.KeySuiteISO?.findProduct(id || model)
+        product = family === 'ISO'||family==='SO' ? window['KeySuite'+family]?.findProduct(id || model)
           : (id && matches(secureData.esProducts, String(id).toLowerCase())) || matches(secureData.esProducts);
         variant = product?.variants?.find(row => normMaterial(row.material) === normMaterial(material || 'CI / SS / SS / MS'))?.material;
         if (!variant) return false;
@@ -294,8 +295,9 @@
     const stockEnabled=!fixedMyrCandidate&&categoryRule(cat,family).currencies.includes('STOCK')&&!options.convertedSource;
     let stockWarning='',stockAvailable=null,stockCheck=null;
     if(stockEnabled){
-      const row=window.KeySuiteStockCost?.lookup(family,variant,options,pricingBrandId);
-      stockCheck={family,variant,brandId:pricingBrandId,stockProductId:options.stockProductId,stockModel:options.stockModel,stockVariant:options.stockVariant,stockConfigurationId:options.stockConfigurationId,observed:row?.cost??null};
+      const stockFamily=options.stockFamily==='SO'?'SO':family;
+      const row=window.KeySuiteStockCost?.lookup(stockFamily,variant,options,pricingBrandId);
+      stockCheck={family:stockFamily,variant,brandId:pricingBrandId,stockProductId:options.stockProductId,stockModel:options.stockModel,stockVariant:options.stockVariant,stockConfigurationId:options.stockConfigurationId,observed:row?.cost??null};
       if(row){
         allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,rarity:resolveModelRarity(priceBook,options.rarityBook,variant)});
         stockAvailable=Number(row.available);
@@ -968,7 +970,7 @@
     if(family==='BSW')return window.KeySuiteBSW?.findPrice?.(source.technical_model||source.model||source.product_id,{...options,customer,category:cat,pricingMode,variant:source.variant||source.material});
     if(family==='BGJ')return window.KeySuiteBGJ?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
     if(family==='HSC')return window.KeySuiteHSC?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode});
-    if(family==='ISO')return window.KeySuiteISO?.findPrice(source.product_id,source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
+    if(family==='ISO'||family==='SO')return window['KeySuite'+family]?.findPrice(source.product_id,source.material,{...options,allowRetired:true,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
     if(family==='BGF')return findBgfPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='B'||family==='BCP')return findCloseCoupledPrice(family,source.product_id||source.model,{...options,customer,category:cat,pricingMode});

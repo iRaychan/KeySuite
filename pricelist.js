@@ -26,7 +26,12 @@
   const chcG1Products=()=>secureData.chcG1Products||[];
   const chcProducts=()=>selectedChcGeneration==='G1'?chcG1Products():chcG2Products();
   const gwsProducts=()=>secureData.gwsProducts||[];
-  const esProducts=()=>secureData.esProducts||[];
+  const esProducts=()=>{
+    const rows=secureData.esProducts||[];
+    const variant=rows.find(row=>row.model==='ES 65-16H');
+    if(!variant||!rows.some(row=>row.model==='ES 65-16'))return rows;
+    return rows.flatMap(row=>row===variant?[]:row.model==='ES 65-16'?[row,variant]:[row]);
+  };
   const keyplcProducts=()=>secureData.keyplcProducts||[];
   const validCurrency=value=>['USD','RMB','MYR'].includes(String(value||'').toUpperCase())?String(value).toUpperCase():'USD';
   const validRarity=value=>['common','many','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
