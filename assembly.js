@@ -257,7 +257,10 @@ function completedPumpsetDescription(d=current){
  const couplings=selected.filter(item=>item.section==='coupling'&&(item.couplingData?.model||item.model||!item.couplingData));
  const coupling=couplings.find(isAutoCouplingItem)||couplings[0];
  const baseplate=selected.find(item=>item.section==='baseplate');
- const mounting=pumps.length&&motor&&coupling&&baseplate?'Baseplate with Flexible Coupling':pumpsetMountingLine(coupling,baseplate),indent='\t\t';
+ const tyre=coupling&&String(coupling.couplingData?.selectionMode||coupling.couplingData?.type||d.coupling_mode).toLowerCase()==='tyre';
+ const mounting=tyre?(baseplate?'Baseplate with Tyre Coupling':'Tyre Coupling'):
+   pumps.length&&motor&&coupling&&baseplate?'Baseplate with Flexible Coupling':pumpsetMountingLine(coupling,baseplate);
+ const indent='\t\t';
  const engine=motor?.engineData;
  const driver=motor?(engine&&!motor.descriptionManuallyEdited?
     window.KeySuiteEngineCatalogue.description(engine):pumpsetMotorLine(motor).replace(/^c\/w\s*/i,'').replace(/\s+B3(?=\s+Motor\b)/i,'')):'';
@@ -285,9 +288,12 @@ function completedPumpsetDescription(d=current){
   const pumpText={...pump,pricingSource:{...sourceObject(pump)}};
   if(!pump.descriptionManuallyEdited&&['ES','ISO'].includes(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()))sanitizeEsPumpDescription(pumpText);
   const part=pumpDescriptionParts(pumpText);
-  const lines=pump.descriptionManuallyEdited?[stripCapacityDescription(pump.description)]:[part.model,part.suction.replace(/^Suction\s*x\s*Discharge:/i,'Suction & Discharge:'),part.material,...part.extras.filter(line=>!(/^c\/w\b/i.test(line.trim())&&
+  let lines=pump.descriptionManuallyEdited?[stripCapacityDescription(pump.description)]:[part.model,part.suction.replace(/^Suction\s*x\s*Discharge:/i,'Suction & Discharge:'),part.material,...part.extras.filter(line=>!(/^c\/w\b/i.test(line.trim())&&
     /\b(?:motor|coupling|baseplate)\b/i.test(line))&&!/supply by Customer$/i.test(line.trim()))];
-  if(index===0)lines.push(...components);
+  if(index===0){
+    lines=pump.descriptionManuallyEdited?[...lines,...components]:
+      window.KeySuiteQuotationDescription.addPumpsetComponents(lines,components);
+  }
   if(!motor&&!coupling&&!baseplate)lines.push('(Bare shaft pump only)');
   return lines.filter(Boolean).join('\n');
  }).join('\n');
@@ -1107,7 +1113,7 @@ async function quotePumpsetSelection(items=[],meta={}){
  const pricingSource={...(displayPricing?.source||{}),...assemblyQuoteAudit(displayPricing),product_family:'ASSEMBLY',pricing_mode:'carried_final',source_kind:`PUMPSET_DIRECT_${family}`,
    assembly_items:d.items,missing_bom_prices:missing,bom_cost_status:reason?'incomplete':'priced',carried_final_price:!reason,calculated_price:reason?null:unitPrice};
  const pumpData=meta.pumpData||items.find(item=>item.section==='pump'&&item.pumpData)?.pumpData||null;
- return !!await window.KeySuiteManualPrice.quote({model:d.model_item,qty:d.quote_qty,unitPrice,description:d.description,unit:'set',sourceType:'pumpset',brands:window.quoteItemBrands?.({items:d.items})||[],pricingSource,pumpData,displayCapacity:!!d.display_capacity,capacityValue:d.capacity_value||'',capacityUnit:d.capacity_unit||'m³/hr',headValue:d.head_value||'',headUnit:d.head_unit||'Mtr'},reason,{customerId});
+ return !!await window.KeySuiteManualPrice.quote({model:d.model_item,qty:d.quote_qty,unitPrice,description:d.description,descriptionManuallyEdited:d.items.some(item=>item.descriptionManuallyEdited),unit:'set',sourceType:'pumpset',brands:window.quoteItemBrands?.({items:d.items})||[],pricingSource,pumpData,displayCapacity:!!d.display_capacity,capacityValue:d.capacity_value||'',capacityUnit:d.capacity_unit||'m³/hr',headValue:d.head_value||'',headUnit:d.head_unit||'Mtr'},reason,{customerId});
 }
 const quotingDrafts=new Set();
 async function toQuotation(){

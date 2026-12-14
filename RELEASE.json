@@ -1,10 +1,10 @@
 {
-  "version": "5.02.03",
-  "baseline": "5.02.02",
-  "upgrade_supported_from": "5.02.02",
+  "version": "5.02.04",
+  "baseline": "5.02.03",
+  "upgrade_supported_from": "5.02.03",
   "release_status": "local_review_candidate",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,6 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "V5.02.04 highlights Stock Check batch dates with remarks and places generated Pumpset motor and mounting details before connection and material lines.",
     "V5.02.03 relocates the selector Velocity Limit control, ranks over-limit candidates separately, aligns selected-pump results, adds audited KeyStock corrections and splits active reservations from history.",
     "V5.02.02 corrects SO route authorization, pump chart rendering and preferences, Stock History editing and layout, and multi-component cannibalisation.",
     "V5.02.01 updates the shared catalogue order, ISO and SO price grids, ES variant presentation, all four velocity plots, Stock Out serial traceability and cannibalisation contact details.",
@@ -38,12 +39,10 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50203",
-  "new_database_migrations": [
-    "20261214153000_v50203_stock_history_corrections.sql"
-  ],
+  "asset_revision": "50204",
+  "new_database_migrations": [],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.03_RELEASE_REVIEW.md"
+    "report": "KeySuite_V5.02.04_RELEASE_REVIEW.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

@@ -131,26 +131,58 @@ const phase3=process.argv.includes('--phase3');
     }
    }
   }
-  const pumpset=await page.evaluate(()=>{
-   const description=KeySuiteAssembly.formatPumpsetDescription({assembly_type:'pumpset',items:[
-    {section:'pump',productFamily:'ES',model:'ES 80-26',brand:'Megaflow',description:'B.G.Reich End Suction Pump Model: ES 80-26'},
+  const pumpset=await page.evaluate(async()=>{
+   const items=[
+    {section:'pump',productFamily:'ES',model:'ES 50-26G',brand:'B.G.Reich',description:'B.G.Reich End Suction Pump Model: ES 50-26G\nSuction & Discharge: DN65 x DN50\nPump Material: CI / SS / SS / Mech Seal'},
     {section:'motor',description:'c/w B.G.Reich 50HP 2Pole IE3 Motor (415V / 3Ph / 50Hz) Model: 3BM50-2'},
-    {section:'coupling',model:'F90',couplingData:{selectionMode:'tyre'}},{section:'baseplate',model:'Keylargo Baseplate'}
-   ]});
+    {section:'coupling',model:'FCL 250',couplingData:{selectionMode:'flexible'}},{section:'baseplate',model:'Keylargo Baseplate'}
+   ];
+   const format=entries=>KeySuiteAssembly.formatPumpsetDescription({assembly_type:'pumpset',items:entries});
+   const description=format(items);
+   const tyre=format(items.map(item=>item.section==='coupling'?{...item,model:'F90',couplingData:{selectionMode:'tyre'}}:item));
+   const bare=format(items.slice(0,1));
+   let direct;
+   if(window.KeySuiteManualPrice){
+    const forward=KeySuiteManualPrice.quote;
+    const oldCustomer=KeySuiteApp.getPricingCustomerId,oldAlert=window.alert;
+    const marginCheck=KeySuitePricing.pricingSourceMarginBlockReason;
+    KeySuiteManualPrice.quote=async item=>{direct=item;return item};
+    KeySuiteApp.getPricingCustomerId=()=> 'fixed-customer';
+    KeySuitePricing.pricingSourceMarginBlockReason=()=> '';
+    window.alert=message=>{throw Error(message)};
+    try{
+     await KeySuiteAssembly.quotePumpsetSelection(items,{model:'ES 50-26G',
+      capacity:{capacityValue:'80',capacityUnit:'m³/hr',headValue:'80',headUnit:'Mtr'}});
+    }finally{
+     KeySuiteManualPrice.quote=forward;KeySuiteApp.getPricingCustomerId=oldCustomer;window.alert=oldAlert;
+     KeySuitePricing.pricingSourceMarginBlockReason=marginCheck;
+    }
+   }
    const manual='Customer-supplied wording\nRetain this second line';
-   setQuoteItems([{model:'ES 80-26',description,qty:1,unitPrice:123,pricingSource:{product_family:'ASSEMBLY'}},
+   setQuoteItems([{model:'ES 50-26G',description,qty:1,unit:'set',unitPrice:32460,displayCapacity:true,capacityValue:'80',capacityUnit:'m³/hr',headValue:'80',headUnit:'Mtr',pricingSource:{product_family:'ASSEMBLY'}},
     {model:'ES 80-26',description:manual,descriptionManuallyEdited:true,qty:1,unitPrice:100,pricingSource:{product_family:'ASSEMBLY'}}]);
    const saved=JSON.parse(JSON.stringify(getQuoteItems()));
    setQuoteItems(saved);
    buildPrintQuotation();
-   return {reopened:getQuoteItems().map(item=>item.description),description,manual,
+   document.getElementById('appView').classList.remove('hidden');
+   document.getElementById('loginView').classList.add('hidden');
+   showPage('quotation');setAllItemsCollapsed(false);
+   return {reopened:getQuoteItems().map(item=>item.description),description,manual,tyre,bare,direct,
     print:[...document.querySelectorAll('#printQuotationDocument .print-item-desc')].map(node=>node.textContent)};
   });
-  assert.deepEqual(pumpset.reopened,[pumpset.description,pumpset.manual]);
-  assert.equal(pumpset.print[0],pumpset.reopened[0].replace(/^\t{2,}/gm,'\t'));assert.equal(pumpset.print[1],pumpset.reopened[1]);
-  assert.match(pumpset.print[0],/Megaflow End Suction Pump Model: ES 80-26/);
-  // V5.01.15 Bug 005 requires generic commercial Flexible Coupling wording.
-  assert.match(pumpset.print[0],/Baseplate with Flexible Coupling/);
+  const approved=['B.G.Reich End Suction Pump Model: ES 50-26G','c/w\t50HP 2Pole IE3 Motor (415V / 3Ph / 50Hz)',
+    '\t\tBaseplate with Flexible Coupling','Suction & Discharge: DN65 x DN50','Pump Material: CI / SS / SS / Mech Seal'].join('\n');
+  assert.equal(pumpset.description,approved);
+  if(phase3){
+   assert.equal(pumpset.direct.description,'Capacity: 80 m³/hr @ 80 Mtr\n'+approved);
+   assert.equal(pumpset.direct.pricingSource.source_kind,'PUMPSET_DIRECT_ES');
+  }
+  assert.equal(pumpset.reopened[0].replace(/^Capacity: .*\n/,''),approved);
+  assert.equal(pumpset.reopened[1],pumpset.manual);
+  assert.match(pumpset.tyre,/Baseplate with Tyre Coupling\nSuction & Discharge:/);
+  assert.doesNotMatch(pumpset.bare,/c\/w|Baseplate|Coupling/);
+  assert.equal(pumpset.print[0],'Capacity: 80 m³/hr @ 80 Mtr\n'+approved.replace(/^\t{2,}/gm,'\t'));assert.equal(pumpset.print[1],pumpset.reopened[1]);
+  if(output)await page.locator('#quoteItems .quote-item').first().screenshot({path:path.join(output,'pumpset-description-after.png')});
   const button=await page.evaluate(async()=>{
    KeySuitePermissions.can=()=>true;
    const list=document.getElementById('quoteItems');

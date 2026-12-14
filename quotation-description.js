@@ -18,5 +18,8 @@
     const sizes=extract(raw),a=extract(suction)[0]||sizes[0],b=extract(discharge)[0]||sizes[1]||sizes[0];
     return a&&b?a+' x '+b+(oval?' (Oval Flange)':''):String(raw||'').trim();
   }
-  window.KeySuiteQuotationDescription = {pole,generated,connectionText};
+  function addPumpsetComponents([model,...details],components){
+    return [model,...components,...details];
+  }
+  window.KeySuiteQuotationDescription = {pole,generated,connectionText,addPumpsetComponents};
 })();

@@ -30,6 +30,14 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
       reason:'Fixture purchase',remark:'',edit_revision:0});
   }
   s.ledger.lots.forEach((l,i)=>l.batch_no='261209-'+String(i+1).padStart(3,'0'));
+  if(process.env.KEYSUITE_TEST_V50204){
+    const original=s.ledger.lots.find(l=>l.id===pos.lot_id);
+    original.remarks='First batch <QA>\nLine two';original.received_on='2026-12-01';
+    for(const [day,remarks] of [[2,'Second batch remark'],[3,' \t ']]){
+      const lot={...original,id:randomUUID(),received_on:'2026-12-0'+day,remarks};
+      s.ledger.lots.push(lot);s.ledger.positions.push({...pos,id:randomUUID(),lot_id:lot.id});
+    }
+  }
   if(process.env.KEYSUITE_TEST_V50202){
     const existing=new Set(s.incomplete_units.filter(unit=>s.configurations.find(c=>c.id===unit.configuration_id)?.item_key===key).map(unit=>unit.id));
     s.incomplete_units=s.incomplete_units.filter(unit=>!existing.has(unit.id));
@@ -61,6 +69,46 @@ const root=path.resolve(__dirname,'..'),origin='https://phase003-stock.invalid';
   },{s,part,key,id,missingId,unitId,pos});
   await page.addStyleTag({url:origin+'/keystock-v100.css'});await page.addScriptTag({url:origin+'/keystock-v100.js'});
   await page.evaluate(()=>{document.dispatchEvent(new Event('DOMContentLoaded'));document.querySelectorAll('.page.active').forEach(x=>x.classList.remove('active'));document.getElementById('keyStock').classList.add('active');return KeyStock.refresh()});
+  if(process.env.KEYSUITE_TEST_V50204){
+    await page.locator('[data-stock-detail="'+key+'"]').click();
+    const table=page.getByRole('table',{name:'Configuration stock'});
+    const group=table.locator('tbody.stock-configuration-batches').filter({hasText:'01 Dec 2026'});
+    const bucket=table.locator('[data-bucket][aria-controls="'+await group.getAttribute('id')+'"]');
+    await bucket.click();
+    assert.deepEqual(await group.locator('th').allTextContents(),['Date','Label','Location','Cost (RM)','Total','Reserve','Not Complete','On Hand','Actions']);
+    const row=group.locator('tr').filter({has:page.locator(`[data-position="${pos.id}"]`)});
+    const first=row.getByRole('button',{name:'01 Dec 2026 — view batch remark'});
+    assert.deepEqual(await row.locator('[data-row-action]').allTextContents(),['+','R','−','C']);
+    const plainDate=group.getByText('03 Dec 2026',{exact:true});
+    assert.equal(await plainDate.evaluate(el=>el.tagName),'TD');
+    assert.equal(await first.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 241, 191)');
+    assert.equal((await row.boundingBox()).height,await plainDate.evaluate(el=>el.parentElement.getBoundingClientRect().height));
+    const originalLot=s.ledger.lots.find(l=>l.id===pos.lot_id);
+    assert.equal(await row.locator('td').nth(3).textContent(),Number(originalLot.unit_cost_myr).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}));
+    assert.equal(await row.locator('td').nth(4).textContent(),String(pos.quantity+pos.incomplete));
+    const snapshot=await group.locator('tr').allTextContents();
+    const dialog=page.getByRole('dialog',{name:'Batch remark'});
+    if(process.env.KEYSUITE_TEST_OUTPUT)await group.screenshot({path:path.join(process.env.KEYSUITE_TEST_OUTPUT,'stock-dates-after.png')});
+    await first.click();
+    assert.equal(await dialog.locator('p').textContent(),'First batch <QA>\nLine two');
+    if(process.env.KEYSUITE_TEST_OUTPUT)await page.screenshot({path:path.join(process.env.KEYSUITE_TEST_OUTPUT,'stock-remark-after.png')});
+    await page.keyboard.press('Escape');
+    assert(await first.evaluate(el=>el===document.activeElement));
+    await group.getByRole('button',{name:'02 Dec 2026 — view batch remark'}).click();
+    assert.equal(await dialog.locator('p').textContent(),'Second batch remark');
+    await dialog.getByRole('button',{name:'Close'}).click();
+    assert.deepEqual(await group.locator('tr').allTextContents(),snapshot);
+    await page.locator('#stockDateOrder').selectOption('newest');
+    assert.deepEqual((await group.locator('tr').allTextContents()).slice(1),snapshot.slice(1).reverse());
+    assert.deepEqual(await page.evaluate(()=>qaCalls),[]);
+    await row.getByRole('button',{name:'Deduct stock'}).click();
+    assert.equal(await page.locator('#stockMovementAction').inputValue(),'issue');
+    await page.locator('#stockMovementForm [name="batch_method"]').selectOption('manual');
+    assert.equal(await page.locator('#stockMovementForm [name="position_id"]').inputValue(),pos.id);
+    assert.deepEqual(await page.evaluate(()=>qaCalls),[]);
+    console.log('PASS batch remark dates, exact remarks, plain date, keyboard close, focus, columns, row heights, quantities, costs, action labels, Stock Out navigation, sorting and read-only behavior');
+    return;
+  }
   if(!process.env.KEYSUITE_TEST_V50202){
   await page.locator('[data-stock-detail="'+key+'"]').click();
   const critical=page.locator('[data-detail-section="critical"]'),component=page.locator('[data-component-availability="'+part.id+'"]');

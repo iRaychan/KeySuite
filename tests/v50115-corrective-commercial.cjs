@@ -61,8 +61,7 @@ w.alert=()=>{};
   ];
   for(const [extra,expect] of specimens){
    const d=format([pump,...extra]);
-   assert(d.startsWith('B.G.Reich End Suction Pump Model: ES 65-20\nSuction & Discharge: DN80 x DN65\nPump Material: CI / SS / SS / Mech Seal'),d);
-   assert(d.endsWith(expect),d);
+   assert.equal(d,['B.G.Reich End Suction Pump Model: ES 65-20',expect,'Suction & Discharge: DN80 x DN65','Pump Material: CI / SS / SS / Mech Seal'].join('\n'));
    assert(!d.includes('FCL 250')&&!d.includes('3BM30-4'));
   }
   const engine={section:'motor',qty:1,model:'BWC 4T120E',engineData:{hp:120,rpm:3000,cooling:'Water Cooled',batteryVoltage:24}};

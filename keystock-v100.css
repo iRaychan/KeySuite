@@ -341,6 +341,9 @@
 #stockHistoryTable th,#stockHistoryTable td {white-space:nowrap}
 #stockHistoryTable th:last-child,#stockHistoryTable td:last-child {text-align:right;width:1%}
 #stockHistoryTable .stock-history-remark summary {background:#d3b94a;color:#302602;font-weight:700;cursor:pointer;list-style:none}
+#keyStock .stock-batch-remark-date {padding:0;border:0;border-radius:3px;background:#fff1bf;color:#302602;font:inherit;cursor:pointer;box-shadow:0 0 0 3px #fff1bf}
+#keyStock .stock-batch-remark-date:focus-visible {outline:2px solid #17365d;outline-offset:3px}
+#keyStock .stock-batch-remark-text {white-space:pre-wrap;overflow-wrap:anywhere}
 .stock-history-remark div {white-space:pre-wrap;max-width:24rem;padding:8px}
 #keyStock #stockHistoryTable .stock-history-remark {margin:0;padding:0;border:0;background:none}
 #keyStock #stockHistoryTable :is(td,th):nth-child(8) {text-align:center}

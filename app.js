@@ -1977,7 +1977,8 @@ async function routeEsSelection(p={},route='quotation'){
    const description=window.KeySuitePricing.esDescription({model:p.quotation_model||p.model},material,{seal:p.keysuite_seal,elastomer:p.keysuite_elastomer,bareShaft:bare,impellerMm:p.impeller_mm,trimmed:p.impeller_trimmed===true});
    const capacity=esSelectionCapacity(p);
    if(target==='assembly'){alert(window.KeySuitePricing.quoteBlockReason(found?.calc));return;}
-   return window.KeySuiteManualPrice.offer({model:p.quotation_model||p.model,description:[capacity?capacityLine(capacity):'',description,!bare?`Motor: ${p.motor_hp||'-'}HP ${p.pole||2}Pole ${p.motor_efficiency_class||'IE3'}`:''].filter(Boolean).join('\n'),
+   const components=bare?[]:[`Motor: ${p.motor_hp||'-'}HP ${p.pole||2}Pole ${p.motor_efficiency_class||'IE3'}`];
+   return window.KeySuiteManualPrice.offer({model:p.quotation_model||p.model,description:[capacity?capacityLine(capacity):'',...window.KeySuiteQuotationDescription.addPumpsetComponents(description.split('\n'),components)].filter(Boolean).join('\n'),
      brandId:sellingBrandId,pumpData:p,productFamily:'ES',pricingSource:{product_family:'ES',product_id:id,material,variant:material,seal_material:p.keysuite_seal,elastomer:p.keysuite_elastomer}},window.KeySuitePricing.quoteBlockReason(found?.calc));
  }
  const capacity=esSelectionCapacity(p);
@@ -2009,7 +2010,7 @@ async function routeEsSelection(p={},route='quotation'){
    const motor={...motorItem,productFamily:'MOTOR',model:motorItem.model||motorLine,unitPrice:null,
      pricingSource:{product_family:'MOTOR',associated_pump_brand_id:sellingBrandId}};
    return window.KeySuiteManualPrice.offer({...pumpItem,unit:'set',
-     description:[capacity?capacityLine(capacity):'',pumpDescription,motorLine].filter(Boolean).join('\n'),
+     description:[capacity?capacityLine(capacity):'',...window.KeySuiteQuotationDescription.addPumpsetComponents(pumpDescription.split('\n'),[motorLine])].filter(Boolean).join('\n'),
      pricingSource:{product_family:'ASSEMBLY',assembly_items:[pumpItem,motor],missing_bom_prices:[motor.model],bom_cost_status:'incomplete'}},
      configured?.error||'The selected ES Motor has no automatic cost.');
  }

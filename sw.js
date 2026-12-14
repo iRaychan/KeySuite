@@ -1,16 +1,16 @@
-/* KeySuite V5.02.03 Service Worker. */
-const CACHE='keysuite-v50203';
+/* KeySuite V5.02.04 Service Worker. */
+const CACHE='keysuite-v50204';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50119"></script>';
 const SHELL=[
  './selector-es/es-data.js?v=50201-v22','./selector-es/es-core.js?v=50203',
  './v40205-motor-baseplate.js?v=50201-v22','./v40205-motor-baseplate-data.js?v=50201-v22',
- './app.js?v=50203','./assembly.js?v=50201-v22','./pricing.js?v=50201-v22','./product.js?v=50201-v22',
+ './app.js?v=50204','./assembly.js?v=50204','./pricing.js?v=50201-v22','./product.js?v=50201-v22',
  './component-prices-v50011.js?v=50201-v22','./es-configuration-order.js?v=50201-v22','./configuration-price-grid.js?v=50201-v22',
  './velocity-envelope.js?v=50203','./velocity-envelope.css?v=50203',
  './selector-es/es-core.js?v=50201','./selector-iso/es-core.js?v=50203','./selector-es/es-data.js?v=50201',
- './catalogue-order-v50120.js','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50203','./keystock-v100.css?v=50203','./pricelist.js?v=50201','./bgj-v50100.js?v=50120',
+ './catalogue-order-v50120.js','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50204','./keystock-v100.css?v=50204','./pricelist.js?v=50201','./bgj-v50100.js?v=50120',
  './es-configuration-order.js?v=50201','./configuration-price-grid.js?v=50120','./commercial-duty-v50116.js?v=50119','./phase002-v50116.css?v=50119','./selector-layout-v50116.css?v=50119',
- './customer-selection.js?v=50119','./quotation-description.js?v=50119',
+ './customer-selection.js?v=50119','./quotation-description.js?v=50204',
  './engine-catalogue.js?v=50119','./engine.js?v=50119','./engine-selector.js?v=50119',
  './costing-hold.js?v=50119','./hsc.js?v=50120','./hsc-data.js?v=50119','./hsc-geometry.js?v=50119','./hsc-dimension.png',
  './bc-pump-data-v50098.js?v=50098','./bc-pumps-v50098.js?v=50098','./release-v50098.css?v=50098',

@@ -523,7 +523,7 @@
       return {...p,incomplete,total:Number(p.quantity)+incomplete,available:Number(p.quantity)-Number(p.reserved||0),
         serials:[...(p.serials||[]),...(heldSerials.get(p.id)||[])],
         opening_id:lot.opening_id,supplier:lot.supplier,supplier_id:lot.supplier_id,created_at:lot.fifo_at,
-        cost:lot.unit_cost_myr,received_on:lot.received_on,batch_no:lot.batch_no,legacy:!!opening,snapshot:opening?.snapshot};
+        cost:lot.unit_cost_myr,received_on:lot.received_on,batch_no:lot.batch_no,remarks:lot.remarks??opening?.remarks,legacy:!!opening,snapshot:opening?.snapshot};
     });
   }
   const leftStockColumns=['Model','Configuration','Date','Location','From','To'];
@@ -789,8 +789,11 @@
         ['issue','−','confirm_stock_out','Deduct stock']
       ].filter(([action, ,permission])=>ledgerCap(permission)&&(action==='receive'||qty.available>0)).map(([action,label,,title])=>
         `<button type="button" class="stock-row-action ${action}" data-row-action="${action}" data-position="${b.id}" aria-label="${title}">${label}</button>`).join('')+(supportsCannibalise&&(qty.available>=1||qty.incomplete>0)?`<button type="button" class="stock-row-action cannibalise" data-row-action="cannibalise" data-position="${b.id}" aria-label="Cannibalise Stock">C</button>`:'')+(editMode&&ledgerCap('edit_stock_batch')?`<button type="button" class="stock-row-action" data-edit-position="${b.id}" aria-label="Edit batch">✎</button>`:'')+(editMode&&ledgerCap('delete_stock_batch')?`<button type="button" class="stock-row-action delete-batch" data-cancel-position="${b.id}" aria-label="Delete batch">×</button>`:''):'';
-      const canStrip=supportsCannibalise&&(qty.available>=1||qty.incomplete>0);
-      return [b.id,`<tr>${values.map(v=>`<td>${esc(v)}</td>`).join('')}<td><div class="stock-row-actions">${actions||'—'}</div></td></tr>`];
+      const [date,...details]=values;
+      const dateCell=b.remarks?.trim()
+        ? `<button type="button" class="stock-batch-remark-date" data-batch-remark="${esc(b.remarks)}" aria-haspopup="dialog" aria-label="${esc(date)} — view batch remark">${esc(date)}</button>`
+        : esc(date);
+      return [b.id,`<tr><td>${dateCell}</td>${details.map(v=>`<td>${esc(v)}</td>`).join('')}<td><div class="stock-row-actions">${actions||'—'}</div></td></tr>`];
     }));
     const metrics=['Cost (RM)','Total','Reserve','Not Complete','On Hand'];
     const headings=labels=>labels.map(label=>`<th scope="col">${esc(label)}</th>`).join('');
@@ -820,7 +823,11 @@
       ${editMode&&ledgerCap('edit_stock_batch')&&batchEdit?stockBatchEditor(batchEdit):''}
       <label>Sort by date<select id="stockDateOrder"><option value="oldest">Oldest First</option><option value="newest" ${newestFirst?'selected':''}>Newest First</option></select></label>
       <p class="stock-metrics-note">Opening dates identify the historical count. Purchase batches show their receiving date.</p>
-      ${configurationTable}`;
+      ${configurationTable}
+      <dialog id="stockBatchRemark" class="stock-normal-dialog" aria-labelledby="stockBatchRemarkTitle">
+        <h3 id="stockBatchRemarkTitle">Batch remark</h3><p class="stock-batch-remark-text"></p>
+        <form method="dialog"><button type="submit" class="btn secondary" autofocus>Close</button></form>
+      </dialog>`;
   }
   function stockBatchEditor(batch){
     const config=state.configurations.find(c=>c.id===batch.configuration_id);
@@ -965,6 +972,11 @@
     });
     $('stockDetailBack').onclick=back;
     $('stockDateOrder').onchange=e=>{newestFirst=e.target.value==='newest';render();};
+    const remarkDialog=$('stockBatchRemark');
+    $('stockContent').querySelectorAll('[data-batch-remark]').forEach(button=>button.onclick=()=>{
+      remarkDialog.querySelector('.stock-batch-remark-text').textContent=button.dataset.batchRemark;
+      remarkDialog.showModal();
+    });
     $('stockContent').querySelectorAll('[data-row-action]').forEach(button=>button.onclick=()=>{
       actionContext={action:button.dataset.rowAction,position:button.dataset.position,model:selected,fromCheck:checkWorkflow};
       moveTo(button.dataset.rowAction==='reserve'?'reservations':'movement');
