@@ -1987,10 +1987,11 @@ async function routeEsSelection(p={},route='quotation'){
  const pumpDescription=window.KeySuiteCommercialIdentity.description(pricedDescription,commercialIdentity).trim();
  const pricingSource={...window.KeySuitePricing.sourceSnapshot(found),...window.KeySuitePricing.assemblySellingBrand(selectedBrand,'ES')};
  const pumpData=sellingBrandId?{...p,keysuite_brand_id:sellingBrandId,keysuite_brand_name:sellingBrandName}:p;
+ const couplingMode={'Tyre':'tyre','Pin & Bush':'pin_bush'}[p.export_state?.couplingType]||'flexible';
  const pumpItem={commercialIdentity,model:found.product?.model||p.quotation_model||p.model||'ES Pump',description:pumpDescription,qty:1,unitPrice:Number(found.calc.finalPrice||0),pricingSource,pumpData,brandId:sellingBrandId,brand:sellingBrandName,productFamily:'ES',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'pump',section:'pump',...(capacity||{})};
  if(target==='assembly'){
    const assembly=window.KeySuiteAssembly;
-   if(!await assembly?.addItem?.(pumpItem,{type:'pumpset',section:'pump',replacePumpset:true})||bare)return;
+   if(!await assembly?.addItem?.(pumpItem,{type:'pumpset',section:'pump',replacePumpset:true,couplingMode})||bare)return;
    const spec={hp:Number(p.motor_hp||0),pole:Number(p.pole||2),efficiencyClass:p.motor_efficiency_class||'IE3'};
    const motor={model:p.assembly_motor_model||`${spec.efficiencyClass} ${spec.hp}HP ${spec.pole}P Motor`,description:p.assembly_motor_description||'',qty:1,unitPrice:0,assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'motor',section:'motor',motorData:spec};
    const configured=window.KeySuiteMotor?.configureAssemblyItem?.(motor,spec);
@@ -2016,7 +2017,7 @@ async function routeEsSelection(p={},route='quotation'){
  }
  const addComplete=await ensureEsCompleteQuoteRouter();
  if(typeof addComplete!=='function'){alert('Unable to load the Complete ES Pumpset quotation route. Please reload KeySuite once and try again.');return}
- await addComplete([pumpItem,configured.item],{model:commercialIdentity?.model||found.product?.model||p.quotation_model||p.model||'ES Pumpset',capacity,qty:1});
+ await addComplete([pumpItem,configured.item],{model:commercialIdentity?.model||found.product?.model||p.quotation_model||p.model||'ES Pumpset',capacity,qty:1,couplingMode});
 }
 
 async function routeSelectorMessage(event){

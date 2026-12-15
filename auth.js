@@ -17,6 +17,7 @@
   const SECURE_DATA_TIMEOUT_MS=20000;
   const MODULE_INIT_TIMEOUT_MS=12000;
   let authSubscription=null;
+  let signInPending=false;
   let accessWatchTimer=0,accessWatchRunning=false;
 
   function timeoutError(label='Authentication'){
@@ -336,12 +337,15 @@
   async function enter(s){
     showLoading('Verifying approved user…');
     try{
-      const userAccess=await verify(s?.user?.email||'');
-      if(!userAccess){await client.auth.signOut({scope:'local'});showLogin('This account is valid, but it is not approved for KeySuite.');return}
+      const userAccess=await withDeadline(verify(s?.user?.email||''),'Approved-user verification',MODULE_INIT_TIMEOUT_MS);
+      if(!userAccess){await withDeadline(client.auth.signOut({scope:'local'}),'Local sign-out',2000);showLogin('This account is valid, but it is not approved for KeySuite.');return}
       showLoading('Loading protected company and pricing data…');
       const data=await withDeadline(loadData(userAccess),'Secure data loading',SECURE_DATA_TIMEOUT_MS);if(!data.companies.length)throw new Error('No company data was returned. Check the database and RLS policies.');
       session=s;access=userAccess;window.KEYSUITE_ACCESS=access;await withDeadline(loadRolePermissions(),'Permission loading',MODULE_INIT_TIMEOUT_MS);await withDeadline(window.KeySuiteAuthority?.init?.(access),'Authority initialization',MODULE_INIT_TIMEOUT_MS);const savedProfile=await withDeadline(loadUserProfile(s?.user?.email||''),'Profile loading',MODULE_INIT_TIMEOUT_MS);profile=buildProfile(s,access,data,savedProfile);
-      window.KEYSUITE_SECURE_DATA=data;await window.KeySuiteStockCost?.refresh();window.KeySuiteKeyLab?.applyData?.(data);applyProfile(profile);await window.KeySuiteKeyHQ?.setPresence?.('online');
+      window.KEYSUITE_SECURE_DATA=data;
+      try{await withDeadline(window.KeySuiteStockCost?.refresh(),'Stock cost loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn(error)}
+      window.KeySuiteKeyLab?.applyData?.(data);applyProfile(profile);
+      try{await withDeadline(window.KeySuiteKeyHQ?.setPresence?.('online'),'Presence update',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn(error)}
       try{window.dispatchEvent(new CustomEvent('KEYSUITE_AUTH_CONTEXT_READY',{detail:{company_id:profile?.company_id||userAccess?.company_id||'',email:profile?.email||'',role:profile?.role||''}}))}catch(_){}
       await window.KeySuiteComponents?.init?.();window.KeySuitePricing?.init(data,access);await window.KeySuiteISO?.init?.();await window.KeySuiteSO?.init?.();window.KeySuiteCategories?.init(data,access);window.KeySuiteCompanySettings?.init(data,access);window.KeySuitePriceList?.init(data,access);window.KeySuiteCRPriceList?.init(data,access);window.KeySuiteKVPriceList?.init(data,access);window.KeySuiteBFI?.init?.(data,access);window.KeySuiteBGF?.init?.(data,access);window.KeySuiteG?.init?.(data,access);window.KeySuiteBC?.init?.(data,access);window.KeySuiteManifold?.init(data,access);window.KeySuiteMotor?.init(data,access);window.KeySuiteCoupling?.init(data,access);window.KeySuiteBaseplate?.init(data,access);window.KeySuiteRoles?.init(access);window.KeySuiteKeyAI?.init?.(access);await withDeadline(window.KeySuiteTemplates?.init?.(access),'Quotation template initialization',MODULE_INIT_TIMEOUT_MS);await withDeadline(window.KeySuiteQuotationReferences?.init?.(profile),'Quotation reference initialization',MODULE_INIT_TIMEOUT_MS);window.KeySuiteApp?.refreshNewQuotationReference?.();unlockSelector();
       showLoading('Loading your customer access…');
@@ -354,11 +358,13 @@
     }catch(error){console.error(error);try{await withDeadline(client.auth.signOut({scope:'local'}),'Local sign-out',2000)}catch(_){ }showLogin(`Secure data could not be loaded: ${error.message}`)}
   }
   async function signIn(event){
-    event.preventDefault();message('');if(!client){message('Supabase is not configured. Keep your working config.js in the repository.','info');return}
+    event.preventDefault();if(signInPending)return;
+    message('');if(!client){message('Supabase is not configured. Keep your working config.js in the repository.','info');return}
     const email=el('loginEmail').value.trim().toLowerCase(),password=el('loginPassword').value;if(!email||!password){message('Enter both email and password.');return}
-    busy(true);
+    signInPending=true;busy(true);
     try{const {data,error}=await client.auth.signInWithPassword({email,password});if(error||!data?.session){busy(false);message(friendly(error));return}await enter(data.session)}
     catch(error){busy(false);message(friendly(error))}
+    finally{signInPending=false}
   }
   async function signOut(){el('logoutButton').disabled=true;try{await window.KeySuiteKeyHQ?.setPresence?.('offline');await client?.auth.signOut()}catch(error){console.warn(error)}session=null;access=null;profile=null;window.KEYSUITE_SECURE_DATA=null;window.KEYSUITE_ACCESS=null;window.KEYSUITE_PROFILE=null;window.KeySuitePermissions?.setMatrix?.(window.KeySuitePermissions?.DEFAULTS||{});window.KeySuiteAuthority?.reset?.();el('logoutButton').disabled=false;showLogin('You have signed out.','info')}
   async function refreshSecure(){if(!session)return;await enter(session)}

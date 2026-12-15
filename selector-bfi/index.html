@@ -739,7 +739,7 @@ function keysuiteBfiApplyBrandingToReport(html){
 function keychcVisibleModelName(model,enhanced=!!selectionState?.enhanced){
  const ph=String(document.getElementById('motorPhase')?.value||selectionState?.motorPhase||'3Ph');
  const material=keybfiMaterialCode(document.getElementById('pumpMaterial')?.value||window.keysuiteExportPayload?.keysuite_material||'SS304');
- const core=keybfiPhaseModelName(model,ph,!!enhanced&&keybfiEnhancedAllowed(ph));
+ const core=keybfiPhaseModelName(model,ph);
  const visible=keybfiMaterialModelName(core,material);
  // A brand/series presentation context may rename BFI, but it must never turn
  // a selected SS316 BFIN model back into BFI.
@@ -1834,7 +1834,7 @@ alternatives.innerHTML='';
   const h=Math.max(1,Math.floor(Number(evaluated.predHead)||0)),selectedEval=(enhanced?evaluateEnhancedModel(model,q,h):evaluateModel(model,q,h,50))||evaluated,hz=enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,motorEffClass=keysuiteBfiMotorEffForPhase(phase);
   selectionState={q,h,hz,selectionHz:hz,curveHz:hz,rawFlow:Math.round(q),rawHead:Math.round(h),rawFlowText:String(Math.round(q)),rawHeadText:String(Math.round(h)),flowUnit:'m3h',headUnit:'m',motorEffClass,motorPhase:phase,motorVoltage:(phase==='1Ph'?240:415),models:[selectedEval],selectedIndex:0,productMode:true,enhanced};
   if(motorPhase)motorPhase.value=phase;if(document.getElementById('pumpMaterial'))document.getElementById('pumpMaterial').value=keybfiMaterialCode(opts.material);if(enhancedMode)enhancedMode.checked=enhanced;updateEnhancedModeUI();
-  const material=keybfiMaterialCode(opts.material),displayModel=keybfiMaterialModelName(keybfiPhaseModelName(model.model,phase,enhanced),material);
+  const material=keybfiMaterialCode(opts.material),displayModel=keybfiMaterialModelName(keybfiPhaseModelName(model.model,phase),material);
   window.keysuiteExportPayload={quotation_model:displayModel,base_model:model.model,keysuite_material:material,material_variant:material==='SS316'?'BFIN':'BFI',keysuite_seal:opts.seal||'Car/Cer',keysuite_elastomer:opts.elastomer||'Viton',keysuite_connection_type:'threaded',keysuite_bare_shaft:false,product_mode:true,enhanced};
   syncControlsFromState();renderAlternatives();renderSelected();const payload=currentSelection();window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'BFI',model:model.model,display_model:displayModel,phase,flowM3h:q,headM:h,enhanced,valid:true,message:'Curve loaded. Enter Flow + Head to set a duty point.'},'*');return payload;
  }
@@ -1863,7 +1863,11 @@ alternatives.innerHTML='';
  function keychcPoleFromRpm(rpm){rpm=Number(rpm)||0;return rpm>=2400?2:rpm>=1200?4:rpm>=800?6:8}
  function keychcDashboardAlternatives(){
   const enhanced=!!selectionState.enhanced;
-  return keychcAlternativeList().map(a=>({model:a.model,base_model:a.model,display_model:keychcVisibleModelName(a.model,enhanced),motor_kw:a.motor_kw,motor_hp:a.motor_hp,pole:2,efficiency:a.eff,speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:a.rpm,frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,operating_speed_rpm:enhanced?Number(a.operatingRpm||0):a.rpm,operating_frequency_hz:enhanced?Number(a.operatingHz||0):50,enhanced,enhanced_curve:enhanced,max_speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:undefined,max_frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:undefined,stock_status:a._keysuiteColdItem?'cold':'hot',price_available:a._keysuiteColdItem!==true,torque_exceeded:false}));
+  return keychcAlternativeList().map(a=>{
+   const phases=(a.phases||DB.models.find(row=>row.model===a.model)?.phases||['3Ph']);
+   const phase=phases.includes(motorPhase.value)?motorPhase.value:phases.includes('3Ph')?'3Ph':phases[0];
+   return {model:a.model,base_model:a.model,motor_phase:phase,motor_kw:a.motor_kw,motor_hp:a.motor_hp,pole:2,efficiency:a.eff,speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:a.rpm,frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,operating_speed_rpm:enhanced?Number(a.operatingRpm||0):a.rpm,operating_frequency_hz:enhanced?Number(a.operatingHz||0):50,enhanced,enhanced_curve:enhanced,max_speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:undefined,max_frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:undefined,stock_status:a._keysuiteColdItem?'cold':'hot',price_available:a._keysuiteColdItem!==true,torque_exceeded:false};
+  });
  }
  function currentSelection(){
   try{

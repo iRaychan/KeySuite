@@ -120,7 +120,12 @@
   if(!await authorized()){alert('Your role is not allowed to view the Costing Breakdown.');return}
   const items=itemsOf(input,bom);
   const customerId=bom?.customer?.id||input.customer_id||window.KeySuiteApp?.getPricingCustomerId?.();
-  if(!await window.KeySuiteManualPrice.checkHscComponents(items,customerId))return;
+  if(bom?.recorded){
+    if(!await window.KeySuiteManualPrice.checkHscComponents(items,customerId))return;
+  }else if(customerId){
+    const commercial=items.filter(item=>sourceOf(item).product_family||item.productFamily);
+    if(commercial.length&&!await window.KeySuiteManualPrice.checkComponents(commercial,customerId))return;
+  }
   const assembly=items.map((x,i)=>priced(x,'assembly',bom,i)),individual=items.map((x,i)=>priced(x,'quotation',bom,i)),d=ensureDialog(),body=d.querySelector('#costingAuditBody');d.querySelector('h2').textContent=title;
   const sourceValues=entry=>{
     const candidates=entry.calc?.availableCandidates||entry.calc?.candidates||entry.source.available_candidates||[];

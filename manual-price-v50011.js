@@ -15,6 +15,7 @@
     const active=window.KeySuiteV391?.state;
     let brand=item.commercialIdentity?.brandId||item.brandId||s.v391_brand_id||pump.keysuite_brand_id||(group==='MOTOR'?window.KeySuiteV391?.defaultPricingBrand?.('MOTOR'):'')||
       (family===String(active?.selectedFamily||'').toUpperCase()?active.selectedBrandId:'');
+    if(group==='MOTOR'&&s.associated_pump_brand_id!=null)brand=s.associated_pump_brand_id;
     if(['BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(group))brand='KEYLARGO';
     if(group==='GWS')brand='GWS';
     if(String(s.product_family||item.productFamily||family).toUpperCase()==='ENGINE'){
@@ -56,6 +57,9 @@
       if(Number(item.qty??1)>0&&identity(item).group==='HSC'&&!await check(item,customerId))return false;
     }
     return true;
+  }
+  function checkComponents(items,customerId){
+    return check({pricingSource:{assembly_items:items}},customerId);
   }
   async function offer(item, reason='Automatic pricing is unavailable.', options={}) {
     const app=window.KeySuiteApp;
@@ -134,5 +138,5 @@
     if(row)app.showPage('quotation');
     return row;
   }
-  window.KeySuiteManualPrice={offer,quote,check,checkHscComponents,isMissingCost};
+  window.KeySuiteManualPrice={offer,quote,check,checkComponents,checkHscComponents,isMissingCost};
 })();
