@@ -186,11 +186,20 @@ function removeMaterialControls(){const box=$('ksDashboardDutyFinder');if(!box)r
 async function userId(){try{return (await window.KeySuiteAuth?.getClient?.()?.auth?.getUser?.())?.data?.user?.id||''}catch(_){return ''}}
 const prefLocalKey=uid=>`keysuite-v39442-quick-pref-${uid||'local'}`;
 const legacyPrefLocalKey=uid=>`keysuite-v3944-quick-pref-${uid||'local'}`;
+let pendingCheckCustomer;
+function finishPreferenceLoad(){
+  state.prefLoaded=true;
+  renderPreference();
+  if(pendingCheckCustomer===dashboardCustomerId()){
+    pendingCheckCustomer=undefined;
+    runSelected();
+  }else renderResults(true);
+}
 async function loadPreference(){
   if(state.preferenceLoading)return;
   if(!accountScopeReady()){renderPreference();return}
   const all=entries();
-  if(!all.length){state.savedKeys=new Set();state.prefLoaded=true;renderPreference();renderResults(true);return}
+  if(!all.length){state.savedKeys=new Set();finishPreferenceLoad();return}
   state.preferenceLoading=true;
   try{
     const uid=await userId();let payload=null,found=false;
@@ -218,7 +227,7 @@ async function loadPreference(){
     state.savedKeys=new Set(keys.map(String).filter(k=>valid.has(k)));
     state.enhancedKeys=new Set(enhancedKeys.map(String).filter(k=>valid.has(k)));
     state.includeColdItems=includeColdItems;
-    state.prefLoaded=true;renderPreference();renderResults(true);
+    finishPreferenceLoad();
   }finally{state.preferenceLoading=false}
 }
 async function savePreference(){
@@ -383,15 +392,32 @@ function expectedFrameSrc(value,x=frame(value)){
 }
 function ensureFrameState(value){const x=frame(value);if(!x)return {frame:null,changed:false};const src=expectedFrameSrc(value,x),current=String(x.getAttribute('src')||'');const expectedPath=entryFamily(value)==='HSC'?'selector-es/index.html':!['CHC','BFI','ES'].includes(entryFamily(value))?'selector-'+entryFamily(value).toLowerCase()+'/index.html':entryFamily(value)==='CHC'?(chcGeneration(value)==='G1'?'selector-g1/index.html':'selector/index.html'):entryFamily(value)==='BFI'?'selector-bfi/index.html':'selector-es/index.html';const changed=!current.includes(expectedPath);if(changed)x.setAttribute('src',src);return {frame:x,changed}}
 function ensureFrame(value){return ensureFrameState(value).frame}
-function frameReady(x){try{return !!x?.contentWindow&&x.contentDocument?.readyState==='complete'}catch(_){return false}}
-function waitFrameReady(value,requestId){return new Promise(resolve=>{const prepared=ensureFrameState(value),x=prepared.frame;if(!x){resolve(false);return}if(!prepared.changed&&frameReady(x)){resolve(true);return}let done=false;const finish=v=>{if(done)return;done=true;x.removeEventListener('load',onload);clearTimeout(timer);resolve(v)};const onload=()=>finish(state.pending?.requestId===requestId);x.addEventListener('load',onload,{once:true});const timer=setTimeout(()=>finish(frameReady(x)&&state.pending?.requestId===requestId),4500)})}
+function frameReady(x){
+  try{
+    const expected=new URL(x.getAttribute('src'),location.href);
+    return expected.protocol!=='about:'&&x.contentDocument?.readyState==='complete'&&
+      x.contentWindow.location.pathname===expected.pathname;
+  }catch(_){return false}
+}
+function waitFrameReady(value,requestId){
+  return new Promise(resolve=>{
+    const {frame:x}=ensureFrameState(value);
+    if(!x||state.pending?.requestId!==requestId){resolve(false);return}
+    if(frameReady(x)){resolve(true);return}
+    const ready=()=>state.pending?.requestId===requestId&&frameReady(x);
+    const finish=result=>{x.removeEventListener('load',onload);clearTimeout(timer);resolve(result)};
+    const onload=()=>{if(state.pending?.requestId!==requestId||ready())finish(ready())};
+    const timer=setTimeout(()=>finish(ready()),4500);
+    x.addEventListener('load',onload);
+  });
+}
 function waitChcViewportReady(value,requestId){
   if(entryFamily(value)!=='CHC')return Promise.resolve(true);
   const x=ensureFrame(value);if(!x)return Promise.resolve(false);
-  const ready=()=>state.pending?.requestId===requestId&&(x.dataset.ksSelectorViewportReady==='1'||x.dataset.ksChcViewportReady==='1')&&x.style.visibility!=='hidden';
+  const ready=()=>state.pending?.requestId===requestId&&frameReady(x)&&x.dataset.ksSelectorViewportReady==='1'&&x.style.visibility!=='hidden'&&x.clientWidth>0;
   if(ready())return Promise.resolve(true);
   try{window.KeySuiteChcFirstOpen?.stabilize?.()}catch(_){}
-  return new Promise(resolve=>{let done=false;const finish=result=>{if(done)return;done=true;window.removeEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);clearTimeout(timer);resolve(result)};const onready=event=>{if(event.detail?.frameId===x.id&&ready())finish(true)};window.addEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);const timer=setTimeout(()=>finish(ready()||(frameReady(x)&&state.pending?.requestId===requestId)),4500)});
+  return new Promise(resolve=>{let done=false;const finish=result=>{if(done)return;done=true;window.removeEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);clearTimeout(timer);resolve(result)};const onready=event=>{if(event.detail?.frameId===x.id&&ready())finish(true)};window.addEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);const timer=setTimeout(()=>finish(ready()),4500)});
 }
 function sendOnce(value,msg){const x=ensureFrame(value);try{x?.contentWindow?.postMessage(msg,'*');return true}catch(_){return false}}
 function clearFamilyTimer(){if(state.familyTimer){clearTimeout(state.familyTimer);state.familyTimer=null}}
@@ -415,7 +441,7 @@ function runSelected(){if(!canQuick())return;
     if(request?.error)request=prepareCustomerSettings(cid,true);
     if(!request?.ready){request.checkRequested=true;const status=$('ksDutyStatus');if(status)status.textContent='Loading customer settings before checking pumps…';return}
   }
-if(!api()?.state?.coreReady){renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Brand data must load before Quick Pump Selection.';return}if(!state.prefLoaded){loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent='Select at least one Brand / Series.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';processNext(req.requestId);void refreshStockAvailability()}
+if(!api()?.state?.coreReady){renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Brand data must load before Quick Pump Selection.';return}if(!state.prefLoaded){pendingCheckCustomer=cid;loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent=customerPriceScope().entries.length?'Select at least one allowed Brand / Series.':cid?'No pump series is permitted for this customer and account.':'No pump series is assigned to this account.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';processNext(req.requestId);void refreshStockAvailability()}
 
 let quickStockRows=new Map(),quickStockRequest=0;
 const stockIdentity=(family,model)=>family+'\u0000'+upper(model);
@@ -477,7 +503,7 @@ if(exceeded.length){
   const title=document.createElement('div');title.className='ks39442-section';
   title.textContent='Least Favourable — Velocity Exceeded';body.append(title);
   exceeded.forEach(item=>body.append(modelButton(e,item,defaultEff)));
-}host.appendChild(sec)});if(shown){if(status&&!state.currentEntry)status.textContent=`${shown} Brand / Series result${shown===1?'':'s'} available.`;return}const wait=state.pending&&state.queue.length+Number(!!state.currentEntry)>0;if(!final&&wait){if(status)status.textContent='Checking selected pump series…';return}if(status&&!state.currentEntry)status.textContent='No suitable model found for the selected Brand / Series.'}
+}host.appendChild(sec)});if(shown){if(status&&!state.currentEntry)status.textContent=`${shown} Brand / Series result${shown===1?'':'s'} available.`;return}const wait=state.pending&&state.queue.length+Number(!!state.currentEntry)>0;if(!final&&wait){if(status)status.textContent='Checking selected pump series…';return}if(status&&!state.currentEntry)status.textContent=Object.values(state.results).some(result=>result.error)?'A selector did not respond. Press Check Pumps to retry.':!available.length?'No pump series is permitted for the current selection.':'No suitable model found for the selected Brand / Series.'}
 function setDefaultChcPayload(fr){try{const w=fr?.contentWindow;w.keysuiteExportPayload={...(w.keysuiteExportPayload||{}),keysuite_material:DEFAULT_CHC_MATERIAL,keysuite_seal:'Car/Cer',keysuite_elastomer:'Viton',keysuite_connection:'round',keysuite_bare_shaft:false}}catch(_){}}
 function presentationContext(e,data){
   const a=api(),family=upper(e?.family),group=normalizeGroup(e?.productGroup||family),base=a?.brandContext?.(e?.brand?.id,family,'',group)||{};
@@ -542,7 +568,8 @@ async function openCurve(e,data){
     let acknowledged=false,firstAckAt=0,lastSendAt=0,sendCount=0,stableFrame=null,stableSince=0;
     const onAck=ev=>{
       const m=ev.data||{};
-      if(m.type!=='KEYSUITE_DASHBOARD_MODEL_OPENED'||m.requestId!==req.requestId||upper(m.family)!==family)return;
+      if(m.type!=='KEYSUITE_DASHBOARD_MODEL_OPENED'||m.requestId!==req.requestId||upper(m.family)!==family||
+        ev.origin!==location.origin||ev.source!==fr?.contentWindow)return;
       if(String(m.model||'').toLowerCase()!==wantedModel.toLowerCase())return;
       if(family==='ES'&&Number(data.pole)>0&&Number(m.pole)!==Number(data.pole))return;
       if(m.opened===false)return;
@@ -588,13 +615,14 @@ function bind(){const box=$('ksDashboardDutyFinder');if(!box||box.dataset.v39444
   box.addEventListener('click',ev=>{if(ev.target.closest('#ksDashSelect')){ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();runSelected()}},true);
   const changed=ev=>{if(!ev.target.matches('#ksDashFlow,#ksDashHead,#ksDashFlowUnit,#ksDashHeadUnit,#ks42704IncludeCold,input[data-enhanced-key]'))return;if(ev.target.matches('input[data-enhanced-key]'))syncEnhancedChecks();if(ev.target.matches('#ks42704IncludeCold'))syncColdItemCheck();ev.stopPropagation();ev.stopImmediatePropagation();cancelPending();const st=$('ksDutyStatus');if(st)st.textContent='Press Check Pumps to update results.'};
   box.addEventListener('input',changed,true);box.addEventListener('change',changed,true);return true}
-function message(ev){const m=ev.data||{};if(m.type!=='KEYSUITE_DASHBOARD_RESULT'||m.requestId!==state.pending?.requestId||!FAMILIES.includes(upper(m.family)))return;const f=upper(m.family),e=state.currentEntry;if(!e||f!==upper(e.family))return;const key=entryKey(e),data=m.suitable?applyDashboardStockPriority(e,m.data,state.pending?.includeColdItems===true):null;clearFamilyTimer();state.responded[key]=true;state.results[key]={suitable:!!data,data};state.currentEntry=null;state.currentFamily=null;renderResults(false);processNext(m.requestId)}
+function message(ev){const m=ev.data||{};if(m.type!=='KEYSUITE_DASHBOARD_RESULT'||m.requestId!==state.pending?.requestId||!FAMILIES.includes(upper(m.family)))return;const f=upper(m.family),e=state.currentEntry;if(!e||f!==upper(e.family)||ev.origin!==location.origin||ev.source!==frame(e)?.contentWindow)return;const key=entryKey(e),data=m.suitable?applyDashboardStockPriority(e,m.data,state.pending?.includeColdItems===true):null;clearFamilyTimer();state.responded[key]=true;state.results[key]={suitable:!!data,data};state.currentEntry=null;state.currentFamily=null;renderResults(false);processNext(m.requestId)}
 function mark(){const version=window.KEYSUITE_VERSION||'4.28.75';document.title='KeySuite V'+version;document.querySelectorAll('.suite-version').forEach(n=>n.textContent='KeySuite V'+version)}
 function setup(){style();mark();if(!ensureUi()||!bind())return false;removeMaterialControls();if(api()?.state?.coreReady){if(!state.prefLoaded)loadPreference();else{renderPreference();renderResults(true)}}else renderBrandState();return true}
 window.addEventListener('message',message,true);
 window.addEventListener('KEYSUITE_BRANDS_READY',()=>{state.prefLoaded=false;if(canQuick())loadPreference()});
 window.addEventListener('KEYSUITE_AUTHORITY_CHANGED',()=>{customerSettings=null;cancelPending();state.results={};state.prefLoaded=false;state.savedKeys=new Set();state.enhancedKeys=new Set();state.includeColdItems=false;setup();if(canQuick()&&api()?.state?.coreReady)loadPreference()});
 window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>{
+  pendingCheckCustomer=undefined;
   cancelPending();state.results={};state.responded={};
   $('ksV39442Results')?.replaceChildren();
   prepareCustomerSettings(String(event.detail?.customerId||''));

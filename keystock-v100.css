@@ -363,7 +363,12 @@
 #keyStock #stockSidebarExpand[hidden] {display:none}
 #keyStock #stockContent {min-width:0;max-width:none}
 #keyStock .stock-tabs [data-tab="summary"] {--stock-tab-color:#d4af37;color:#24200f}
-#keyStock .stock-summary-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:12px;margin-block:16px}
+#keyStock .stock-summary-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:12px;margin-block:16px}
+#keyStock .stock-summary-value {white-space:nowrap}
+#keyStock .stock-receive-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#keyStock .stock-receive-heading h2 {margin:0}
+#keyStock #stockResetReceipt {background:#fee2e2;color:#991b1b}
+@media(max-width:400px){#keyStock .stock-summary-value {white-space:normal}}
 #keyStock .stock-summary-cards button,#keyStock .stock-summary-totals {display:grid;text-align:left;gap:5px;padding:12px 16px}
 #keyStock .stock-summary-totals {background:#edf3fa;border-radius:10px}
 #keyStock .stock-reservation-form label :is(input:not([type=hidden]),select,textarea),

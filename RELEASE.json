@@ -1,10 +1,10 @@
 {
-  "version": "5.02.05",
-  "baseline": "5.02.04",
-  "upgrade_supported_from": "5.02.04",
-  "release_status": "local_review_candidate",
+  "version": "5.02.06",
+  "baseline": "5.02.05",
+  "upgrade_supported_from": "5.02.05",
+  "release_status": "incomplete_local_review_candidate",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
   "production_deployed": false,
@@ -20,6 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "V5.02.06 local candidate includes coupling shaft mapping, description alignment, visible-series Pricelist rendering, Add Stock retention and reset, Stock Summary display, and selector reliability and layout changes.",
     "V5.02.05 updates BFI phase labels, Stock History, motor authorization, sign-in recovery, Quick Selection stock, and KeyStock reporting and navigation.",
     "V5.02.04 highlights Stock Check batch dates with remarks and places generated Pumpset motor and mounting details before connection and material lines.",
     "V5.02.03 relocates the selector Velocity Limit control, ranks over-limit candidates separately, aligns selected-pump results, adds audited KeyStock corrections and splits active reservations from history.",
@@ -40,10 +41,10 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50205",
-  "new_database_migrations": ["supabase/migrations/20261215090000_v50205_stock_reporting.sql"],
+  "asset_revision": "50206",
+  "new_database_migrations": [],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.05_RELEASE_REVIEW.md"
+    "report": "KeySuite_V5.02.06_RELEASE_REVIEW.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

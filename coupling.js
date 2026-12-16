@@ -53,7 +53,8 @@
     const frame=record?.frame?.replace(/-\d+$/,'')||String(row?.frames?.[String(number(pole))]||'');
     if(!frame||frame.toLowerCase()==='x')return null;
     const shaft=SHAFT_BY_FRAME[frame];
-    return {frame,shaftSize:number(number(pole)===2?shaft?.['2']:shaft?.other),
+    const shaftSize=number(hp)===60&&number(pole)===2?55:number(number(pole)===2?shaft?.['2']:shaft?.other);
+    return {frame,shaftSize,
       ...(record?.available?{kw:record.kw,rpm:record.rpm}:{})};
   }
   function isoPumpModels(){

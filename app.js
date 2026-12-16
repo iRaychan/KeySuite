@@ -1238,8 +1238,11 @@ function quotationItemPrintRow(item,index,text,continued=false){
  const amounts=continued?'':`<div class="print-item-amounts">
    <span>${esc(printQty(item.qty,item.unit))}</span><span>${printAmount(item.unitPrice)}</span><span>${printAmount(item.qty*item.unitPrice)}</span>
  </div>`;
- const escaped=esc(item.descriptionManuallyEdited||item.manualItem?text:text.replace(/^	{2,}/gm,'	'));
- const detail=[heading?`<strong>${esc(heading)}</strong>`:'',escaped].filter(Boolean).join('\n');
+ const generated=!item.descriptionManuallyEdited&&!item.manualItem;
+ const aligned=generated&&/(?:^|\n)c\/w(?:\t+| +)/i.test(quotePrintDescription(item));
+ const escaped=aligned?window.KeySuiteQuotationDescription.alignedLines(text,esc):esc(generated?text.replace(/^\t{2,}/gm,'\t'):text);
+ const title=heading?`<strong>${esc(heading)}</strong>`:'';
+ const detail=aligned?(title?`<div>${title}</div>`:'')+escaped:[title,escaped].filter(Boolean).join('\n');
  return `<tr class="print-quote-line" data-print-index="${index}"><td>${continued?'':index+1}</td><td class="print-quote-body" colspan="4">${amounts}<div class="print-item-desc">${detail}</div></td></tr>`;
 }
 function quoteClipboardKey(){return `keysuite:v50015:quote-item-clipboard:${currentCompanyId()}:${currentEmail().toLowerCase()}`}
@@ -2187,10 +2190,32 @@ const selectorTransfersInFlight=new Set();
 window.addEventListener('message',async event=>{
  const transferring=event.data?.type==='KEYSUITE_ADD_SELECTION';
  if(transferring&&(event.origin!==location.origin||!event.source||selectorTransfersInFlight.has(event.source)))return;
- if(transferring)selectorTransfersInFlight.add(event.source);
+ const buttons=[];
+ if(transferring){
+   selectorTransfersInFlight.add(event.source);
+   const frame=[...document.querySelectorAll('iframe')].find(frame=>frame.contentWindow===event.source);
+   try{
+     const doc=frame?.contentDocument;
+     for(const button of doc?.querySelectorAll('#keysuiteAddToAssembly,#keysuiteAddToQuotation')||[]){
+       if(button.disabled)continue;
+       const label=button.textContent;
+       buttons.push({button,label});
+       button.disabled=true;
+       button.setAttribute('aria-busy','true');
+       if(button.id===(event.data.route==='assembly'?'keysuiteAddToAssembly':'keysuiteAddToQuotation'))button.textContent='Adding…';
+     }
+   }catch(_){}
+ }
  try{await routeSelectorMessage(event)}
  catch(error){console.error('Selection routing failed',error);if(transferring)alert(error?.message||'Unable to route the selection.')}
- finally{if(transferring)selectorTransfersInFlight.delete(event.source)}
+ finally{
+   if(transferring)selectorTransfersInFlight.delete(event.source);
+   for(const {button,label} of buttons){
+     button.disabled=false;
+     button.removeAttribute('aria-busy');
+     button.textContent=label;
+   }
+ }
 });
 
 
@@ -2370,7 +2395,9 @@ function layoutQuotationPages(root,items,quoteNo,date){
        if(lastLineBreak>0)cut=Array.from(prefix.slice(0,lastLineBreak+1)).length;
        else if(boundary?.index>0)cut=Array.from(prefix.slice(0,boundary.index+boundary[0].match(/^\s+/u)[0].length)).length;
        append(item,index,chars.slice(0,cut).join(''),continued);
-       remaining=chars.slice(cut).join('');
+       const partialLine=chars.slice(0,cut).join('').split('\n').at(-1);
+       const keepIndent=!item.manualItem&&!item.descriptionManuallyEdited&&/^(?:c\/w[\t ]+|\t+| {4,})/i.test(partialLine);
+       remaining=(keepIndent&&cut>1?'\t':'')+chars.slice(cut).join('');
        continued=true;
        if(remaining)nextPage();
      }while(remaining);

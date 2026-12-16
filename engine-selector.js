@@ -122,7 +122,8 @@ window.KeySuiteInstallEngineSelector = api => {
     if(!enabled()){
       for(const option of $('manualMotorHp')?.options||[]){
         const hp=option.value==='auto'?original.motorChoice(r)?.recommendedHp:Number(option.value);
-        option.textContent+=window.KeySuiteDriverSafetyFactor(hp,r.dutyPoints);
+        const label=option.textContent.replace(/ \([^)]*% SF\)$/, '');
+        option.textContent=(option.selected?label.replace(/^Recommended · /,''):label)+window.KeySuiteDriverSafetyFactor(hp,r.dutyPoints);
       }
       return;
     }

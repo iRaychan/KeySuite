@@ -1504,7 +1504,7 @@
       const cards=orderSeries(data.series,x=>x.family);
       const sum=field=>cards.reduce((n,row)=>n+Number(row[field]),0);
       const money=value=>'RM '+Number(value).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
-      const total=(label,qty,value)=>`<strong>${esc(label)}</strong><span>Total Qty: ${formatQty(qty)}</span><span>Total Value: ${money(value)}${sum('unvalued_quantity')?' (known cost)':''}</span>`;
+      const total=(label,qty,value)=>`<strong>${esc(label)}</strong><span>Total Qty: ${formatQty(qty)}</span><span class="stock-summary-value">Total Value: ${money(value)}</span>`;
       host.innerHTML=`<div class="stock-summary-totals">${total('Grand total',sum('quantity'),sum('value'))}</div>
         <div class="stock-summary-cards">${cards.map(row=>`<button type="button" class="btn secondary" data-summary-series="${esc(row.family)}">
           ${total(seriesLabel(row.family),row.quantity,row.value)}</button>`).join('')}</div>
@@ -2566,8 +2566,9 @@
       <td><input name="remark" aria-label="Remark"></td><td><button type="button" class="btn stock-danger" aria-label="Delete row" title="Delete row" data-remove-row>×</button></td>
     </tr>`;
   }
+  let receiptDefaults=null;
   function receiveView(){
-    return `<h2>Add Stock</h2><form id="stockReceiveForm">
+    return `<div class="stock-receive-heading"><h2>Add Stock</h2><button type="button" id="stockResetReceipt" class="btn">↻ Reset</button></div><form id="stockReceiveForm">
       <details open><summary>General</summary><div class="receipt-general">
         <label>Series<select id="stockReceiveSeries" name="family" required><option value="">Select series</option>
           ${eligibleSeries().filter(id=>catalogueOrder?.canReceive(id)??true).map(id=>`<option value="${esc(id)}">${esc(seriesLabel(id))}</option>`).join('')}</select></label>
@@ -2652,7 +2653,24 @@
     }
     variant.onchange=()=>{for(const r of rows.children)drawRow(r,true);};config.onchange=()=>{for(const r of rows.children)drawRow(r,true);};
     series.onchange=changeSeries;
+    if(receiptDefaults?.context===authContext){
+      for(const [name,value] of Object.entries(receiptDefaults.general))form.elements[name].value=value;
+    }
     changeSeries();
+    if(receiptDefaults?.context===authContext){
+      if([...variant.options].some(o=>o.value===receiptDefaults.variant))variant.value=receiptDefaults.variant;
+      for(const control of config.querySelectorAll('select')){
+        const saved=[receiptDefaults.normal[control.dataset.receiveGroup]].flat();
+        for(const option of control.options)option.selected=saved.includes(option.value);
+      }
+      drafts.delete(rows.firstElementChild);
+      drawRow(rows.firstElementChild,true);
+    }
+    $('stockResetReceipt').onclick=()=>{
+      if(busy)return;
+      receiptDefaults=null;
+      render();
+    };
     rows.onchange=e=>{if(e.target.name==='model')drawRow(e.target.closest('tr'),true);};
     const costValue=raw=>String(raw).trim().replace(/,/g,'');
     rows.addEventListener('focusin',e=>{if(e.target.name==='cost'&&e.target.value)e.target.value=e.target.dataset.rawCost??costValue(e.target.value);});
@@ -2689,7 +2707,9 @@
         const cost=row.querySelector('[name=cost]'),raw=document.activeElement===cost?costValue(cost.value):cost.dataset.rawCost??costValue(cost.value);if(state.can_cost&&raw!==''){if(!/^\d+(?:\.\d+)?$/.test(raw)||!Number.isFinite(Number(raw)))return message(`Row ${index+1}: invalid cost.`,true);data.unit_cost_myr=raw;}
         p.rows.push(data);
       }
-      submitLedger(form,'receive',p);
+      const defaults={context:authContext,variant:variant.value,normal:upperNormal(),
+        general:Object.fromEntries(['family','supplier_id','date','reference'].map(name=>[name,form.elements[name].value]))};
+      submitLedger(form,'receive',p,()=>{receiptDefaults=defaults;});
     };
   }
   function serialPolicyView(){

@@ -326,7 +326,16 @@ function highlightDescription(text){
  ];
  replacements.forEach(item=>{html=html.replace(item.pattern,item.replace)});marks.forEach((value,index)=>{html=html.replace(`@@KS_MARK_${index}@@`,`<mark>${value}</mark>`)});return html.replace(/\n/g,'<br>');
 }
-function renderDescriptionPreview(){const preview=$('assemblyDescriptionPreview'),input=$('assemblyDescription'),text=normalizeDescriptionIndentation(input?.value||current?.description||'');if(input&&input.value!==text)input.value=text;if(current)current.description=text;if(preview)preview.innerHTML=highlightDescription(current?.description_manual?text:text.replace(/^\t{2,}/gm,'\t'))}
+function renderDescriptionPreview(){
+ const preview=$('assemblyDescriptionPreview'),input=$('assemblyDescription');
+ const text=normalizeDescriptionIndentation(input?.value||current?.description||'');
+ if(input&&input.value!==text)input.value=text;
+ if(current)current.description=text;
+ if(!preview)return;
+ preview.innerHTML=type==='system'&&!current?.description_manual
+   ?window.KeySuiteQuotationDescription.alignedLines(text,highlightDescription)
+   :highlightDescription(current?.description_manual?text:text.replace(/^\t{2,}/gm,'\t'));
+}
 function pumpMotorKw(item){return Number(item?.pumpData?.motor_kw??item?.pumpData?.motorKw??item?.motor_kw??item?.motorKw??0)}
 function pumpsetBom(item){const source=sourceObject(item),bom=item?.pumpsetData?.bom??source.assembly_items;return Array.isArray(bom)?bom:[]}
 function expandedAssemblyItems(d=current){

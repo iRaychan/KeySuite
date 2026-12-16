@@ -21,5 +21,15 @@
   function addPumpsetComponents([model,...details],components){
     return [model,...components,...details];
   }
-  window.KeySuiteQuotationDescription = {pole,generated,connectionText,addPumpsetComponents};
+  function alignedLines(text,format){
+    return String(text).replace(/\r\n?/g,'\n').split('\n').map(line=>{
+      const prefix=line.match(/^(c\/w)(?:\t+| +)/i);
+      if(prefix)return `<div class="ks-description-line ks-description-indent"><span class="ks-description-prefix">${format(prefix[1])}</span>${format(line.slice(prefix[0].length))}</div>`;
+      const detail=line.match(/^(?:\t+| {4,})/);
+      return detail
+        ?`<div class="ks-description-line ks-description-indent">${format(line.slice(detail[0].length))}</div>`
+        :`<div class="ks-description-line">${line?format(line):'<br>'}</div>`;
+    }).join('');
+  }
+  window.KeySuiteQuotationDescription = {pole,generated,connectionText,addPumpsetComponents,alignedLines};
 })();

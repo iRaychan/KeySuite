@@ -1,0 +1,30 @@
+.hero .model-motor-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  min-width: 0;
+}
+.hero .model-identity { min-width: 0; overflow-wrap: anywhere; }
+.hero .model-motor-row .motor-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.hero .model-motor-row .motor-inline select {
+  min-width: 0 !important;
+  max-width: 100%;
+  font-size: clamp(1rem, 1.65vw, 1.3rem);
+  height: 2.5rem;
+}
+.hero .es-result-meta-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hero .es-result-meta-row .motor-warning { grid-column: 1; }
+.hero .es-result-meta-row .badges { justify-content: flex-end !important; }
+.hero .es-result-meta-row .badge { white-space: nowrap; }
+.hero .es-result-meta-row .badge:first-child { white-space: normal; }

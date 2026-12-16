@@ -548,9 +548,22 @@
     page.querySelectorAll('#chcPriceRows input,#chcPriceRows select,#chcSealAddonRows input').forEach(control=>control.disabled=!isOwner());
   }
 
-  function render(){
+  const pageRenderers={
+    chcPriceList:['chc',()=>{renderChcRows();renderChcSealAddons();applyChcGenerationMode()}],
+    bfiPriceList:['bfi'], bsvPriceList:['bsv'], bswPriceList:['bsw'],
+    esPriceList:['es',renderEsRows], isoPriceList:['iso',()=>window.KeySuiteISO?.renderPrices?.()],
+    gwsPriceList:['gws',renderGwsRows], keyplcPriceList:['keyplc',renderKeyplcRows],
+    bPriceList:['b'], bcpPriceList:['bcp'], bgfPriceList:['bgf'], bgjPriceList:['bgj'], gPriceList:['g']
+  };
+  function render(pageId=document.querySelector('.page.active')?.id){
     if(!canView())return;
-    renderSettings('chc');renderSettings('bfi');renderSettings('b');renderSettings('bcp');renderSettings('bgf');renderSettings('bgj');renderSettings('g');renderSettings('es');renderSettings('iso');renderSettings('bsv');renderSettings('bsw');renderSettings('gws');renderSettings('keyplc');renderChcRows();renderChcSealAddons();renderEsRows();window.KeySuiteISO?.renderPrices?.();renderGwsRows();renderKeyplcRows();applyAuthorityMode();applyChcGenerationMode();
+    const active=pageRenderers[pageId];
+    if(active){
+      const [prefix,renderRows]=active;
+      renderSettings(prefix);
+      renderRows?.();
+      applyAuthorityMode();
+    }
     const notice=el('priceListAccessNotice');if(notice)notice.innerHTML=`Signed in as <b>${esc(access?.display_name||access?.email||'user')}</b>. Each product family keeps its own USD/RMB rates. CHC and GWS rarity is stored per currency. ES uses material and seal rarity. KeyPLC uses model rarity.${isOwner()?'':' View-only access.'}`;
   }
 
@@ -560,7 +573,7 @@
     const generation=el('chcPriceGeneration');if(generation)generation.value=selectedChcGeneration;
     bind();render();
   }
-  function pageShown(id){if(['priceListDashboard','bsvPriceList','bswPriceList','chcPriceList','bfiPriceList','esPriceList','isoPriceList','gwsPriceList','keyplcPriceList'].includes(id))render()}
+  function pageShown(id){if(id==='priceListDashboard'||pageRenderers[id])render(id)}
 
   window.KeySuitePriceList={init,pageShown,render};
 })();
