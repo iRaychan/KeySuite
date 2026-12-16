@@ -32,6 +32,9 @@
   }
   #selectorFrame,#selectorCrFrame,#selectorKvFrame,#selectorBgfFrame,#selectorBfiFrame,#selectorEsFrame,#selectorIsoFrame{
     display:block;width:100%!important;min-width:0!important;max-width:100%!important;
-    box-sizing:border-box;contain:none;
+    box-sizing:border-box;contain:inline-size;
+  }
+  html[data-ks-native-selector-safari] :is(#selectorFrame,#selectorCrFrame,#selectorKvFrame,#selectorBgfFrame,#selectorBfiFrame,#selectorEsFrame,#selectorIsoFrame):not([data-ks-selector-viewport-ready="1"]){
+    opacity:0;pointer-events:none;
   }
 }

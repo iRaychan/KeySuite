@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.06</title>
-  <script src="release-version.js?v=50206"></script>
+  <title>KeySuite V5.02.07</title>
+  <script src="release-version.js?v=50207"></script>
   <script src="velocity-envelope.js?v=50203"></script>
   <link rel="manifest" href="manifest.json">
   <style>
@@ -598,7 +598,17 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     #quotation .quote-ref-field label{margin:0;padding-top:11px;line-height:20px;white-space:nowrap}
     #quotation .quote-ref-field input{height:42px;width:100%;min-width:0}
     #quotation .quote-head-right>.page-note-access{width:42px;min-width:42px;flex:0 0 42px}
-    .quotation-history-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;min-width:236px}.quotation-history-actions .btn{padding:8px 12px}.quotation-history-pdf-slot{display:inline-flex;justify-content:flex-end;width:49px;min-width:49px}.quotation-history-pdf{background:#166534!important;color:#fff!important}
+    .quotation-history-actions{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;min-width:236px}
+    .quotation-history-actions .btn{padding:8px 12px;flex:none;white-space:nowrap}
+    .quotation-history-pdf-slot{display:inline-flex;justify-content:flex-end;flex:none;width:49px}
+    .quotation-history-pdf{background:#166534!important;color:#fff!important}
+    .quotation-history-delete-labels{display:grid;place-items:center}
+    .quotation-history-delete-labels>*{grid-area:1/1}
+    .quotation-history-delete-size{visibility:hidden;pointer-events:none}
+    .quotation-history-actions [data-del-q]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+    #historyDeleteDialog{border:1px solid #dbe3ee;border-radius:12px;padding:20px;max-width:calc(100% - 40px);color:var(--ink)}
+    #historyDeleteDialog::backdrop{background:#17203366}
+    #historyDeleteDialog h2{margin:0}
     .dashboard-note-dialog{width:min(980px,calc(100vw - 28px))!important}.note-dialog-heading{margin-bottom:14px}.note-heading-actions{display:flex;align-items:center;gap:8px}.note-add-button{width:40px;height:40px;min-width:40px;padding:0;font-size:24px;font-weight:800;line-height:1}.note-book-layout{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);min-height:420px;border:1px solid #dbe3ec;border-radius:12px;overflow:hidden;background:#fff}.note-title-panel{height:auto;min-height:420px;padding:0;background:#f8fafc;color:inherit;overflow:auto;scrollbar-width:auto}.note-title-panel-head{position:sticky;top:0;z-index:2;padding:12px 14px;border-bottom:1px solid #dbe3ec;background:#eef3f8;color:#17365d;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}.note-title-list{padding:8px}.note-page-row{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:5px;align-items:center;margin-bottom:5px}.note-page-select{width:100%;min-width:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#334155;padding:9px 10px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.note-page-select:hover{background:#eaf2fb}.note-page-row.active .note-page-select{background:#dbeafe;border-color:#93c5fd;color:#17365d}.note-page-delete{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:#9f1239;font-size:18px}.note-page-delete:hover{background:#ffe4e6}.note-editor-panel{padding:16px;min-width:0}.note-page-title-input{font-size:17px;font-weight:800}.note-content-label{margin-top:14px}.dashboard-note-dialog #testingNotes{min-height:325px;height:325px;resize:vertical}.note-empty-state{padding:12px;color:#64748b;font-size:12px}
     @media(max-width:980px){#quotation .quote-head{flex-direction:column;align-items:stretch!important}#quotation .quote-head>h1{margin:0}#quotation .quote-head-right{margin-left:0!important;justify-content:flex-start!important;overflow-x:auto;padding-bottom:3px}#quotation .quote-number-field{flex:0 0 430px}#quotation .quote-ref-field{flex:0 0 130px;min-width:115px}}
     @media(max-width:700px){.note-book-layout{grid-template-columns:1fr}.note-title-panel{min-height:0;max-height:180px}.note-editor-panel{padding:12px}.dashboard-note-dialog #testingNotes{min-height:260px;height:260px}}
@@ -708,12 +718,12 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="v50033-series-registry.js?v=50119"></script>
 <link rel="stylesheet" href="release-v50089.css?v=50099">
 <style id="v50116-assembly-spacing">.assembly-item-option.engine-tank-option{margin-bottom:12px!important}.assembly-description-preview{font-weight:400;tab-size:4}</style>
-<link rel="stylesheet" href="phase002-v50116.css?v=50119">
+<link rel="stylesheet" href="phase002-v50116.css?v=50207">
 </head>
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.06</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.07</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -729,7 +739,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.06</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.07</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -755,7 +765,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.06</div>
+    <div class="suite-version">KeySuite V5.02.07</div>
   </aside>
 
   <main>
@@ -2372,6 +2382,14 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         </div>
       </div>
       <div class="card"><div class="table-wrap"><table><thead><tr><th>No.</th><th>Date</th><th>Type</th><th>Customer</th><th id="historyUserHead">User</th><th>Items</th><th>Total</th><th></th></tr></thead><tbody id="quoteRows"></tbody></table></div></div>
+      <dialog id="historyDeleteDialog" aria-labelledby="historyDeleteTitle" aria-describedby="historyDeleteMessage">
+        <h2 id="historyDeleteTitle">Confirm Deletion</h2>
+        <p id="historyDeleteMessage"></p>
+        <form method="dialog" class="actions">
+          <button class="btn secondary" autofocus>Cancel</button>
+          <button id="historyDeleteConfirm" class="btn danger" type="button">Confirm Delete</button>
+        </form>
+      </dialog>
     </section>
   </main>
 </div>
@@ -2592,7 +2610,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <script src="quotation-history-v50087.js?v=50087"></script>
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50206"></script>
-<script src="app.js?v=50206"></script>
+<script src="app.js?v=50207"></script>
 <script src="catalogue-order-v50120.js?v=50201"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50201"></script>
@@ -2767,9 +2785,9 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
   else setGeneration(generation);
 })();
 </script>
-<script src="v42872-selector-first-open.js?v=50119"></script>
+<script src="v42872-selector-first-open.js?v=50207"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50119"></script>
+<script src="v41200-bootstrap.js?v=50207"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50032">
 <link rel="stylesheet" href="v50033-actions.css?v=50095">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50096">

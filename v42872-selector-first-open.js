@@ -6,6 +6,7 @@
 
   const ua=String(navigator.userAgent||'');
   const isMacSafari=/Macintosh/i.test(ua)&&/Safari\//i.test(ua)&&!/(?:Chrome|Chromium|CriOS|Edg|OPR)/i.test(ua);
+  if(isMacSafari)document.documentElement.dataset.ksNativeSelectorSafari='';
   const targets={
     selector:{frameId:'selectorFrame',readyEvent:'KEYSUITE_CHC_VIEWPORT_READY'},
     selectorCr:{frameId:'selectorCrFrame',readyEvent:'KEYSUITE_CR_VIEWPORT_READY',frameKey:'CR'},
@@ -113,6 +114,7 @@
   function loadNativeFrame(page){
     const target=frame(page);
     if(!target||document.getElementById('appView')?.classList.contains('hidden'))return false;
+    if(!target.clientWidth)return false;
     if(target.getAttribute('src')!=='about:blank')return true;
     const src=page==='selector'?wantedChcUrl(target,generation(window.KeySuiteCHCSelection?.getGeneration?.())):target.dataset.src;
     if(!src)return false;
@@ -184,9 +186,19 @@
         if(token!==sequences[page]||!isActive(page))return;
         // Native viewport sizing is the only authority. Readiness informs
         // Quick Selection; it does not change styles or dispatch resize.
-        try{const path=target.contentWindow?.location?.pathname;
-          if(target.contentDocument?.readyState!=='complete'||!path?.includes('/index.html')||
-            (page==='selector'&&!path.includes(expectedChcPath(window.KeySuiteCHCSelection?.getGeneration?.()))))return;
+        try{
+          const child=target.contentWindow,doc=target.contentDocument;
+          const source=new URL(target.getAttribute('src'),location.href);
+          if(doc?.readyState!=='complete'||source.protocol==='about:'||child.location.pathname!==source.pathname||
+            (page==='selector'&&!source.pathname.endsWith(expectedChcPath(window.KeySuiteCHCSelection?.getGeneration?.()))))return;
+          if(isMacSafari){
+            const width=target.clientWidth,root=doc.documentElement;
+            if(!width||Math.abs(child.innerWidth-width)>2||!root.clientWidth||root.clientWidth>width+2)return;
+            // WebKit can report a correct viewport while the shared Selection
+            // grid is still wider, as seen in the V5.01.17 native Safari trace.
+            if(root.hasAttribute('data-ks-selection-layout')&&
+              doc.querySelector('main')?.getBoundingClientRect().width>width+2)return;
+          }
         }catch(_){return}
         target.dataset.ksSelectorViewportReady='1';
         window.dispatchEvent(new CustomEvent(targets[page].readyEvent,{detail:{frameId:target.id,src:target.getAttribute('src')||''}}));
@@ -203,7 +215,27 @@
     const target=frame(page);if(!target)return false;
     if(target.dataset.ksSelectorFirstOpenBound!=='1'){
       target.dataset.ksSelectorFirstOpenBound='1';
-      target.addEventListener('load',()=>{target.dataset.ksSelectorViewportReady='0';if(page==='selectorBsw'){target.dataset.ksMacSafariReloading='0';restoreNativeChildLayout(target)}if(isActive(page))schedule(page)});
+      let childLayoutObserver;
+      target.addEventListener('load',()=>{
+        target.dataset.ksSelectorViewportReady='0';
+        if(page==='selectorBsw'){target.dataset.ksMacSafariReloading='0';restoreNativeChildLayout(target)}
+        else if(isMacSafari){
+          try{target.contentWindow.addEventListener('resize',()=>{if(isActive(page))schedule(page)},{passive:true})}catch(_){}
+          childLayoutObserver?.disconnect();
+          const main=target.contentDocument?.querySelector('html[data-ks-selection-layout] main');
+          if(main&&typeof ResizeObserver==='function'){
+            childLayoutObserver=new ResizeObserver(()=>{
+              if(isActive(page)&&target.dataset.ksSelectorViewportReady!=='1')schedule(page);
+            });
+            childLayoutObserver.observe(main);
+          }
+        }
+        if(isActive(page))schedule(page);
+      });
+      if(page!=='selectorBsw'&&typeof ResizeObserver==='function'){
+        const observer=new ResizeObserver(()=>{if(isActive(page))schedule(page)});
+        observer.observe(target);
+      }
     }
     if(isActive(page))schedule(page);
     return true;

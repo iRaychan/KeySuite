@@ -1,0 +1,12 @@
+RELEASE.json
+VERSION.txt
+app.js
+index.html
+manifest.json
+phase002-v50116.css
+release-version.js
+sw.js
+v42872-selector-first-open.js
+tests/v50207-local.cjs
+KeySuite_V5.02.07_RELEASE_REVIEW.md
+MODIFIED_FILES_V50207.txt

@@ -1771,13 +1771,85 @@ function loadQuote(id){
  loadQuotationAdjustments(q.adjustments);
  const items=q.items?.length?q.items:[{model:q.model||'',qty:q.qty||1,unitPrice:q.unitPrice||0,description:q.description||''}];setQuoteItems(items);showPage('quotation');setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.(quotationPricingCustomerId,false);syncStartCustomer(quotationPricingCustomerId);updateQuotationStateUi()
 }
-async function deleteQuote(id,button){
+let historyDeleteHold=null;
+const historyDeleteAccount=()=>[currentCompanyId(),window.KeySuiteAuth?.getSession?.()?.user?.id||currentEmail()].join('|');
+function cancelHistoryDeleteHold(){
+ const hold=historyDeleteHold;
+ if(!hold)return;
+ historyDeleteHold=null;
+ clearTimeout(hold.timer);
+ hold.button.querySelector('[data-delete-label]').textContent='Delete';
+}
+function bindHistoryDelete(button){
+ function start(kind,key){
+  if(historyDeleteHold||button.disabled||$('historyDeleteDialog').open||!canDeleteQuotationHistory())return;
+  const row=filteredQuotes().find(q=>String(q.id)===button.dataset.delQ);
+  if(!canonicalQuotationNumber(row?.no))return;
+  const hold={button,kind,key,id:button.dataset.delQ,reference:row.no,account:historyDeleteAccount(),start:performance.now()};
+  historyDeleteHold=hold;
+  function tick(){
+   if(historyDeleteHold!==hold)return;
+   if(!button.isConnected||!$('history').classList.contains('active')||document.hidden||
+      hold.account!==historyDeleteAccount()||!canDeleteQuotationHistory()){cancelHistoryDeleteHold();return}
+   const seconds=3-Math.floor((performance.now()-hold.start)/1000);
+   if(seconds>0){
+    button.querySelector('[data-delete-label]').textContent=seconds+'s';
+    hold.timer=setTimeout(tick,hold.start+(4-seconds)*1000-performance.now());
+    return;
+   }
+   cancelHistoryDeleteHold();
+   const dialog=$('historyDeleteDialog');
+   $('historyDeleteMessage').textContent=`Are you sure you want to delete quotation ${hold.reference}?`;
+   $('historyDeleteConfirm').onclick=()=>{
+    if(!dialog.open)return;
+    dialog.close();
+    if(hold.account===historyDeleteAccount())void deleteQuote(hold.id,hold.reference,button);
+   };
+   dialog.showModal();
+  }
+  tick();
+ }
+ function stop(kind,key){
+  const hold=historyDeleteHold;
+  if(hold?.button===button&&hold.kind===kind&&hold.key===key)cancelHistoryDeleteHold();
+ }
+ button.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  event.preventDefault();
+  button.focus({preventScroll:true});
+  start('pointer',event.pointerId);
+ });
+ button.addEventListener('pointerleave',event=>stop('pointer',event.pointerId));
+ button.addEventListener('pointermove',event=>{
+  const r=button.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)stop('pointer',event.pointerId);
+ });
+ button.addEventListener('contextmenu',event=>{if(historyDeleteHold?.button===button)event.preventDefault()});
+ button.addEventListener('keydown',event=>{
+  if(event.key!==' '&&event.key!=='Enter')return;
+  event.preventDefault();
+  if(!event.repeat)start('key',event.key);
+ });
+ button.addEventListener('keyup',event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();stop('key',event.key)}});
+ button.addEventListener('blur',()=>{if(historyDeleteHold?.button===button)cancelHistoryDeleteHold()});
+}
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{
+ if(historyDeleteHold?.kind==='pointer'&&historyDeleteHold.key===event.pointerId)cancelHistoryDeleteHold();
+},true);
+window.addEventListener('blur',cancelHistoryDeleteHold);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelHistoryDeleteHold()});
+window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
+ if(event.detail?.page==='history')return;
+ cancelHistoryDeleteHold();
+ if($('historyDeleteDialog')?.open)$('historyDeleteDialog').close();
+});
+async function deleteQuote(id,reference,button){
  if(!canDeleteQuotationHistory()){alert('Your role is not allowed to delete quotation history.');return}
  const row=filteredQuotes().find(q=>String(q.id)===String(id));
  const number=canonicalQuotationNumber(row?.no);
- if(!number||historyDeletes.has(id)||!confirm('Delete this quotation?'))return;
+ if(!number||number!==canonicalQuotationNumber(reference)||historyDeletes.has(id))return;
  historyDeletes.add(id);
- button.disabled=true;button.textContent='Deleting…';
+ button.disabled=true;button.setAttribute('aria-busy','true');
  try{await deleteQuoteRemote(id,number)}
  catch(error){alert(`Quotation could not be deleted from secure history: ${error.message||error}`)}
  finally{historyDeletes.delete(id);refreshQuotes()}
@@ -1795,9 +1867,10 @@ function newQuote({nextCustomerId=''}={}){
 }
 function quoteDisplayCustomerName(q){return q.printedCompany||q.customerName||q.customer_name||q.company||customerName(q.customerId)||q.pricingCustomerSnapshot?.company||customerName(q.pricingCustomerId)||''}
 function refreshQuotes(){
+ cancelHistoryDeleteHold();
  const all=quotes();populateQuotationHistoryFilters(all);const arr=filteredQuotes(all),showUser=canManageQuotationHistory(),canDelete=canDeleteQuotationHistory(),userHead=$('historyUserHead');if(userHead)userHead.style.display=showUser?'table-cell':'none';
- $('quoteRows').innerHTML=arr.map(q=>{const itemCount=q.itemCount??(q.items?.length||1),userCell=showUser?`<td>${esc(quoteCreatorName(q))}</td>`:'',sealed=String(q.status||'').toLowerCase()==='sealed',pdf=sealed?`<button class="btn quotation-history-pdf" data-pdf-q="${esc(q.id)}" title="PDF — sealed quotation">PDF</button>`:'',del=canDelete?`<button class="btn danger" data-del-q="${esc(q.id)}"${historyDeletes.has(String(q.id))?' disabled':''}>${historyDeletes.has(String(q.id))?'Deleting…':'Delete'}</button>`:'';return `<tr><td>${esc(q.no)}</td><td>${esc(quotationHistoryDate(q))}${q.revisionOf||quoteRevisionNumberFromNo(q.no)?`<small style="display:block">Original: ${esc(q.originalDate||q.date)}</small>`:''}</td><td>${esc(q.documentType||'Quotation')}</td><td>${esc(quoteDisplayCustomerName(q))}</td>${userCell}<td>${itemCount}</td><td>${money(q.total)}</td><td><div class="quotation-history-actions"><span class="quotation-history-pdf-slot">${pdf}</span><button class="btn secondary" data-open-q="${esc(q.id)}">Open</button>${del}</div></td></tr>`}).join('')||`<tr><td colspan="${showUser?8:7}" class="muted">No quotations match the selected filters.</td></tr>`;
- document.querySelectorAll('[data-open-q]').forEach(b=>b.onclick=()=>{if(quotationSyncMode==='supabase')ensureHistoryDocument(b.dataset.openQ).then(q=>loadQuote(q.id)).catch(e=>alert(e.message||e));else loadQuote(b.dataset.openQ)});document.querySelectorAll('[data-pdf-q]').forEach(b=>b.onclick=()=>openHistoryQuotationPdf(b.dataset.pdfQ));document.querySelectorAll('[data-del-q]').forEach(b=>b.onclick=()=>deleteQuote(b.dataset.delQ,b));
+$('quoteRows').innerHTML=arr.map(q=>{const itemCount=q.itemCount??(q.items?.length||1),userCell=showUser?`<td>${esc(quoteCreatorName(q))}</td>`:'',sealed=String(q.status||'').toLowerCase()==='sealed',pdf=sealed?`<button class="btn quotation-history-pdf" data-pdf-q="${esc(q.id)}" title="PDF — sealed quotation">PDF</button>`:'',del=canDelete?`<button class="btn danger" type="button" aria-label="Delete" aria-description="Hold for three seconds, then confirm deletion" data-del-q="${esc(q.id)}"${historyDeletes.has(String(q.id))?' disabled aria-busy="true"':''}><span class="quotation-history-delete-labels"><span class="quotation-history-delete-size" aria-hidden="true">Delete</span><span data-delete-label>Delete</span></span></button>`:'';return `<tr><td>${esc(q.no)}</td><td>${esc(quotationHistoryDate(q))}${q.revisionOf||quoteRevisionNumberFromNo(q.no)?`<small style="display:block">Original: ${esc(q.originalDate||q.date)}</small>`:''}</td><td>${esc(q.documentType||'Quotation')}</td><td>${esc(quoteDisplayCustomerName(q))}</td>${userCell}<td>${itemCount}</td><td>${money(q.total)}</td><td><div class="quotation-history-actions"><span class="quotation-history-pdf-slot">${pdf}</span><button class="btn secondary" data-open-q="${esc(q.id)}">Open</button>${del}</div></td></tr>`}).join('')||`<tr><td colspan="${showUser?8:7}" class="muted">No quotations match the selected filters.</td></tr>`;
+ document.querySelectorAll('[data-open-q]').forEach(b=>b.onclick=()=>{if(quotationSyncMode==='supabase')ensureHistoryDocument(b.dataset.openQ).then(q=>loadQuote(q.id)).catch(e=>alert(e.message||e));else loadQuote(b.dataset.openQ)});document.querySelectorAll('[data-pdf-q]').forEach(b=>b.onclick=()=>openHistoryQuotationPdf(b.dataset.pdfQ));$('quoteRows').querySelectorAll('[data-del-q]').forEach(bindHistoryDelete);
  $('recentQuotes').innerHTML=(historyServerState()?.recent||all.slice().sort(compareQuotationHistoryNewest).slice(0,5)).map(q=>{const first=q.items?.[0]?.model||q.model||'';return `<tr><td>${esc(q.no)}</td><td>${esc(quoteDisplayCustomerName(q))}</td><td>${esc(first)}</td><td>${money(q.total)}</td><td>${esc(q.documentType||'Quotation')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">No quotations yet.</td></tr>';
  if($('mCustomers'))$('mCustomers').textContent=customers().length;if($('mQuotes'))$('mQuotes').textContent=historyServerState()?.metrics?.count??all.length;if($('mValue'))$('mValue').textContent=money(historyServerState()?.metrics?.value??all.reduce((sum,q)=>sum+q.total,0));if($('mPending'))$('mPending').textContent=historyServerState()?.metrics?.count??all.length;renderQuotationHistoryNotice();renderHistoryPagination();
 }
