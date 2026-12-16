@@ -1,0 +1,13 @@
+RELEASE.json
+VERSION.txt
+app.js
+index.html
+manifest.json
+release-version.js
+selector-iso/es-core.js
+selector-iso/index.html
+sw.js
+v39445-model-return.js
+tests/v50208-browser.cjs
+KeySuite_V5.02.08_RELEASE_REVIEW.md
+MODIFIED_FILES_V50208.txt

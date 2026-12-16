@@ -292,6 +292,10 @@
     return STANDARD_MOTORS[STANDARD_MOTORS.length-1];
   }
 
+  function isMotorUndersized(hp,requiredBhp){
+    return hp+1e-9<requiredBhp;
+  }
+
   function sizeMotor(pump,diameter,speedRatio,dutyPerformance){
     var data=bepData(pump,diameter,speedRatio);
     if(!data||!finite(dutyPerformance.shaftKw))return null;
@@ -733,6 +737,7 @@
     curvePoints:curvePoints,
     bepData:bepData,
     sizeMotor:sizeMotor,
+    isMotorUndersized:isMotorUndersized,
     buildResult:buildResult,
     selectPumps:selectPumps,
     compareSelectionPriority:compareSelectionPriority,sortSelectionResults:sortSelectionResults,selectionBepGroup:selectionBepGroup,selectionMaxImpeller:selectionMaxImpeller,

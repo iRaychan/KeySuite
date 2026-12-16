@@ -40,7 +40,18 @@ function goBackPage(){
   if(current==='productBaseplate'&&window.KeySuiteBaseplate?.backToChooser?.())return;
   if(current==='selectorIso'&&read()?.kind==='quick'&&read()?.family==='ISO')return returnQuick();
   if(current==='keyStock'&&window.KeyStock?.back?.())return;
-  let stack=readPageStack(),target='';while(stack.length&&!target){const candidate=stack.pop();if(candidate&&candidate!==current&&validInternalPage(candidate))target=candidate}savePageStack(stack);if(current==='quotation')saveQuotationSelectionOrigin('');if(!target&&current==='keyStock')return window.KeyStock?.resetTab?.();
+  let stack=readPageStack(),target='';
+  const selectionOrigin=current==='quotation'?readQuotationSelectionOrigin():'';
+  if(selectionOrigin&&validInternalPage(selectionOrigin)){
+    target=selectionOrigin;
+    const index=stack.lastIndexOf(selectionOrigin);
+    if(index!==-1)stack=stack.slice(0,index);
+  }
+  while(stack.length&&!target){
+    const candidate=stack.pop();
+    if(candidate&&candidate!==current&&validInternalPage(candidate))target=candidate;
+  }
+  savePageStack(stack);if(current==='quotation')saveQuotationSelectionOrigin('');if(!target&&current==='keyStock')return window.KeyStock?.resetTab?.();
   if(!target)target='dashboard';suppressNextPageHistory=true;try{window.KeySuiteApp?.showPage?.(target)}catch(_){suppressNextPageHistory=false;window.KeySuiteApp?.showPage?.('dashboard')}setTimeout(()=>{suppressNextPageHistory=false;syncAfterNavigation()},0)
 }
 function closeProductCurveThroughDialog(dlg=$('productCurveDialog')){

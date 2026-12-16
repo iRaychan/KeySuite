@@ -165,6 +165,7 @@ function newUuid(){
 function validUuid(value){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||''))}
 function customerUuid(value){return validUuid(value)?value:newUuid()}
 let editingQuoteId=null, viewedCustomerId=null, itemRemarkTarget=null;
+let savedQuotationEditor=null,quotationBadgeUpdatePending=false;
 let quotationPricingCustomerId='', quotationPricingCustomerSnapshot=null;
 let quotationStatus='new',quotationRevisionOf='',quotationRevisionRootId='',quotationRevisionNumber=0,quotationAudit=[];
 let lockedQuotePrefix='',quoteNumberSuffix='';
@@ -944,14 +945,42 @@ function setQuotationEditingLocked(locked){
    updateQuotationCustomerLock();
  }
 }
-function updateQuotationStateUi(){
+function quotationEditorFields(){
+ return {
+  documentType:$('qDocumentType').value,customerId:$('qCustomer').value,contactIndex:$('qContact').value,
+  printedCompany:$('qPrintedCompany')?.value.trim()||'',printedContact:$('qPrintedContact')?.value.trim()||'',
+  preparedBy:$('preparedBy').value,preparedByDesignation:$('preparedByDesignation').value,
+  signatoryName:window.ksSignatoryName||currentProfile().signatory_name||'',signatureImage:window.ksSignatureImage||currentProfile().signature_image||'',
+  project:$('project').value,customerReference:$('customerReference').value,delivery:$('delivery').value,
+  delivery2:$('delivery2').value,validity:$('validity').value,priceBasis:$('priceBasis').value,payment:$('payment').value,
+  remarks:$('remarks').value,adjustments:quotationAdjustments()
+ };
+}
+function quotationEditorSnapshot(items=getQuoteItems(),fields=quotationEditorFields()){
+ return {fields,items,no:$('quoteNo').value,date:$('qDate').value,revisionDate:$('qRevisionDate').value,
+  templateId:window.KeySuiteTemplates?.getSelectedId?.()||''};
+}
+function renderQuotationStatusBadge(){
+ const badge=$('quoteStatusBadge');if(!badge)return;
  const sealed=isQuotationSealed(),revision=isRevisionCopy(),saved=!!editingQuoteId;
- const badge=$('quoteStatusBadge');if(badge){badge.className=`quote-status-badge ${sealed?'sealed':revision?'revision':saved?'saved':''}`;badge.textContent=sealed?'Sealed':revision?`Revision R${Number(quotationRevisionNumber||quoteRevisionNumberFromNo($('quoteNo')?.value)||0)}`:saved?'Saved':'New'}
+ const changed=saved&&!sealed&&savedQuotationEditor!==null&&JSON.stringify(quotationEditorSnapshot())!==savedQuotationEditor;
+ const revisionLabel=revision?`Revision R${Number(quotationRevisionNumber||quoteRevisionNumberFromNo($('quoteNo')?.value)||0)}`:'';
+ badge.className=`quote-status-badge ${sealed?'sealed':changed?'unsaved':revision?'revision':saved?'saved':''}`;
+ badge.textContent=sealed?'Sealed':changed?[revisionLabel,'Unsaved changes'].filter(Boolean).join(' · '):revision?revisionLabel:saved?'Saved':'New';
+}
+function scheduleQuotationBadgeUpdate(){
+ if(quotationBadgeUpdatePending||!editingQuoteId)return;
+ quotationBadgeUpdatePending=true;
+ queueMicrotask(()=>{quotationBadgeUpdatePending=false;renderQuotationStatusBadge()});
+}
+function updateQuotationStateUi(){
+ const sealed=isQuotationSealed(),saved=!!editingQuoteId;
  if($('saveQuote'))$('saveQuote').style.display=sealed?'none':'inline-block';
  if($('sealQuote')){$('sealQuote').style.display=saved?'inline-block':'none';$('sealQuote').classList.toggle('sealed',sealed);$('sealQuote').textContent=sealed?'Sealed':'Seal';$('sealQuote').title=sealed?'Hold 5 seconds to unseal':'Seal quotation and enable PDF output'}
  if($('reviseQuote'))$('reviseQuote').style.display=sealed?'inline-block':'none';
  const showPdf=sealed;$('quotationExportCenter')?.classList.toggle('export-center-hidden',!showPdf);$('topPrintQuote')?.classList.toggle('export-center-hidden',!showPdf);
  setQuotationEditingLocked(sealed);if(!sealed)updateQuotationCustomerLock();
+ renderQuotationStatusBadge();
 }
 function quoteAudit(action,extra={}){return [...(quotationAudit||[]),{action,at:new Date().toISOString(),by:currentEmail(),...extra}]}
 function ensureSealedForPdf(){if(!isQuotationSealed()){alert('PDF output is available only after the quotation is Sealed.');return false}return true}
@@ -1165,6 +1194,7 @@ function saveItemRemark(){
  if(!itemRemarkTarget||!canEditQuotation(true))return;const value=String($('itemRemarkInput')?.value||'').trim();
  if(value)itemRemarkTarget.dataset.internalRemark=value;else delete itemRemarkTarget.dataset.internalRemark;
  syncItemRemarkUi(itemRemarkTarget);itemRemarkTarget=null;
+ scheduleQuotationBadgeUpdate();
 }
 function refreshQuotationContacts(){
  const customerId=$('qCustomer').value;
@@ -1685,7 +1715,7 @@ function calcTotal(){
  });
  total=renderQuotationTotals(total);
  if($('itemCount'))$('itemCount').textContent=`(${rows.length})`;if($('completeCount'))$('completeCount').textContent=complete;if($('warningCount'))$('warningCount').textContent=warning;if($('errorCount'))$('errorCount').textContent=error;
- setTimeout(updateQuotePageIndicators,0);updateQuotationCustomerLock();return total
+ setTimeout(updateQuotePageIndicators,0);updateQuotationCustomerLock();scheduleQuotationBadgeUpdate();return total
 }
 function applyQuotationTemplateDefaults(snapshot,force=false){
  const settings=snapshot?.settings||{};if(isQuotationSealed()||(!force&&quoteHasItems()))return false;
@@ -1713,17 +1743,15 @@ async function saveQuote(options={}){
   return false;
  }
  const pricingCustomer=selectedQuotationCustomer(),existing=currentQuote();
- const lockedCustomerId=$('qCustomer').value;
  const lockedPricingCustomerId=quotationPricingCustomerId||pricingCustomer?.id||$('qCustomer').value;
  const lockedSnapshot=customerSnapshot(existing?.pricingCustomerSnapshot||pricingCustomer)||quotationPricingCustomerSnapshot;
+ const editor=quotationEditorSnapshot(items);
  const q={
-  ...(existing||{}),id:editingQuoteId||quotationSessionId,companyId:currentCompanyId(),company_id:currentCompanyId(),no:quotationNo,date:isRevisionCopy()?(existing?.date||$('qDate').value):$('qDate').value,revisionDate:isRevisionCopy()?($('qRevisionDate').value||localCalendarDate()):'',originalDate:isRevisionCopy()?(existing?.originalDate||existing?.date||$('qDate').value):$('qDate').value,showRevision:isRevisionCopy(),documentType:$('qDocumentType').value,
-  customerId:lockedCustomerId,contactIndex:$('qContact').value,printedCompany:$('qPrintedCompany')?.value.trim()||'',printedContact:$('qPrintedContact')?.value.trim()||'',
+  ...(existing||{}),...editor.fields,id:editingQuoteId||quotationSessionId,companyId:currentCompanyId(),company_id:currentCompanyId(),no:quotationNo,date:isRevisionCopy()?(existing?.date||editor.date):editor.date,revisionDate:isRevisionCopy()?(editor.revisionDate||localCalendarDate()):'',originalDate:isRevisionCopy()?(existing?.originalDate||existing?.date||editor.date):editor.date,showRevision:isRevisionCopy(),
   pricingCustomerId:lockedPricingCustomerId,pricingCustomerSnapshot:customerSnapshot(lockedSnapshot),status:quotationStatus==='new'?'saved':quotationStatus,
   revisionOf:quotationRevisionOf||existing?.revisionOf||'',revisionRootId:quotationRevisionRootId||existing?.revisionRootId||'',revisionNumber:Number(quotationRevisionNumber||existing?.revisionNumber||0),audit:quotationAudit||existing?.audit||[],
-  quotationTemplateId:window.KeySuiteTemplates?.getSelectedId?.()||existing?.quotationTemplateId||'',quotationTemplateSnapshot:window.KeySuiteTemplates?.getSelectedSnapshot?.()||existing?.quotationTemplateSnapshot||null,
-  assemblySessionId:quotationSessionId,preparedBy:$('preparedBy').value,preparedByDesignation:$('preparedByDesignation').value,signatoryName:window.ksSignatoryName||currentProfile().signatory_name||'',signatureImage:window.ksSignatureImage||currentProfile().signature_image||'',items,
-  project:$('project').value,project2:'',customerReference:$('customerReference').value,delivery:$('delivery').value,delivery2:$('delivery2').value,validity:$('validity').value,priceBasis:$('priceBasis').value,payment:$('payment').value,remarks:$('remarks').value,adjustments:quotationAdjustments(),total,
+  quotationTemplateId:editor.templateId||existing?.quotationTemplateId||'',quotationTemplateSnapshot:window.KeySuiteTemplates?.getSelectedSnapshot?.()||existing?.quotationTemplateSnapshot||null,
+  assemblySessionId:quotationSessionId,items,project2:'',total,
   createdByEmail:existing?.createdByEmail||currentEmail(),createdByName:existing?.createdByName||currentProfile().display_name||currentEmail(),updatedByEmail:currentEmail(),createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()
  };
  retainQuotationDraft(q);
@@ -1748,7 +1776,9 @@ async function saveQuote(options={}){
  let arr=quotes().slice(),i=arr.findIndex(x=>String(x.id)===String(committed.id));if(i>=0)arr[i]=committed;else{arr=arr.filter(x=>canonicalQuotationNumber(x.no)!==canonicalQuotationNumber(committed.no));arr.unshift(committed)}if(Array.isArray(secureQuotes))cacheSecureQuotes(arr);else store.set('ks_quotes',arr);
  // The V4.29.15 save RPC claims the number atomically. This call also keeps older installations synchronized during a staged deployment.
  if(isFirstSave)window.KeySuiteQuotationReferences?.registerUsed?.(committed.no).catch(error=>console.warn('Quotation running number could not be synchronized.',error));
- editingQuoteId=committed.id;quotationStatus=committed.status||'saved';quotationPricingCustomerId=committed.pricingCustomerId;quotationPricingCustomerSnapshot=customerSnapshot(committed.pricingCustomerSnapshot);setQuoteNoValue(committed.no);refreshAll();updateQuotationStateUi();
+ editingQuoteId=committed.id;quotationStatus=committed.status||'saved';quotationPricingCustomerId=committed.pricingCustomerId;quotationPricingCustomerSnapshot=customerSnapshot(committed.pricingCustomerSnapshot);
+ savedQuotationEditor=JSON.stringify({...editor,no:setQuoteNoValue(committed.no)});
+ refreshAll();updateQuotationStateUi();
  clearQuotationDraft();
  if(!options.silent){const operation=committed.saveOperation||(isFirstSave?'created':'updated'),adjusted=committed.numberAdjustedFrom?`\nConcurrent number ${committed.numberAdjustedFrom} was already taken; KeySuite assigned ${committed.no}.`:'';alert(`${committed.documentType} ${committed.no} ${operation==='inserted'||operation==='created'?'created':'updated'} successfully.${adjusted}`)}return true
 }
@@ -1769,7 +1799,8 @@ function loadQuote(id){
  $('project').value=[q.project,q.project2].filter(Boolean).join(' ').trim();$('project2').value='';syncProjectFields('quotation');$('customerReference').value=q.customerReference||'';$('delivery').value=q.delivery||'Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value=q.delivery2||'';$('validity').value=q.validity||'14 days';$('priceBasis').value=q.priceBasis||'Ex - K.L. only, nett in Ringgit Malaysia.';$('payment').value=q.payment||'Cash before delivery';$('remarks').value=q.remarks||'';
  window.KeySuiteTemplates?.loadSelection?.(q.quotationTemplateId||'',q.quotationTemplateSnapshot||null,(q.status||'')==='sealed');
  loadQuotationAdjustments(q.adjustments);
- const items=q.items?.length?q.items:[{model:q.model||'',qty:q.qty||1,unitPrice:q.unitPrice||0,description:q.description||''}];setQuoteItems(items);showPage('quotation');setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.(quotationPricingCustomerId,false);syncStartCustomer(quotationPricingCustomerId);updateQuotationStateUi()
+ const items=q.items?.length?q.items:[{model:q.model||'',qty:q.qty||1,unitPrice:q.unitPrice||0,description:q.description||''}];setQuoteItems(items);showPage('quotation');setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.(quotationPricingCustomerId,false);syncStartCustomer(quotationPricingCustomerId);
+ savedQuotationEditor=JSON.stringify(quotationEditorSnapshot());updateQuotationStateUi()
 }
 let historyDeleteHold=null;
 const historyDeleteAccount=()=>[currentCompanyId(),window.KeySuiteAuth?.getSession?.()?.user?.id||currentEmail()].join('|');
@@ -1855,6 +1886,7 @@ async function deleteQuote(id,reference,button){
  finally{historyDeletes.delete(id);refreshQuotes()}
 }
 function newQuote({nextCustomerId=''}={}){
+ savedQuotationEditor=null;
  quotationSessionId=newUuid();window.KeySuiteAssembly?.resetForNewQuotation?.();window.KeySuiteTemplates?.resetSelection?.();
  editingQuoteId=null;quotationStatus='new';quotationRevisionOf='';quotationRevisionRootId='';quotationRevisionNumber=0;quotationAudit=[];quotationPricingCustomerId='';quotationPricingCustomerSnapshot=null;
  $('preparedBy').value=currentProfile().display_name||currentAccess().display_name||'';$('preparedByDesignation').value=currentProfile().designation||'';window.ksSignatoryName=currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=currentProfile().signature_image||'';
@@ -2691,6 +2723,7 @@ $('collapseCustomer')?.addEventListener('click',()=>setQuoteCustomerCollapsed(!$
 $('collapseCustomerDetails')?.addEventListener('click',()=>{const section=$('customerDetailFields');section?.classList.toggle('collapsed');const collapsed=section?.classList.contains('collapsed');$('collapseCustomerDetails').textContent=collapsed?'▼':'▲';$('collapseCustomerDetails').title=collapsed?'Expand customer information':'Collapse customer information'});
 ['customerReference','payment','remarks'].forEach(id=>$(id)?.addEventListener('input',updateCustomerSummary));
 $('saveQuote').onclick=()=>saveQuote();$('newQuote').onclick=newQuote;$('printQuote').onclick=printCompleteQuotation;$('loadPrintSample').onclick=loadPrintSample;$('reviseQuote').onclick=reviseQuotation;
+for(const event of ['input','change'])$('quotation')?.addEventListener(event,scheduleQuotationBadgeUpdate);
 $('showRevision')?.addEventListener('change',()=>{
  if(!isRevisionCopy()){$('showRevision').checked=false;setControlLocked($('qRevisionDate'),true,false);return}
  if($('showRevision').checked&&!$('qRevisionDate').value)$('qRevisionDate').value=localCalendarDate();
