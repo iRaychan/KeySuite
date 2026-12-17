@@ -21,6 +21,10 @@
   function addPumpsetComponents([model,...details],components){
     return [model,...components,...details];
   }
+  function alignMounting(text,families){
+    if(!families.some(family=>['ES','ISO','HSC'].includes(String(family).toUpperCase())))return text;
+    return text.replace(/^[ \t]+(?=Baseplate with [^\r\n]*Coupling\b)|^c\/w[ \t]+(?=Baseplate with [^\r\n]*Coupling\b)/gim,'');
+  }
   function alignedLines(text,format){
     return String(text).replace(/\r\n?/g,'\n').split('\n').map(line=>{
       const prefix=line.match(/^(c\/w)(?:\t+| +)/i);
@@ -31,5 +35,5 @@
         :`<div class="ks-description-line">${line?format(line):'<br>'}</div>`;
     }).join('');
   }
-  window.KeySuiteQuotationDescription = {pole,generated,connectionText,addPumpsetComponents,alignedLines};
+  window.KeySuiteQuotationDescription = {pole,generated,connectionText,addPumpsetComponents,alignMounting,alignedLines};
 })();

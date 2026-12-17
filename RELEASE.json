@@ -1,7 +1,7 @@
 {
-  "version": "5.02.08",
-  "baseline": "5.02.07",
-  "upgrade_supported_from": "5.02.07",
+  "version": "5.02.09",
+  "baseline": "5.02.08",
+  "upgrade_supported_from": "5.02.08",
   "release_status": "incomplete_local_review_candidate",
   "technical_pdf_service_required": false,
   "new_database_migration_required": false,
@@ -20,6 +20,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "V5.02.09 resolves OEM selling labels within the selected brand and price group, pins C4/C6 Product transfers, and aligns generated ES, ISO and HSC mounting descriptions in Quotation.",
     "V5.02.08 restores ISO manual motor selection and datasheet restoration, fixes repeat Quick Selection after a manual ISO motor change, preserves the in-app return to the originating selector, and shows unsaved quotation edits.",
     "V5.02.07 adds hold and confirmation for Quotation History deletion and validates native Safari selector viewport readiness.",
     "V5.02.06 local candidate includes coupling shaft mapping, description alignment, visible-series Pricelist rendering, Add Stock retention and reset, Stock Summary display, and selector reliability and layout changes.",
@@ -43,10 +44,10 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50208",
+  "asset_revision": "50209",
   "new_database_migrations": [],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.08_RELEASE_REVIEW.md"
+    "report": "KeySuite_V5.02.09_RELEASE_REVIEW.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

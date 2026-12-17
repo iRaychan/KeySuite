@@ -65,7 +65,7 @@
       if(pinned){
         const material=liveMaterial(family,sourceWin)||norm(pinned.material);
         if(family==='CHC'){
-          const fresh=a?.brandContext?.(pinned.id||a?.state?.selectedBrandId,family,material)||{};
+          const fresh=a?.brandContext?.(pinned.id||a?.state?.selectedBrandId,family,material,pinned.productGroup)||{};
           const target=norm(fresh.sellingSeries||fresh.masterSeries||pinned.sellingSeries||pinned.masterSeries||'CHC');
           const masterModel=norm(pinned.masterModel);
           // V4.25.11: keep the selector's final model identity (including T/E) and only alias the CHC selling series.
@@ -84,9 +84,9 @@
     return String(ctx?.key || '').toLowerCase() === 'b.g.reich' || String(ctx?.name || '').toLowerCase() === 'b.g.reich';
   }
   function modelAlias(text,ctx=context()){
-    if(window.KeySuiteCommercialIdentity)return window.KeySuiteCommercialIdentity.alias(text,ctx);
     const resolve=api()?.displayModelAlias;
     if(resolve)return resolve(text,ctx);
+    if(window.KeySuiteCommercialIdentity)return window.KeySuiteCommercialIdentity.alias(text,ctx);
     let out=String(text??''),family=String(ctx?.family||'').toUpperCase(),target=String(ctx?.sellingSeries||ctx?.masterSeries||'').trim();
     if(family==='CHC'&&target)return out.replace(/\bCHCS\b|\bCHCN\b|\bCHC\b/g,target);
     const master=String(ctx?.masterSeries||'').trim();if(master&&target&&master.toUpperCase()!==target.toUpperCase())out=out.replace(new RegExp(`\\b${escapeRe(master)}\\b`,'g'),target);

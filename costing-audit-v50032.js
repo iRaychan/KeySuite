@@ -156,7 +156,20 @@
      pricingSource:price?window.KeySuitePricing.sourceSnapshot(price):{product_family:'SO',product_id:product?.id,
        material,seal_type:sealType,seal_material:seal,elastomer}};
  }
- const row=actions.closest('.product-model-row,tr,.card'),model=(row?.querySelector('h3,b,strong')?.textContent||'').trim(),page=actions.closest('.page')?.id,context=window.KeySuiteV391?.brandContext?.(window.KeySuiteV391?.state?.selectedBrandId,({productChc:'CHC',productBfi:'BFI',productBgf:'BGF',productEs:'ES',productCr:'CR',productKv:'KV',productBsw:'BSW',productIso:'ISO',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productMotor:'MOTOR'})[page]||'CHC')||{},selling=String(context.sellingSeries||context.brandSeries||''),sourceFamily=({productChc:'CHC',productBfi:'BFI',productBgf:'BGF',productEs:'ES',productCr:'CR',productKv:'KV',productBsw:'BSW',productIso:'ISO',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productMotor:'MOTOR'})[page],sourceModel=selling&&sourceFamily&&model.toLowerCase().startsWith(selling.toLowerCase()+' ')?sourceFamily+model.slice(selling.length):model,g1=row?.dataset.productGeneration==='G1'||/C4/.test(document.querySelector('#productChc h1')?.textContent||''),technical=sourceModel.replace(/^(?:VMSN|VMSS|VMS|SVMN|SVMS|SVM)\b/i,'CHC'),family=/^(?:VMSN|VMSS|VMS|SVMN|SVMS|SVM)\b/i.test(model)?'CHC':sourceFamily||inferFamily(model);
+ const row=actions.closest('.product-model-row,tr,.card');
+ let model=(row?.querySelector('h3,b,strong')?.textContent||'').trim();
+ const page=actions.closest('.page')?.id;
+ const sourceFamily=({productChc:'CHC',productBfi:'BFI',productBgf:'BGF',productEs:'ES',productCr:'CR',productKv:'KV',productBsw:'BSW',productIso:'ISO',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productMotor:'MOTOR'})[page];
+ const c4=row?.querySelector('[data-product-g1-view]'),c6=row?.querySelector('[data-product-view]');
+ const g1=!!c4||row?.dataset.productGeneration==='G1';
+ const brands=window.KeySuiteV391;
+ const context=brands?.brandContext?.(brands.state?.selectedBrandId,sourceFamily||'CHC',
+   document.getElementById('productMaterial')?.value,sourceFamily==='CHC'?(g1?'CHC_G1':'CHC_G2'):sourceFamily);
+ const selling=String(context?.sellingSeries||context?.brandSeries||'');
+ const technical=c4?.dataset.productG1View||c6?.dataset.productView||
+   (selling&&sourceFamily&&model.toLowerCase().startsWith(selling.toLowerCase()+' ')?sourceFamily+model.slice(selling.length):model);
+ if(sourceFamily==='CHC'&&context)model=brands.displayModelAlias(technical,context);
+ const family=sourceFamily||inferFamily(technical);
  const pools=family==='CHC'?(g1?window.KEYSUITE_SECURE_DATA?.chcG1Products:window.KEYSUITE_SECURE_DATA?.products)||[]:Object.values(window.KEYSUITE_SECURE_DATA||{}).filter(Array.isArray).flat();
  const cleanModel=value=>String(value||'').replace(/^CHC[SN]\b/i,'CHC').replace(/^ISO\s+/i,'').trim().toLowerCase();const product=family==='ISO'?window.KeySuiteISO?.findProduct?.(technical):pools.find(p=>cleanModel(p.model)===cleanModel(technical));
  const esMaterial=document.getElementById('esProductMaterial')?.value||'CI / SS / SS',esSealType=document.getElementById('esProductSealType')?.value||'Mechanical Seal';

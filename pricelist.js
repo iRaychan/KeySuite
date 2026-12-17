@@ -175,16 +175,22 @@
     ['USD','RMB'].forEach(currency=>setMultiplierUnlocked(prefix,currency,unlockedMultipliers.has(multiplierStateKey(prefix,currency))));
   }
 
+  function displayedPriceModel(family,group=family){
+    const brands=window.KeySuiteV391;
+    const context=brands?.brandContext?.(brands.state?.selectedBrandId,family,'',group);
+    return model=>context?brands.displayModelAlias(model,context):model;
+  }
   function renderChcRows(){
     const body=el('chcPriceRows');if(!body)return;
     const search=String(el('chcPriceSearch')?.value||'').trim().toLowerCase();
     const currency=currentCurrency('chc'),isG1=selectedChcGeneration==='G1';
     const allRows=chcProducts();
-    const rows=allRows.filter(product=>!search||String(product.model||'').toLowerCase().includes(search));
+    const display=displayedPriceModel('CHC','CHC_'+selectedChcGeneration);
+    const rows=allRows.filter(product=>!search||[product.model,display(product.model)].some(model=>String(model||'').toLowerCase().includes(search)));
     body.innerHTML=rows.map(product=>{
       const prices=currencyPrices(product,currency),rarities=currencyRarities(product,currency);
       return `<tr data-chc-pricelist-row="${esc(product.id)}">
-        <td><b>${esc(product.model)}</b><span class="chc-price-source">${isG1?'CHC G1 · OWN PRICE LIST':'CHC G2'}</span></td>
+        <td><b>${esc(display(product.model))}</b><span class="chc-price-source">${isG1?'CHC G1 · OWN PRICE LIST':'CHC G2'}</span></td>
         <td>${priceEditor(currency,prices.CHC,'CHC',product.id)}</td><td>${rarityEditor(rarities.CHC,'CHC',product.id)}</td>
         <td>${priceEditor(currency,prices.CHCS,'CHCS',product.id)}</td><td>${rarityEditor(rarities.CHCS,'CHCS',product.id)}</td>
         <td>${priceEditor(currency,prices.CHCN,'CHCN',product.id)}</td><td>${rarityEditor(rarities.CHCN,'CHCN',product.id)}</td>

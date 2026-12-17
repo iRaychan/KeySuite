@@ -48,24 +48,24 @@
   function ensureFrame(){const frame=$('productSelectorFrame');if(!frame)return frame;const wanted=selectedChcGeneration==='G1'?(frame.dataset.g1Src||'selector-g1/product.html?product=1&v=42314'):(frame.dataset.g2Src||frame.dataset.src||'selector/product.html?product=1&v=42314');const current=frame.getAttribute('src')||'about:blank';if(current==='about:blank'||(!current.includes(wanted.split('?')[0]))){frameReady=false;queued=null;frame.src=wanted}return frame}
   function options(){return {material:$('productMaterial')?.value||'SS304 (Cast Iron Connection)',seal:$('productSeal')?.value||'Car/Cer',elastomer:$('productElastomer')?.value||'Viton',connection:$('productConnection')?.value||'round',bare:!!$('productBareShaft')?.checked,hz:50}}
   function postToFrame(frame,message){try{frame.contentWindow.postMessage(message,'*')}catch(error){console.error('Unable to contact CHC product frame.',error)}}
-  let pendingC4Quote=null;
-  function consumeC4Quote(event, payload){
-    if(event.origin!==location.origin||event.source!==$('productSelectorFrame')?.contentWindow||
-       String(payload.generation_code||'')!=='G1')return null;
-    const request=pendingC4Quote;
-    if(!request||event.data.route!==request.route||String(payload.base_model||payload.model||'').trim().toUpperCase()!==request.model.toUpperCase())return null;
+  let pendingProductTransfer=null;
+  function consumeProductTransfer(event, payload){
+    if(event.origin!==location.origin||event.source!==$('productSelectorFrame')?.contentWindow)return null;
+    const request=pendingProductTransfer;
+    if(!request||payload.family!=='CHC'||payload.generation_code!==request.generation||event.data.route!==request.route||
+       String(payload.base_model||payload.model||'').trim().toUpperCase()!==request.model.toUpperCase())return null;
     if(event.data.quoteRequestId!==request.id)return null;
-    pendingC4Quote=null;
+    pendingProductTransfer=null;
     return request.context;
   }
   function send(model,action){
     const opts=options();
     let quoteRequestId='';
-    if(selectedChcGeneration==='G1'&&['add','assembly'].includes(action)){
-      const context=window.KeySuiteV391?.brandContext?.(undefined,'CHC',opts.material,'CHC_G1');
-      if(!context?.id){alert('Select the selling brand and C4 series again.');return;}
+    if(['add','assembly'].includes(action)){
+      const context=window.KeySuiteV391?.brandContext?.(undefined,'CHC',opts.material,'CHC_'+selectedChcGeneration);
+      if(!context?.id){alert('Select the selling brand and series again.');return;}
       quoteRequestId=crypto.randomUUID();
-      pendingC4Quote={id:quoteRequestId,model,context,route:action==='add'?'quotation':'assembly'};
+      pendingProductTransfer={id:quoteRequestId,model,context,generation:selectedChcGeneration,route:action==='add'?'quotation':'assembly'};
     }
     const frame=ensureFrame();if(!frame)return;
     const message={type:'KEYSUITE_PRODUCT_MODEL',model,action,options:opts,quoteRequestId};
@@ -129,9 +129,17 @@
   function sendEsProduct(model,action){const frame=ensureEsFrame();if(!frame)return;const c=esProductChoices(),message={type:'KEYSUITE_PRODUCT_MODEL',model,action,options:{material:c.material,sealType:c.sealType,sealMaterial:c.sealMaterial,elastomer:c.elastomer}};if(esFrameReady){esQueued=null;postToFrame(frame,message)}else esQueued=message}
 
 
+  function chcDisplayModel(model){
+    const brands=window.KeySuiteV391;
+    const context=brands?.brandContext?.(undefined,'CHC',options().material,'CHC_'+selectedChcGeneration);
+    return context?brands.displayModelAlias(model,context):model;
+  }
+  function matchesChcModel(model,query){
+    return [model,chcDisplayModel(model)].some(label=>String(label).toLowerCase().includes(query));
+  }
   function renderSeries(){
     const series=orderedSeries();if(!selectedSeries||!series.includes(selectedSeries))selectedSeries=series[0]||'';
-    $('productSeriesList').innerHTML=series.map(name=>`<button type="button" class="product-series-button ${name===selectedSeries?'active':''}" data-product-series="${esc(name)}">${esc(name)}</button>`).join('');
+    $('productSeriesList').innerHTML=series.map(name=>`<button type="button" class="product-series-button ${name===selectedSeries?'active':''}" data-product-series="${esc(name)}">${esc(chcDisplayModel(name))}</button>`).join('');
     $('productSeriesList').querySelectorAll('[data-product-series]').forEach(button=>button.onclick=()=>{selectedSeries=button.dataset.productSeries;renderSeries();renderModels()});
   }
 
@@ -144,9 +152,9 @@
     return false;
   }
   function renderModelsG2(){
-    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>String(p.model).toLowerCase().includes(query));
-    $('productSeriesTitle').textContent=selectedSeries||'Models';$('productModelCount').textContent=`${rows.length} model${rows.length===1?'':'s'}`;
-    $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row"><h3>${esc(p.model)}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC models.</div>';
+    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
+    $('productSeriesTitle').textContent=selectedSeries?chcDisplayModel(selectedSeries):'Models';$('productModelCount').textContent=`${rows.length} model${rows.length===1?'':'s'}`;
+    $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row"><h3>${esc(chcDisplayModel(p.model))}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC models.</div>';
     const grid=$('productModelGrid');
     grid.querySelectorAll('[data-product-view]').forEach(button=>button.onclick=()=>{const model=button.dataset.productView;if(openSharedCurve('CHC',model,'CHC_G2'))return;currentCurveFamily='CHC';currentCurveModel=model;$('productCurveTitle').textContent=model;const frame=ensureFrame(),host=$('productCurveHost');if(frame.parentNode!==host)host.appendChild(frame);frame.style.display='block';$('productCurveDialog').showModal();send(model,'view')});
     grid.querySelectorAll('[data-product-add]').forEach(button=>button.onclick=()=>{if(!window.KeySuiteApp?.ensureQuotationPricingContext?.('add a product to the quotation'))return;send(button.dataset.productAdd,'add')});
@@ -154,9 +162,9 @@
   }
 
   function renderModelsG1(){
-    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=g1Products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>String(p.model).toLowerCase().includes(query));
-    $('productSeriesTitle').textContent=selectedSeries||'Models';$('productModelCount').textContent=`${rows.length} C4 model${rows.length===1?'':'s'}`;
-    $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row" data-product-generation="G1"><h3>${esc(p.model)}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-g1-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-g1-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-g1-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC C4 models.</div>';
+    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=g1Products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
+    $('productSeriesTitle').textContent=selectedSeries?chcDisplayModel(selectedSeries):'Models';$('productModelCount').textContent=`${rows.length} C4 model${rows.length===1?'':'s'}`;
+    $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row" data-product-generation="G1"><h3>${esc(chcDisplayModel(p.model))}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-g1-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-g1-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-g1-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC C4 models.</div>';
     const grid=$('productModelGrid');
     grid.querySelectorAll('[data-product-g1-view]').forEach(button=>button.onclick=()=>{const model=button.dataset.productG1View;if(openSharedCurve('CHC',model,'CHC_G1'))return;currentCurveFamily='CHC';currentCurveModel=model;$('productCurveTitle').textContent=model;const frame=ensureFrame(),host=$('productCurveHost');if(frame.parentNode!==host)host.appendChild(frame);frame.style.display='block';$('productCurveDialog').showModal();send(model,'view')});
     grid.querySelectorAll('[data-product-g1-add]').forEach(button=>button.onclick=()=>{if(!window.KeySuiteApp?.ensureQuotationPricingContext?.('add a product to the quotation'))return;send(button.dataset.productG1Add,'add')});
@@ -250,14 +258,14 @@
   }
   const getChcGeneration=()=>selectedChcGeneration;
 
-  function render(){if($('productModelOptions'))$('productModelOptions').innerHTML=activeChcProducts().map(p=>`<option value="${esc(p.model)}"></option>`).join('');bindStaticDefaults();renderSeries();renderModels();renderEs();renderGws();renderKeyplc()}
+  function render(){if($('productModelOptions'))$('productModelOptions').innerHTML=activeChcProducts().map(p=>`<option value="${esc(chcDisplayModel(p.model))}"></option>`).join('');bindStaticDefaults();renderSeries();renderModels();renderEs();renderGws();renderKeyplc()}
   function pageShown(id){if(id==='productChc'){setChcGeneration(selectedChcGeneration);return}if(id==='productEs'){renderEs();return}if(id==='productGws'){renderGws();refreshCatalogue('GWS');return}if(id==='productKeyplc'){renderKeyplc();refreshCatalogue('KEYPLC')}}
 
   window.addEventListener('message',event=>{const data=event.data||{};if(data.type==='KEYSUITE_PRODUCT_FRAME_READY'){if(event.source===$('productSelectorFrame')?.contentWindow){frameReady=true;if(queued){const message=queued;queued=null;postToFrame($('productSelectorFrame'),message)}}if(event.source===$('productEsSelectorFrame')?.contentWindow){esFrameReady=true;if(esQueued){const message=esQueued;esQueued=null;postToFrame($('productEsSelectorFrame'),message)}}return}if(data.type==='KEYSUITE_PRODUCT_CURVE_STATE'){if(data.family&&data.family!==currentCurveFamily)return;if(data.model&&String(data.model).replace(/^ES\s+/i,'')!==String(currentCurveModel).replace(/^ES\s+/i,''))return;return}});
   document.addEventListener('DOMContentLoaded',()=>{
-    $('productModelInput')?.addEventListener('input',()=>{const exact=activeChcProducts().find(p=>String(p.model||'').toLowerCase()===$('productModelInput').value.trim().toLowerCase());if(exact)selectedSeries=seriesName(exact.model);renderSeries();renderModels()});
+    $('productModelInput')?.addEventListener('input',()=>{const query=$('productModelInput').value.trim().toLowerCase();const exact=activeChcProducts().find(p=>[p.model,chcDisplayModel(p.model)].some(label=>String(label).toLowerCase()===query));if(exact)selectedSeries=seriesName(exact.model);renderSeries();renderModels()});
     bindStaticDefaults();
     window.KeySuiteESConfigurationOrder?.mount($('esProductMaterial'),$('esProductSealType'),'ES',undefined,[$('esProductSealMaterial'),$('esProductElastomer')]);$('closeProductCurve')?.addEventListener('click',()=>$('productCurveDialog')?.close());['esProductMaterial','esProductSealType','esProductSealMaterial','esProductElastomer'].forEach(id=>{const el=$(id);if(el){bindDefaultState(el);el.addEventListener('change',()=>{if(id==='esProductSealType')esProductSealSync();if(currentCurveFamily==='ES'&&currentCurveModel)sendEsProduct(currentCurveModel,'view')})}});esProductSealSync();$('esProductSearch')?.addEventListener('input',renderEs);$('gwsProductSeries')?.addEventListener('change',()=>{if($('gwsProductModel'))$('gwsProductModel').value='ALL';renderGws()});$('gwsProductModel')?.addEventListener('change',renderGws);$('keyplcProductSearch')?.addEventListener('input',renderKeyplc);
   });
-  window.KeySuiteProduct={pageShown,render,refreshCatalogue,setChcGeneration,getChcGeneration,captureCurveReturnState,restoreCurveReturnState,consumeC4Quote};
+  window.KeySuiteProduct={pageShown,render,refreshCatalogue,setChcGeneration,getChcGeneration,captureCurveReturnState,restoreCurveReturnState,consumeProductTransfer};
 })();

@@ -2149,7 +2149,7 @@ async function routeSelectorMessage(event){
  if(event.data.type==='KEYSUITE_SELECTION_EMPTY'){alert(`Please run a ${fromBsw?'BSW':fromKv?'KV':fromBfi?'BFI':fromEs?'ES':'CHC'} selection first.`);return}
  if(event.data.type!=='KEYSUITE_ADD_SELECTION')return;
  const rawPayload=event.data.payload||{};
- const pinnedContext=event.data.quoteRequestId?window.KeySuiteProduct?.consumeC4Quote?.(event,rawPayload):null;
+ const pinnedContext=event.data.quoteRequestId?window.KeySuiteProduct?.consumeProductTransfer?.(event,rawPayload):null;
  if(event.data.quoteRequestId&&!pinnedContext)return;
  const p=window.KeySuiteCommercialIdentity?.captureSelection({...rawPayload},event.source,pinnedContext)||{...rawPayload};
  const route=event.data.route||pendingSelectionRoute||'quotation';pendingSelectionRoute='quotation';
@@ -2207,10 +2207,8 @@ async function routeSelectorMessage(event){
  const connectionSelect=$('connectionType');
  const ovalOption=connectionSelect.querySelector('option[value="oval"]');
  const quotationModel=chcMaterialModel(rawModel,material),displayQuotationModel=chcMaterialModel(rawDisplayModel,material);
- const sellingModel=pinnedContext
-   ? brandApi?.resolveChcIdentity?.(sellingId,'CHC_G1',displayQuotationModel,material)?.sellingModel
-     || brandApi?.displayModelAlias?.(displayQuotationModel,pinnedContext) || displayQuotationModel
-   : p.commercialIdentity?.model||displayQuotationModel;
+ const sellingModel=p.commercialIdentity?.model||
+   (pinnedContext?brandApi?.displayModelAlias?.(displayQuotationModel,pinnedContext):null)||displayQuotationModel;
  const rawConnection=String(p.connection||'');
  const dnMatch=rawConnection.match(/DN\s*\d+/ig)||[];
  const connectionDN=Number((dnMatch[0]||'').match(/\d+/)?.[0]||0);
@@ -2880,7 +2878,13 @@ window.KeySuiteApp={
  hydrateQuoteItemCapacity,syncQuoteCapacityDescription,focusQuoteItem:focusNewQuoteItem,
  brandedQuotationDescription,captureQuotationItemOriginal,
  addExternalQuoteItem(data){
- if(typeof data?.description==='string'&&!data.manualItem&&!data.descriptionManuallyEdited)data={...data,description:window.KeySuiteQuotationDescription.generated(data.description)};
+ if(typeof data?.description==='string'&&!data.manualItem&&!data.descriptionManuallyEdited){
+   const source=quotePricingSource(data);
+   const families=[quoteProductFamily(data),data.pumpData?.family,
+     ...(Array.isArray(source.assembly_items)?source.assembly_items.map(quoteProductFamily):[])];
+   const description=window.KeySuiteQuotationDescription.generated(data.description);
+   data={...data,description:window.KeySuiteQuotationDescription.alignMounting(description,families)};
+ }
  data=window.KeySuiteCommercialIdentity?.stamp(data||{})||data||{};
  if(!canEditQuotation(true))return null;
  // Infer duty once. Previously row creation inferred it, then this second

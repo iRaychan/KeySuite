@@ -120,7 +120,17 @@ function customerPriceScope(){
   return {cid,ready:true,entries:allowed,error:''};
 }
 const selectedEntries=()=>customerPriceScope().entries.filter(e=>state.savedKeys.has(e.key));
-function aliasModel(model,e){const raw=norm(model),series=seriesFor(e.brand,e.family,e.productGroup);if(!raw)return raw;if(e.family==='CHC')return raw.replace(/^(?:CHCS|CHCN|CHC)\b/i,series);if(e.family==='BFI'&&series&&series!=='BFI')return raw.replace(/^BFIN?\b/i,series);if(e.family==='ES'&&!isMaster(e.brand)&&series!=='ES')return raw.replace(/^ES\b/i,series);return raw}
+function aliasModel(model,e){
+  const raw=norm(model);
+  if(!raw)return raw;
+  const a=api(),context=a?.brandContext?.(e.brand.id,e.family,'',e.productGroup);
+  if(context&&a?.displayModelAlias)return a.displayModelAlias(raw,context);
+  const series=seriesFor(e.brand,e.family,e.productGroup);
+  if(e.family==='CHC')return raw.replace(/^(?:CHCS|CHCN|CHC)\b/i,series);
+  if(e.family==='BFI'&&series&&series!=='BFI')return raw.replace(/^BFIN?\b/i,series);
+  if(e.family==='ES'&&!isMaster(e.brand)&&series!=='ES')return raw.replace(/^ES\b/i,series);
+  return raw;
+}
 function enhancedAliasModel(model,e,enhanced){const shown=aliasModel(model,e),family=upper(e?.family);if(family==='BFI'){const base=shown.replace(/[TE]+$/i,'').trim();return enhanced&&base?base+'E':base}if(family==='CHC'){const base=shown.replace(/E+$/i,'').trim();return enhanced&&base?base+'E':base}return shown}
 const n=v=>{const x=Number(v);return Number.isFinite(x)?x:null};
 const kw=v=>{const x=n(v);if(x==null)return '—';const d=x>=10?1:2;return `${Number(x.toFixed(d))}kW`};
@@ -507,7 +517,7 @@ if(exceeded.length){
 function setDefaultChcPayload(fr){try{const w=fr?.contentWindow;w.keysuiteExportPayload={...(w.keysuiteExportPayload||{}),keysuite_material:DEFAULT_CHC_MATERIAL,keysuite_seal:'Car/Cer',keysuite_elastomer:'Viton',keysuite_connection:'round',keysuite_bare_shaft:false}}catch(_){}}
 function presentationContext(e,data){
   const a=api(),family=upper(e?.family),group=normalizeGroup(e?.productGroup||family),base=a?.brandContext?.(e?.brand?.id,family,'',group)||{};
-  const selling=seriesFor(e.brand,family,group),brandSeries=brandSeriesFor(e.brand,family,group),master=family==='CHC'?'CHC':(norm(base.masterSeries)||family),masterModel=norm(data?.model),isEnhanced=enhancedEligible(e)&&!!data?.enhanced,displayModel=quickModelLabel(e,data,isEnhanced);
+  const selling=base.sellingSeries||seriesFor(e.brand,family,group),brandSeries=brandSeriesFor(e.brand,family,group),master=norm(base.masterSeries)||family,masterModel=norm(data?.model),isEnhanced=enhancedEligible(e)&&!!data?.enhanced,displayModel=quickModelLabel(e,data,isEnhanced);
   return {...base,id:String(e.brand.id),name:norm(e.brand.brand_name)||norm(base.name),key:norm(e.brand.brand_key)||norm(base.key),logo:norm(e.brand.logo_data)||norm(base.logo),countryOfOrigin:norm(e.brand.country_of_origin)||norm(base.countryOfOrigin),family,brandSeries,sellingSeries:selling,masterSeries:master,material:family==='CHC'?DEFAULT_CHC_MATERIAL:norm(base.material),masterModel,displayModel,source:'quick-selection',pinned:true};
 }
 function pinFrameContext(fr,ctx){

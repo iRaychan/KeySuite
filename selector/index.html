@@ -1784,7 +1784,7 @@ alternatives.innerHTML='';
   if(msg.type==='KEYSUITE_PRODUCT_ACTION'){if(!productFrame)return;if(msg.action==='export')setTimeout(()=>exportPDF(),60);else if(msg.action==='assembly')send('assembly');else if(msg.action==='quotation')send('quotation');return;}
   if(msg.type==='KEYSUITE_PRODUCT_MODEL'){
    const payload=prepareProductModel(msg.model,msg.options||{});if(!payload){window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'CHC',model:String(msg.options?.display_model||msg.model||''),valid:false,message:'Product curve unavailable.'},'*');return}
-   if(['add','assembly'].includes(msg.action))window.parent?.postMessage({type:'KEYSUITE_ADD_SELECTION',route:msg.action==='add'?'quotation':msg.action,payload},'*');
+   if(['add','assembly'].includes(msg.action))window.parent?.postMessage({type:'KEYSUITE_ADD_SELECTION',route:msg.action==='add'?'quotation':msg.action,payload,quoteRequestId:msg.quoteRequestId},'*');
    else if(msg.action==='export')setTimeout(()=>exportPDF(),120);return;
   }
   if(msg.type==='KEYSUITE_REQUEST_SELECTION'){const data=currentSelection();window.parent?.postMessage(data?{type:'KEYSUITE_ADD_SELECTION',payload:data,route:msg.route||'quotation'}:{type:'KEYSUITE_SELECTION_EMPTY'},'*');return}

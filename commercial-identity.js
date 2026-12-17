@@ -14,12 +14,10 @@
  function alias(text,ctx={}){
   const target=series(ctx),family=n(ctx.family),master=n(ctx.masterSeries);
   let out=String(text??'');if(!target)return out;
-  for(const source of new Set([master,family])){
-   if(!source||source.toUpperCase()===target.toUpperCase())continue;
-   const escaped=source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-   out=out.replace(new RegExp('\\b'+escaped+'(?=\\b|\\d)','gi'),()=>target);
-  }
-  return out;
+  const sources=[...new Set([target,master,family])].filter(Boolean).sort((a,b)=>b.length-a.length);
+  if(!sources.length)return out;
+  const alternatives=sources.map(source=>source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+  return out.replace(new RegExp('\\b(?:'+alternatives+')(?=\\b|\\d)','gi'),()=>target);
  }
  function resolve(ctx={},model=''){
   const sourceModel=n(model||ctx.masterModel),brand=cleanBrand(ctx.name??ctx.brand);
@@ -87,10 +85,13 @@
   const sourceModel=withoutDuty(payload.base_model||payload.model),pinnedModel=withoutDuty(pin?.masterModel);
   const sameModel=!pinnedModel||!sourceModel||sourceModel.toUpperCase()===pinnedModel.toUpperCase()||
    alias(sourceModel,pin).toUpperCase()===n(pin?.displayModel).toUpperCase();
-  if(!sameFamily||!sameModel)pin=null;
   const generation=n(payload.generation_code||payload.keysuite_generation_code).toUpperCase();
-  const group=explicitContext?.productGroup||payload.keysuite_product_group_code||payload.product_group_code||(family==='CHC'&&/^G[12]$/.test(generation)?'CHC_'+generation:'')||pin?.productGroup||state.selectedProductGroup;
-  const activeBrand=n(state.selectedFamily).toUpperCase()===family?state.selectedBrandId:null;
+  const explicitGroup=explicitContext?.productGroup||payload.keysuite_product_group_code||payload.product_group_code||(family==='CHC'&&/^G[12]$/.test(generation)?'CHC_'+generation:'');
+  const sameGroup=(!explicitGroup||!pin?.productGroup||n(explicitGroup).toUpperCase()===n(pin.productGroup).toUpperCase());
+  if(!sameFamily||!sameModel||!sameGroup)pin=null;
+  const activeFamily=n(state.selectedFamily).toUpperCase()===family;
+  const group=explicitGroup||pin?.productGroup||(activeFamily?state.selectedProductGroup:null)||family;
+  const activeBrand=activeFamily&&(!explicitGroup||!state.selectedProductGroup||n(state.selectedProductGroup).toUpperCase()===n(group).toUpperCase())?state.selectedBrandId:null;
   const trustedPin=pin&&(pinnedModel||pin.pinned===true);
   const bid=explicitContext?.id||payload.keysuite_selling_brand_id||(trustedPin?pin.id:null)||
    (sourceWin&&sourceWin!==window&&pin&&!trustedPin?payload.keysuite_brand_id:null)||activeBrand||payload.keysuite_brand_id||a?.defaultPricingBrand?.(family);
@@ -101,9 +102,14 @@
   // The selected/pinned brand record outranks catalogue keysuite_brand_name.
   const presentedModel=withoutDuty(payload.keysuite_selling_model||payload.quotation_model||payload.display_model||payload.model);
   const modelContext=a?.commercialModelContext?.(ctx,sourceModel||presentedModel)||ctx;
-  const commercialChcModel=group==='CHC_G1'&&payload.impeller_reduction>0?presentedModel:(sourceModel||presentedModel);
-  const mappedChc=family==='CHC'&&a?.resolveChcIdentity?.(bid,group,commercialChcModel,payload.keysuite_material);
-  const identity=resolve(modelContext,payload.keysuite_selling_model||((mappedChc&&!payload.enhanced&&!payload.enhanced_curve)?mappedChc.sellingModel:presentedModel));
+  const mappedChc=family==='CHC'&&a?.resolveChcIdentity?.(bid,group,sourceModel||presentedModel,payload.keysuite_material);
+  const suffix=family==='CHC'&&(payload.enhanced||payload.enhanced_curve)?'E':
+   family==='CHC'&&payload.impeller_reduction>0&&/T$/i.test(presentedModel)?'T':'';
+  const authoritativeModel=mappedChc?.sellingModel||
+   (family==='CHC'&&/^CHC[SN]?\b/i.test(sourceModel)&&!/^CHC[SN]?\b/i.test(presentedModel)?sourceModel:'');
+  const identity=resolve(modelContext,authoritativeModel
+   ? authoritativeModel+(suffix&&!authoritativeModel.toUpperCase().endsWith(suffix)?suffix:'')
+   : payload.keysuite_selling_model||presentedModel);
   identity.hydraulic.model=n(payload.base_model||payload.model);
   identity.pricing.model=n(payload.base_model||payload.model);
   identity.pricing.series=n(payload.keysuite_price_group_code||group||identity.pricing.series);
@@ -114,7 +120,7 @@
   if(!row)return;
   const payload=object(row.dataset.quoteItemPayload),pump=object(row.dataset.pumpData),source=object(row.dataset.pricingSource);
   if(grouped({...payload,pricingSource:source}))return;
-  if(row.dataset.restoredQuotationItem==='true'&&!payload.commercialIdentity&&!pump.commercialIdentity)return;
+  if(row.dataset.restoredQuotationItem==='true')return;
   const model=row.querySelector('.item-model'),area=row.querySelector('.item-description');if(!area)return;
   const identity=forItem({...payload,pumpData:pump,pricingSource:source,model:model?.value});if(!identity)return;
   row.dataset.quoteItemPayload=JSON.stringify({...payload,commercialIdentity:identity,brandId:identity.brandId,brand:identity.brand});

@@ -183,8 +183,14 @@
     if(exact.length===1)return {...exact[0],resolved_source_series:wanted};
     if(exact.length>1){console.warn('Ambiguous CHC variant mapping',brandId,group,wanted);return null}
     const masters=rows.filter(m=>String(m.master_series||'').trim().toUpperCase()==='CHC');
-    if(masters.length!==1){if(masters.length>1)console.warn('Ambiguous CHC master mapping',brandId,group);return null}
-    const master=masters[0],selling=String(master.selling_series||'').trim();
+    if(masters.length>1){console.warn('Ambiguous CHC master mapping',brandId,group);return null}
+    // Some existing OEM rows name their base sub-series using their own
+    // catalogue prefix. A single self-mapping can label this price group.
+    // Never use it to choose a variant or to resolve competing mappings.
+    const legacy=rows.length===1&&String(rows[0].master_series||'').trim()&&
+      String(rows[0].master_series).trim().toUpperCase()===String(rows[0].selling_series||'').trim().toUpperCase();
+    const master=masters[0]||(legacy?rows[0]:null);
+    const selling=String(master?.selling_series||'').trim();
     if(!selling)return null;
     const suffix=wanted==='CHCS'?'S':wanted==='CHCN'?'N':'';
     return {...master,master_series:wanted,selling_series:selling+suffix,resolved_source_series:wanted,derived_variant:true};
@@ -877,7 +883,7 @@
 
   function displayModelAlias(text,ctx=brandContext()){
     let out=String(text??'');if(!ctx)return out;
-    if(window.KeySuiteCommercialIdentity)return window.KeySuiteCommercialIdentity.alias(out,ctx);
+    if(window.KeySuiteCommercialIdentity)return window.KeySuiteCommercialIdentity.alias(out,commercialModelContext(ctx,out));
     const family=String(ctx.family||'').toUpperCase(),target=String(ctx.sellingSeries||ctx.masterSeries||'').trim();
     if(family==='CHC'&&target)return out.replace(/\b(?:CHCS|CHCN|CHC)\b/g,target);
     const master=String(ctx.masterSeries||'').trim();if(master&&target&&master.toUpperCase()!==target.toUpperCase()){const re=master.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');out=out.replace(new RegExp(`\\b${re}\\b`,'g'),target);}return out;
