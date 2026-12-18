@@ -10,6 +10,16 @@
   });
   const codes=Object.freeze(['CI / SS / SS / MS','CI / SS / SS / GP','CI / CI / SS / MS','CI / CI / SS / GP','CI / BZ / SS / MS','CI / BZ / SS / GP','SS304','SS316','Duplex 2205','Duplex 2507',dynamic.code]);
   const isDynamic=code=>String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'')==='CICISSDS';
+  function pricingKey(material,sealType) {
+    const raw=String(material||'').trim();
+    const stainless=raw.match(/^SS\s*(304|316)(?:\s*\/\s*(?:MS|GP))?$/i);
+    if(stainless)return 'SS'+stainless[1];
+    if(isDynamic(raw))return dynamic.code;
+    if(/^Duplex (2205|2507)$/i.test(raw))return 'Duplex '+raw.slice(-4);
+    if(/^(CI \/ SS \/ SS|CI \/ CI \/ SS|CI \/ BZ \/ SS)$/i.test(raw))
+      return raw.toUpperCase()+' / '+(sealType==='Gland Packing'?'GP':'MS');
+    return raw;
+  }
   const rank=code=>{const n=codes.indexOf(code);return n<0?codes.length:n;};
   function mount(material,seal,scope='ES',available=codes,sealDetails=[]){
     if(!material||!seal)return;
@@ -67,5 +77,5 @@
     if(unsubscribe&&window.parent!==window)window.addEventListener('pagehide',unsubscribe,{once:true});
     return sync;
   }
-  window.KeySuiteESConfigurationOrder=Object.freeze({codes,rank,mount,dynamic,isDynamic});
+  window.KeySuiteESConfigurationOrder=Object.freeze({codes,rank,mount,dynamic,isDynamic,pricingKey});
 })();

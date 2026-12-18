@@ -1299,16 +1299,23 @@
     state.loadPromise=(async()=>{
       try{
         // Core Brand data is independent. Optional pricing/customer tables can no longer make Product > Brand disappear.
-        const brandRes=await withRetry(()=>c.from('ks_oem_brands').select('*').eq('company_id',cid).order('brand_name'),'Brand list');
-        if(brandRes?.error)throw brandRes.error;
-        state.brands=brandRes?.data||[];
+        const [brandResult,mapResult,seriesResult]=await Promise.allSettled([
+          withRetry(()=>c.from('ks_oem_brands').select('*').eq('company_id',cid).order('brand_name'),'Brand list'),
+          withTimeout(c.from('ks_oem_brand_family_map').select('*').eq('company_id',cid),12000,'Brand mapping'),
+          withTimeout(c.from('ks_oem_brand_series').select('*').eq('company_id',cid),12000,'Brand Series')
+        ]);
+        if(companyId()!==cid)return false;
+        const rows=result=>{
+          if(result.status==='rejected')throw result.reason;
+          if(result.value.error)throw result.value.error;
+          return result.value.data||[];
+        };
+        state.brands=rows(brandResult);
         if(!state.brands.length)throw new Error('No Brand records were returned for this company.');
-
-        let mapRes=null;
-        try{mapRes=await withTimeout(c.from('ks_oem_brand_family_map').select('*').eq('company_id',cid),12000,'Brand mapping');if(mapRes?.error)throw mapRes.error;state.mappings=mapRes?.data||[]}
-        catch(mapError){state.mappings=[];state.coreError=`Brand mappings unavailable: ${mapError.message||mapError}`;console.warn('KeySuite V3.9.4.4.11 mapping load:',mapError)}
-        try{const seriesRes=await withTimeout(c.from('ks_oem_brand_series').select('*').eq('company_id',cid),12000,'Brand Series');if(seriesRes?.error)throw seriesRes.error;state.series=seriesRes?.data||[]}
-        catch(seriesError){state.series=[];console.warn('KeySuite V3.9.4.4.11 Brand Series table unavailable; using safe built-in/family fallback:',seriesError)}
+        try{state.mappings=rows(mapResult)}
+        catch(error){state.mappings=[];state.coreError=`Brand mappings unavailable: ${error.message||error}`;console.warn(error)}
+        try{state.series=rows(seriesResult)}
+        catch(error){state.series=[];console.warn('Brand Series unavailable:',error)}
 
         const stored=sessionStorage.getItem('keysuite-v391-product-brand'),storedFamily=baseFamily(sessionStorage.getItem('keysuite-v391-product-family')||'CHC'),storedGroup=normalizeProductGroup(sessionStorage.getItem('keysuite-v41413-product-group')||storedFamily),authorized=scopeEnforced()?resolveAuthorityTarget(stored,storedGroup):null;if(scopeEnforced()){state.selectedBrandId=authorized?.brandId||'';state.selectedFamily=baseFamily(authorized?.family||'');state.selectedProductGroup=normalizeProductGroup(authorized?.family||storedGroup)||state.selectedFamily}else{state.selectedBrandId=byBrandId(stored)?.id||masterBrand()?.id||'';state.selectedFamily=storedFamily;state.selectedProductGroup=storedGroup||storedFamily;}
         state.coreReady=true;renderProductTree();renderSelectorTree();renderBrands();decorateProductDisplay();

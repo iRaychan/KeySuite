@@ -1,0 +1,95 @@
+#bfiPriceList .pricelist-table {min-width: 640px;}
+#bfiPriceList .pricelist-table th,
+#bfiPriceList .pricelist-table td {white-space: nowrap;}
+#bfiPriceList .currency-price-input input {text-align: right;}
+#bfiPriceList .bfi-price-rarity {width: 110px;}
+#bfiPriceList .pricelist-table th:last-child,
+#bfiPriceList .pricelist-table td:last-child {text-align: right;}
+
+.phase-stock-badge {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #19375B;
+  color: #cbd5e1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.phase-stock-badge[data-stock-state="available"] {color: #86EFAC;}
+.phase-stock-badge[data-stock-state="zero"] {color: #FCA5A5;}
+.product-model-actions:has(.phase-stock-badge),
+.route-actions:has(.phase-stock-badge) {flex-wrap: nowrap; overflow-x: auto;}
+.product-model-actions .phase-stock-badge,
+.route-actions .phase-stock-badge {
+  align-self: stretch;
+  flex: 0 0 var(--phase-stock-width, 100px);
+  min-height: 39px;
+}
+.quote-item .quote-item-head:has(.phase-stock-badge) {
+  grid-template-columns: 28px 18px 30px 36px 76px minmax(0,1fr) 42px 110px 136px;
+}
+.quote-item-head .phase-stock-badge {min-height: 30px;}
+.phase-stock-tools {justify-content: flex-end;}
+.phase-quick-stock {
+  border: 1px solid #dbe3ec;
+  border-radius: 14px;
+  padding: 20px;
+  width: min(940px, calc(100vw - 28px));
+}
+.phase-quick-stock::backdrop {background: #11182755;}
+.phase-quick-stock h2 {margin: 0;}
+.phase-quick-stock-results {overflow: auto; max-height: min(54vh, 540px);}
+.phase-quick-stock table {width: 100%; border-collapse: collapse;}
+.phase-quick-stock th, .phase-quick-stock td {padding: 9px; text-align: left; border-bottom: 1px solid #dbe3ec;}
+.phase-quick-stock th:nth-child(n+4), .phase-quick-stock td:nth-child(n+4) {text-align: right; white-space: nowrap;}
+.phase-quick-stock [data-stock-state="available"] {color: #137441; font-weight: 600;}
+.phase-quick-stock [data-stock-state="zero"] {color: #b91c1c; font-weight: 600;}
+.phase-quick-stock [data-stock-state="unknown"] {color: #64748b;}
+
+.phase-delivery {margin-top: 10px; overflow-x: auto;}
+.phase-delivery [hidden] {display: none !important;}
+.phase-delivery-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  min-width: max-content;
+}
+.phase-delivery-row .phase-check {display: flex; align-items: center; gap: 6px; white-space: nowrap; margin: 0; min-width: 122px;}
+.phase-delivery-row .phase-check input {width: auto; margin: 0;}
+.phase-delivery .phase-delivery-option {width: max(258px, min(37%, 430px));}
+.phase-delivery-dates {display: flex; gap: 6px; align-items: center;}
+.phase-delivery-dates select:first-child {width: 114px;}
+.phase-delivery-dates select:last-child {width: 76px;}
+.phase-delivery [data-delivery-field="duration"],
+.phase-delivery [data-delivery-field="partialQuantity"],
+.phase-delivery [data-delivery-field="balanceQuantity"] {width: 104px;}
+.phase-delivery [data-delivery-field="durationUnit"] {width: 112px;}
+.phase-delivery [data-delivery-field="custom"],
+.phase-delivery [data-delivery-field="balanceCustom"] {min-width: 196px;}
+.phase-delivery .phase-partial {align-items: end;}
+.phase-delivery .phase-balance {min-width: 145px;}
+.phase-description-delivery {
+  white-space: pre-line;
+  padding: 7px 11px;
+  margin-top: 1px;
+  border: 1px solid #dbe3ec;
+  border-radius: 0 0 8px 8px;
+  background: #fff;
+}
+#quotation #delivery {max-width: 100%; resize: vertical;}
+@media(max-width: 900px){
+  .quote-item .quote-item-head:has(.phase-stock-badge) {
+    grid-template-columns: 24px 12px 26px 30px 67px minmax(0,1fr) 32px 76px 86px;
+  }
+}
+@media(max-width: 560px){
+  .quote-item .quote-item-head:has(.phase-stock-badge) {
+    grid-template-columns: 22px 10px 22px 24px 52px minmax(0,1fr) 26px 45px 57px;
+  }
+}
+.product-model-actions:has(.phase-stock-badge) {display: flex;}
+.product-model-actions:has(.phase-stock-badge)>button,
+.product-model-actions:has(.phase-stock-badge)>.phase-stock-badge {flex: 1 0 var(--phase-stock-width, 100px);}
+.product-model-actions:has(.phase-stock-badge)>:first-child {grid-column: auto;}

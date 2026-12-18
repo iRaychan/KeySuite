@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS={
  phone:'+60 (3) 6094 2099',fax:'+60 (3) 6094 2033',email:'keylargo@keylargo.com.my',primaryColor:'#17365d',
  font:'Calibri,Arial,Helvetica,sans-serif',priceColumns:'full',header:'',footer:'E & O.E.',
  intro:'We like to thank you for your inquiry and pleased to submit our quotation on the terms set out below.',
- delivery:'Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.',payment:'Cash before delivery',validity:'14 days',priceBasis:'Ex - K.L. only, nett in Ringgit Malaysia.',
+ delivery:window.KeySuiteItemDelivery?.defaultDelivery||'Ex-stock subject to prior sales.\nWhere specified, delivery shall be as stated in the respective item descriptions.',payment:'Cash before delivery',validity:'14 days',priceBasis:'Ex - K.L. only, nett in Ringgit Malaysia.',
  closing:'Please contact us if you have any remaining question(s) or when this quotation is not in line with your requirements.\nWe would appreciate to receive feedback and to keep us informed about the status of this quotation.',
  bank:'',showSignature:true,pdfName:'{quoteNo} - {customer}'
 };

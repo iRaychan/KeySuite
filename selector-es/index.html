@@ -4,7 +4,7 @@
 <head>
 <script src="../operating-speed.js?v=50084"></script>
 <script src="../catalogue-order-v50120.js"></script>
-<script src="../es-configuration-order.js?v=50201-v22"></script>
+<script src="../es-configuration-order.js?v=50210-v22"></script>
 <meta charset="utf-8">
 <script defer src="../technical-pdf.js?v=50059"></script>
 <script src="../power-curve.js?v=42872"></script>
@@ -220,7 +220,10 @@ function sealType(){return String($('sealType')&&$('sealType').value||'Mechanica
 function dynamicConfiguration(){var dynamic=window.KeySuiteESConfigurationOrder?.dynamic;return !hsc&&dynamic&&$('material').value===dynamic.code?dynamic:null;}
 function sealMaterial(){if(dynamicConfiguration())return '';return String($('sealMaterial')&&$('sealMaterial').value||'Carbon Ceramic')}
 function normalizeMaterialUi(raw){raw=String(raw||'').trim();return raw.replace(/\s*\/\s*(MS|GP)\s*$/i,'').trim()||'CI / SS / SS'}
-function materialPricingKey(){var raw=String($('material')&&$('material').value||'CI / SS / SS');if(/^(?:SS30[46]|Duplex 2205|Duplex 2507|CI \/ CI \/ SS \/ DS)$/i.test(raw))return raw;return raw+' / '+(sealType()==='Gland Packing'?'GP':'MS')}
+function materialPricingKey(){
+  var raw=String($('material')&&$('material').value||'CI / SS / SS');
+  return window.KeySuiteESConfigurationOrder.pricingKey(raw,sealType());
+}
 function sealMaterialAbbrev(v){v=String(v||'');if(v==='Silicon Carbide')return 'SiC SiC';if(v==='Tungsten')return 'TC TC';return ''}
 function shaftSealDisplay(){var dynamic=dynamicConfiguration();if(dynamic)return dynamic.seal;if(sealType()==='Gland Packing')return 'Gland Packing';var mat=sealMaterial();return mat==='Carbon Ceramic'?'Mechanical Seal':'Mech Seal ('+sealMaterialAbbrev(mat)+')'}
 function syncSealMaterialOptions(){var el=$('sealMaterial');if(!el||dynamicConfiguration())return;if(sealType()==='Gland Packing'){if(el.value&&el.value!=='Graphite')lastMechanicalSealMaterial=el.value;el.innerHTML='<option value="Graphite">Graphite</option>';el.value='Graphite'}else{var keep=el.value==='Graphite'?lastMechanicalSealMaterial:el.value;if(keep&&keep!=='Graphite')lastMechanicalSealMaterial=keep;el.innerHTML='<option value="Carbon Ceramic">Carbon Ceramic</option><option value="Silicon Carbide">Silicon Carbide</option><option value="Tungsten">Tungsten</option>';el.value=['Carbon Ceramic','Silicon Carbide','Tungsten'].indexOf(lastMechanicalSealMaterial)>=0?lastMechanicalSealMaterial:'Carbon Ceramic'}}

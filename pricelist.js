@@ -218,16 +218,27 @@
     body.querySelectorAll('[data-save-chc-seal]').forEach(button=>button.addEventListener('click',()=>saveChcSealAddon(button.dataset.saveChcSeal,button)));
   }
 
+  let renderedEs=null;
+
   function renderEsRows(){
+
     const body=el('esPriceRows');if(!body)return;
     const q=String(el('esPriceSearch')?.value||'').trim().toLowerCase();
     const currency=currentCurrency('es'),field=esPriceField(currency);
     const materials=window.KeySuiteCatalogueOrder?.sort('ES',esMaterials())||esMaterials();
+    const source=secureData.esProducts;
+    const signature=JSON.stringify([q,currency,materials,isOwner()]);
+    const wrap=el('esPriceTableWrap');
+    if(renderedEs?.source===source&&renderedEs.signature===signature&&body.firstElementChild){
+      window.KeySuiteConfigurationPriceGrid.bind(el('esPriceTopScroll'),wrap);
+      return;
+    }
     const rows=esProducts().filter(x=>!q||String(x.model||'').toLowerCase().includes(q));
     body.innerHTML=rows.map(product=>{
-      const variants=product.variants||[], grid=window.KeySuiteConfigurationPriceGrid;
+      const variants=new Map((product.variants||[]).map(variant=>[normMaterial(variant.material),variant]));
+      const grid=window.KeySuiteConfigurationPriceGrid;
       const configurations=materials.map(material=>{
-        const variant=variants.find(v=>normMaterial(v.material)===normMaterial(material));
+        const variant=variants.get(normMaterial(material));
         return grid.cells(product.model,variant?.material||material,currency,variant?.[field],variant?.rarity||product.rarity,!!variant&&isOwner())
           .replace('data-es-price','data-es-price="'+esc(product.id)+'" data-es-material="'+esc(material)+'"');
       });
@@ -237,6 +248,7 @@
     bindCompletionInputs('es',body);
     window.KeySuiteConfigurationPriceGrid.headings(body.closest('table'),materials);
     window.KeySuiteConfigurationPriceGrid.bind(el('esPriceTopScroll'),el('esPriceTableWrap'));
+    renderedEs={source,signature};
     body.querySelectorAll('[data-save-es-row]').forEach(button=>button.addEventListener('click',()=>saveEsRow(button.dataset.saveEsRow,button)));
   }
   function renderGwsRows(){
@@ -516,14 +528,16 @@
     bindCurrency('g',()=>window.KeySuiteG?.renderPrices());
     document.querySelectorAll('.pricelist-multiplier-lock').forEach(bindMultiplierGroup);
     window.addEventListener('keysuite-price-list-rendered',applyAuthorityMode);
+    window.addEventListener('keysuite-permissions-changed',applyAuthorityMode);
   }
 
-  function applyAuthorityMode(){
+  function applyAuthorityMode(visiblePage){
     for(const prefix of ['b','bcp','bgf','bgj','g']){
       document.querySelectorAll(`#${prefix}PriceList .multiplier-hold-input`).forEach(input=>input.disabled=!canEditMultiplier(prefix));
     }
     const editable=isOwner();
     ['chcPriceList','bfiPriceList','esPriceList','isoPriceList','gwsPriceList','keyplcPriceList'].forEach(pageId=>{
+      if(typeof visiblePage==='string'&&visiblePage!==pageId)return;
       const page=el(pageId);if(!page)return;
       page.querySelectorAll('.pricelist-table input,.pricelist-table select').forEach(control=>{
         control.disabled=!editable||control.hasAttribute('data-configuration-unavailable');
@@ -568,12 +582,13 @@
       const [prefix,renderRows]=active;
       renderSettings(prefix);
       renderRows?.();
-      applyAuthorityMode();
+      applyAuthorityMode(pageId);
     }
     const notice=el('priceListAccessNotice');if(notice)notice.innerHTML=`Signed in as <b>${esc(access?.display_name||access?.email||'user')}</b>. Each product family keeps its own USD/RMB rates. CHC and GWS rarity is stored per currency. ES uses material and seal rarity. KeyPLC uses model rarity.${isOwner()?'':' View-only access.'}`;
   }
 
   function init(data,userAccess){
+    renderedEs=null;
     secureData={...secureData,...(data||{})};access=userAccess||access;
     selectedChcGeneration=String(localStorage.getItem('ks_chc_price_generation')||'G2').toUpperCase()==='G1'?'G1':'G2';
     const generation=el('chcPriceGeneration');if(generation)generation.value=selectedChcGeneration;

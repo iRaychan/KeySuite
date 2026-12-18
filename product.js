@@ -125,7 +125,7 @@
   function esProductSealSync(){const type=$('esProductSealType'),mat=$('esProductSealMaterial');if(!type||!mat)return;if(type.value===window.KeySuiteESConfigurationOrder?.dynamic.seal){updateDefaultState(type);updateDefaultState(mat);return;}if(type.value==='Gland Packing'){mat.innerHTML='<option value="Graphite">Graphite</option>';mat.value='Graphite'}else{const keep=['Carbon Ceramic','Silicon Carbide','Tungsten'].includes(mat.value)?mat.value:'Carbon Ceramic';mat.innerHTML='<option value="Carbon Ceramic">Carbon Ceramic</option><option value="Silicon Carbide">Silicon Carbide</option><option value="Tungsten">Tungsten</option>';mat.value=keep}updateDefaultState(type);updateDefaultState(mat)}
   function esProductChoices(){const dynamic=window.KeySuiteESConfigurationOrder?.dynamic;
     if(dynamic&&$('esProductMaterial')?.value===dynamic.code)return {material:dynamic.code,pricingMaterial:dynamic.code,sealType:dynamic.seal,sealMaterial:'',pricingSeal:'',elastomer:''};
-    const material=$('esProductMaterial')?.value||'CI / SS / SS',sealType=$('esProductSealType')?.value||'Mechanical Seal',sealMaterial=$('esProductSealMaterial')?.value||(sealType==='Gland Packing'?'Graphite':'Carbon Ceramic'),elastomer=$('esProductElastomer')?.value||ES_DEFAULT_ELASTOMER;const pricingMaterial=/^(?:SS30[46]|Duplex 2205|Duplex 2507|CI \/ CI \/ SS \/ DS)$/i.test(material)?material:`${material} / ${sealType==='Gland Packing'?'GP':'MS'}`;const pricingSeal=sealMaterial==='Carbon Ceramic'?ES_DEFAULT_SEAL:sealMaterial==='Silicon Carbide'?'Silicon Carbide (Sic Sic)':sealMaterial==='Tungsten'?'Tungsten (Tuc Tuc)':sealMaterial;return {material,pricingMaterial,sealType,sealMaterial,pricingSeal,elastomer}}
+    const material=$('esProductMaterial')?.value||'CI / SS / SS',sealType=$('esProductSealType')?.value||'Mechanical Seal',sealMaterial=$('esProductSealMaterial')?.value||(sealType==='Gland Packing'?'Graphite':'Carbon Ceramic'),elastomer=$('esProductElastomer')?.value||ES_DEFAULT_ELASTOMER;const pricingMaterial=window.KeySuiteESConfigurationOrder?.pricingKey(material,sealType)||material;const pricingSeal=sealMaterial==='Carbon Ceramic'?ES_DEFAULT_SEAL:sealMaterial==='Silicon Carbide'?'Silicon Carbide (Sic Sic)':sealMaterial==='Tungsten'?'Tungsten (Tuc Tuc)':sealMaterial;return {material,pricingMaterial,sealType,sealMaterial,pricingSeal,elastomer}}
   function sendEsProduct(model,action){const frame=ensureEsFrame();if(!frame)return;const c=esProductChoices(),message={type:'KEYSUITE_PRODUCT_MODEL',model,action,options:{material:c.material,sealType:c.sealType,sealMaterial:c.sealMaterial,elastomer:c.elastomer}};if(esFrameReady){esQueued=null;postToFrame(frame,message)}else esQueued=message}
 
 
@@ -241,9 +241,11 @@
   async function refreshCatalogue(family,force=false){const isGws=family==='GWS',field=isGws?'gwsProducts':'keyplcProducts',existing=isGws?gwsProducts():keyplcProducts(),client=window.KeySuiteAuth?.getClient?.();if(!client){if(!existing.length)catalogueState(family,`No active ${isGws?'GWS Tank':'KeyPLC Panel'} models available.`,true);return existing}const seq=++catalogueRefreshSeq[family];if(!existing.length||force)catalogueState(family,`Loading ${isGws?'GWS Tank':'KeyPLC Panel'} catalogue...`);try{const table=isGws?'ks_products_gws':'ks_products_keyplc',result=await client.from(table).select('*').eq('status','active').order('source_row');if(seq!==catalogueRefreshSeq[family])return isGws?gwsProducts():keyplcProducts();if(result.error)throw result.error;const rows=(result.data||[]).map(isGws?mapGwsProduct:mapKeyplcProduct);syncCatalogue(field,rows);if(isGws)renderGws();else renderKeyplc();if(!rows.length)catalogueState(family,`No active ${isGws?'GWS Tank':'KeyPLC Panel'} models available.`);return rows}catch(error){console.error(`${family} Product catalogue refresh failed`,error);if(existing.length){if(isGws)renderGws();else renderKeyplc();const count=$(isGws?'gwsProductCount':'keyplcProductCount');if(count)count.textContent=`Using loaded catalogue · refresh failed`;}else catalogueState(family,`${isGws?'GWS Tank':'KeyPLC Panel'} catalogue could not be loaded.`,true);return existing}}
 
   function setChcGeneration(code='G2'){
+    const previouslyRendered=lastChcGeneration;
     selectedChcGeneration=String(code||'G2').toUpperCase()==='G1'?'G1':'G2';
     try{sessionStorage.setItem(CHC_GENERATION_KEY,selectedChcGeneration)}catch(_){}
     const series=orderedSeries();if(!selectedSeries||!series.includes(selectedSeries))selectedSeries=series[0]||'';
+    if(previouslyRendered===selectedChcGeneration)return selectedChcGeneration;
     const input=$('productModelInput');if(input)input.value='';
     const visibleGeneration=selectedChcGeneration==='G1'?'C4':'C6';
     const h1=document.querySelector('#productChc h1');if(h1)h1.textContent=`Product · CHC ${visibleGeneration}`;
@@ -253,12 +255,16 @@
     if(help)help.textContent=selectedChcGeneration==='G1'
       ?'CHC C4 hydraulic/product range. Curve, duty points, PDF, Quote and Assembly use the C4 hydraulic master data and IE2 motors.'
       :'CHC C6 current product range. Curve uses the C6 Product curve path.';
-    render();
+    renderChc();
     return selectedChcGeneration;
   }
   const getChcGeneration=()=>selectedChcGeneration;
 
-  function render(){if($('productModelOptions'))$('productModelOptions').innerHTML=activeChcProducts().map(p=>`<option value="${esc(chcDisplayModel(p.model))}"></option>`).join('');bindStaticDefaults();renderSeries();renderModels();renderEs();renderGws();renderKeyplc()}
+  let lastChcGeneration;
+  function renderChc(){
+    lastChcGeneration=selectedChcGeneration;
+    if($('productModelOptions'))$('productModelOptions').innerHTML=activeChcProducts().map(p=>`<option value="${esc(chcDisplayModel(p.model))}"></option>`).join('');bindStaticDefaults();renderSeries();renderModels()}
+  function render(){renderChc();renderEs();renderGws();renderKeyplc()}
   function pageShown(id){if(id==='productChc'){setChcGeneration(selectedChcGeneration);return}if(id==='productEs'){renderEs();return}if(id==='productGws'){renderGws();refreshCatalogue('GWS');return}if(id==='productKeyplc'){renderKeyplc();refreshCatalogue('KEYPLC')}}
 
   window.addEventListener('message',event=>{const data=event.data||{};if(data.type==='KEYSUITE_PRODUCT_FRAME_READY'){if(event.source===$('productSelectorFrame')?.contentWindow){frameReady=true;if(queued){const message=queued;queued=null;postToFrame($('productSelectorFrame'),message)}}if(event.source===$('productEsSelectorFrame')?.contentWindow){esFrameReady=true;if(esQueued){const message=esQueued;esQueued=null;postToFrame($('productEsSelectorFrame'),message)}}return}if(data.type==='KEYSUITE_PRODUCT_CURVE_STATE'){if(data.family&&data.family!==currentCurveFamily)return;if(data.model&&String(data.model).replace(/^ES\s+/i,'')!==String(currentCurveModel).replace(/^ES\s+/i,''))return;return}});
@@ -267,5 +273,5 @@
     bindStaticDefaults();
     window.KeySuiteESConfigurationOrder?.mount($('esProductMaterial'),$('esProductSealType'),'ES',undefined,[$('esProductSealMaterial'),$('esProductElastomer')]);$('closeProductCurve')?.addEventListener('click',()=>$('productCurveDialog')?.close());['esProductMaterial','esProductSealType','esProductSealMaterial','esProductElastomer'].forEach(id=>{const el=$(id);if(el){bindDefaultState(el);el.addEventListener('change',()=>{if(id==='esProductSealType')esProductSealSync();if(currentCurveFamily==='ES'&&currentCurveModel)sendEsProduct(currentCurveModel,'view')})}});esProductSealSync();$('esProductSearch')?.addEventListener('input',renderEs);$('gwsProductSeries')?.addEventListener('change',()=>{if($('gwsProductModel'))$('gwsProductModel').value='ALL';renderGws()});$('gwsProductModel')?.addEventListener('change',renderGws);$('keyplcProductSearch')?.addEventListener('input',renderKeyplc);
   });
-  window.KeySuiteProduct={pageShown,render,refreshCatalogue,setChcGeneration,getChcGeneration,captureCurveReturnState,restoreCurveReturnState,consumeProductTransfer};
+  window.KeySuiteProduct={pageShown,render,esProductChoices,refreshCatalogue,setChcGeneration,getChcGeneration,captureCurveReturnState,restoreCurveReturnState,consumeProductTransfer};
 })();

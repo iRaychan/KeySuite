@@ -71,7 +71,7 @@
         inviteFlowPending=false;
         if(nextSession)session=nextSession;
       }
-      if(event==='SIGNED_OUT'){session=null;access=null;profile=null;showLogin()}
+      if(event==='SIGNED_OUT'){clearSecureContext();showLogin()}
     });
     authSubscription=result?.data?.subscription||result||true;
   }
@@ -138,12 +138,27 @@
     try{
       const current=await verify(session.user.email);if(current)return true;
       try{await client.auth.signOut({scope:'local'})}catch(_){}
-      session=null;access=null;profile=null;window.KEYSUITE_SECURE_DATA=null;window.KEYSUITE_ACCESS=null;window.KEYSUITE_PROFILE=null;showLogin('This account has been archived. Contact the Owner if access should be restored.');return false;
+      clearSecureContext();showLogin('This account has been archived. Contact the Owner if access should be restored.');return false;
     }catch(error){console.warn('Approved-user status could not be refreshed.',error);return true}
     finally{accessWatchRunning=false}
   }
   function startAccessWatch(){stopAccessWatch();accessWatchTimer=setInterval(checkAccessStillActive,30000)}
   async function loadData(userAccess=null){
+    const optional=async(label,query)=>{
+      try{
+        const result=await query;if(result.error)throw result.error;return result;
+      }catch(error){console.warn(label+' unavailable',error);return {data:[]}}
+    };
+    const optionalCatalogue=Promise.all([
+      optional('CHC C4 Price List',client.from('ks_products_chc_g1').select('*').order('source_row')),
+      optional('CHC Seal Add-ons',client.from('ks_chc_mechanical_seal_addons').select('*').order('generation_code').order('min_series')),
+      optional('BFI Price List',client.from('ks_products_bfi').select('*').eq('status','active').order('source_row')),
+      optional('B/BCP Price List',client.from('ks_products_bc').select('*').eq('active',true).order('source_row')),
+      optional('G Price List',client.from('ks_products_g').select('*').eq('active',true).order('source_row')),
+      optional('BGF Price List',client.from('ks_products_bgf').select('*').eq('status','active').order('source_row')),
+      optional('Customer pricing',client.rpc('keysuite_get_customer_pricing_v222'))
+    ]);
+
     const [companies,users,categories,products,esProducts,gwsProducts,keyplcProducts,manifoldProducts,motorProducts,couplingProducts,settings]=await Promise.all([
       client.from('ks_companies').select('*').order('company_name'),
       client.from('ks_company_users').select('*').order('full_name'),
@@ -158,45 +173,9 @@
       client.from('ks_app_settings').select('*').eq('id','default').limit(1)
     ]);
     const failed=[companies,users,categories,products,esProducts,gwsProducts,keyplcProducts,manifoldProducts,motorProducts,couplingProducts,settings].find(x=>x.error);if(failed?.error)throw new Error(failed.error.message);
-    let chcG1Products={data:[]};
-    try{
-      chcG1Products=await client.from('ks_products_chc_g1').select('*').order('source_row');
-      if(chcG1Products.error)throw chcG1Products.error;
-    }catch(error){
-      console.warn('CHC C4 independent Price List is not installed yet. Run V41410_CHC_G1_INDEPENDENT_PRICELIST.sql.',error);
-      chcG1Products={data:[]};
-    }
-    let chcSealAddons={data:[]};
-    try{
-      chcSealAddons=await client.from('ks_chc_mechanical_seal_addons').select('*').order('generation_code').order('min_series');
-      if(chcSealAddons.error)throw chcSealAddons.error;
-    }catch(error){
-      console.warn('Editable CHC Mechanical Seal Add-On values are not installed yet. Default values will be used until the V4.28.57 migration is run.',error);
-      chcSealAddons={data:[]};
-    }
-    let bfiProducts={data:[]};
-    try{
-      bfiProducts=await client.from('ks_products_bfi').select('*').eq('status','active').order('source_row');
-      if(bfiProducts.error)throw bfiProducts.error;
-    }catch(error){
-      console.warn('BFI database Price List is not installed yet. Static BFI technical data will remain available; run 20260906160000_v42302_bfi_global.sql for pricing.',error);
-      bfiProducts={data:[]};
-    }
-    let gProducts={data:[]};
-    const bcProducts=await client.from('ks_products_bc').select('*').eq('active',true).order('source_row');
-    try{gProducts=await client.from('ks_products_g').select('*').eq('active',true).order('source_row');if(gProducts.error)throw gProducts.error}catch(error){console.warn('G price list is not installed yet.',error);gProducts={data:[]}}
-    let bgfProducts={data:[]};
-    try{
-      bgfProducts=await client.from('ks_products_bgf').select('*').eq('active',true).order('source_row');
-      if(bgfProducts.error)throw bgfProducts.error;
-    }catch(error){
-      console.warn('BGF Price List is not installed yet. Run 20261026190000_v50006_bgf_pricelist.sql.',error);
-      bgfProducts={data:[]};
-    }
-    let customerPricingRows=[];
-    try{const result=await client.rpc('keysuite_get_customer_pricing_v222');if(result.error)throw result.error;customerPricingRows=Array.isArray(result.data)?result.data:(result.data?[result.data]:[])}catch(error){
-      console.warn('V2.22 Customer pricing is not available yet. Customer-specific percentages will remain zero until the migration is run.',error);
-    }
+    const [chcG1Products,chcSealAddons,bfiProducts,bcProducts,gProducts,bgfProducts,customerPricing]=await optionalCatalogue;
+    const customerPricingRows=Array.isArray(customerPricing.data)?customerPricing.data:
+      customerPricing.data?[customerPricing.data]:[];
     const setting=settings.data?.[0]||{};
     const parseJson=value=>{if(!value)return{};if(typeof value==='object')return value;try{return JSON.parse(value)}catch(_){return{}}};
     const baseplateCosting=parseJson(setting.baseplate_costing),isoBaseplateCosting=parseJson(setting.iso_baseplate_costing);
@@ -340,20 +319,23 @@
       const userAccess=await withDeadline(verify(s?.user?.email||''),'Approved-user verification',MODULE_INIT_TIMEOUT_MS);
       if(!userAccess){await withDeadline(client.auth.signOut({scope:'local'}),'Local sign-out',2000);showLogin('This account is valid, but it is not approved for KeySuite.');return}
       showLoading('Loading protected company and pricing data…');
-      const data=await withDeadline(loadData(userAccess),'Secure data loading',SECURE_DATA_TIMEOUT_MS);if(!data.companies.length)throw new Error('No company data was returned. Check the database and RLS policies.');
-      session=s;access=userAccess;window.KEYSUITE_ACCESS=access;await withDeadline(loadRolePermissions(),'Permission loading',MODULE_INIT_TIMEOUT_MS);await withDeadline(window.KeySuiteAuthority?.init?.(access),'Authority initialization',MODULE_INIT_TIMEOUT_MS);const savedProfile=await withDeadline(loadUserProfile(s?.user?.email||''),'Profile loading',MODULE_INIT_TIMEOUT_MS);profile=buildProfile(s,access,data,savedProfile);
+      const [data,savedProfile]=await Promise.all([withDeadline(loadData(userAccess),'Secure data loading',SECURE_DATA_TIMEOUT_MS),withDeadline(loadUserProfile(s?.user?.email||''),'Profile loading',MODULE_INIT_TIMEOUT_MS)]);if(!data.companies.length)throw new Error('No company data was returned. Check the database and RLS policies.');
+      session=s;access=userAccess;window.KEYSUITE_ACCESS=access;await withDeadline(loadRolePermissions(),'Permission loading',MODULE_INIT_TIMEOUT_MS);await withDeadline(window.KeySuiteAuthority?.init?.(access),'Authority initialization',MODULE_INIT_TIMEOUT_MS);profile=buildProfile(s,access,data,savedProfile);
       window.KEYSUITE_SECURE_DATA=data;
       try{await withDeadline(window.KeySuiteStockCost?.refresh(),'Stock cost loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn(error)}
       window.KeySuiteKeyLab?.applyData?.(data);applyProfile(profile);
-      try{await withDeadline(window.KeySuiteKeyHQ?.setPresence?.('online'),'Presence update',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn(error)}
       try{window.dispatchEvent(new CustomEvent('KEYSUITE_AUTH_CONTEXT_READY',{detail:{company_id:profile?.company_id||userAccess?.company_id||'',email:profile?.email||'',role:profile?.role||''}}))}catch(_){}
       await window.KeySuiteComponents?.init?.();window.KeySuitePricing?.init(data,access);await window.KeySuiteISO?.init?.();await window.KeySuiteSO?.init?.();window.KeySuiteCategories?.init(data,access);window.KeySuiteCompanySettings?.init(data,access);window.KeySuitePriceList?.init(data,access);window.KeySuiteCRPriceList?.init(data,access);window.KeySuiteKVPriceList?.init(data,access);window.KeySuiteBFI?.init?.(data,access);window.KeySuiteBGF?.init?.(data,access);window.KeySuiteG?.init?.(data,access);window.KeySuiteBC?.init?.(data,access);window.KeySuiteManifold?.init(data,access);window.KeySuiteMotor?.init(data,access);window.KeySuiteCoupling?.init(data,access);window.KeySuiteBaseplate?.init(data,access);window.KeySuiteRoles?.init(access);window.KeySuiteKeyAI?.init?.(access);await withDeadline(window.KeySuiteTemplates?.init?.(access),'Quotation template initialization',MODULE_INIT_TIMEOUT_MS);await withDeadline(window.KeySuiteQuotationReferences?.init?.(profile),'Quotation reference initialization',MODULE_INIT_TIMEOUT_MS);window.KeySuiteApp?.refreshNewQuotationReference?.();unlockSelector();
       showLoading('Loading your customer access…');
-      try{await withDeadline(window.KeySuiteCustomerStore?.load?.(),'Customer loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn('Customer load warning',error)}
-      try{await withDeadline(window.KeySuiteNoteStore?.load?.(),'Global Note loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn('Global Note load warning',error)}
-      showLoading('Loading secure quotation history…');
-      try{await withDeadline(window.KeySuiteQuotationStore?.load?.(),'Quotation history loading',MODULE_INIT_TIMEOUT_MS)}catch(error){console.warn('Quotation history load warning',error)}
+      const load=async (store,label)=>{
+        try{await withDeadline(store?.load?.(),label,MODULE_INIT_TIMEOUT_MS)}
+        catch(error){console.warn(label,error)}
+      };
+      await Promise.all([load(window.KeySuiteCustomerStore,'Customer loading'),load(window.KeySuiteNoteStore,'Global Note loading')]);
       refreshAll();setView('app');unlockSelector();startAccessWatch();
+      // History can refresh its authorized view after the Dashboard is usable.
+      void load(window.KeySuiteQuotationStore,'Quotation history loading');
+      if(session===s)withDeadline(window.KeySuiteKeyHQ?.setPresence?.('online'),'Presence update',MODULE_INIT_TIMEOUT_MS).catch(console.warn);
       if(inviteFlowPending||recoveryFlowPending)setTimeout(openInvitePassword,250);
     }catch(error){console.error(error);try{await withDeadline(client.auth.signOut({scope:'local'}),'Local sign-out',2000)}catch(_){ }showLogin(`Secure data could not be loaded: ${error.message}`)}
   }
@@ -366,7 +348,14 @@
     catch(error){busy(false);message(friendly(error))}
     finally{signInPending=false}
   }
-  async function signOut(){el('logoutButton').disabled=true;try{await window.KeySuiteKeyHQ?.setPresence?.('offline');await client?.auth.signOut()}catch(error){console.warn(error)}session=null;access=null;profile=null;window.KEYSUITE_SECURE_DATA=null;window.KEYSUITE_ACCESS=null;window.KEYSUITE_PROFILE=null;window.KeySuitePermissions?.setMatrix?.(window.KeySuitePermissions?.DEFAULTS||{});window.KeySuiteAuthority?.reset?.();el('logoutButton').disabled=false;showLogin('You have signed out.','info')}
+  function clearSecureContext(){
+    session=null;access=null;profile=null;
+    window.KEYSUITE_SECURE_DATA=null;window.KEYSUITE_ACCESS=null;window.KEYSUITE_PROFILE=null;
+    window.KeySuitePermissions?.setMatrix?.(window.KeySuitePermissions?.DEFAULTS||{});
+    window.KeySuiteAuthority?.reset?.();
+    window.dispatchEvent(new Event('KEYSUITE_AUTH_CONTEXT_CLEARED'));
+  }
+  async function signOut(){el('logoutButton').disabled=true;try{await window.KeySuiteKeyHQ?.setPresence?.('offline');await client?.auth.signOut()}catch(error){console.warn(error)}clearSecureContext();el('logoutButton').disabled=false;showLogin('You have signed out.','info')}
   async function refreshSecure(){if(!session)return;await enter(session)}
 
   function invitePasswordMessage(text,type='error'){

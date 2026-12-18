@@ -944,6 +944,7 @@ function setQuotationEditingLocked(locked){
    root.querySelectorAll('.quote-item').forEach(setQuoteCapacityEnabled);
    updateQuotationCustomerLock();
  }
+ root.querySelectorAll('.quote-item').forEach(row=>window.KeySuiteItemDelivery?.resetControls(row));
 }
 function quotationEditorFields(){
  return {
@@ -1254,14 +1255,15 @@ function quotePrintDescription(item){
  const text=String(item.description??'');
  const body=text.length||item.descriptionManuallyEdited?text:String(item.model??'');
  const capacity=item.manualItem&&item.manualCapacity?'Capacity: '+item.manualCapacity:'';
+ const append=base=>window.KeySuiteItemDelivery?.appendDescription(base,item)??base;
  if(item.manualItem||item.descriptionManuallyEdited){
-   return [capacity&&!body.split(/\r?\n/).some(line=>line.trim()===capacity)?capacity:'',body].filter(Boolean).join('\n');
+   return append([capacity&&!body.split(/\r?\n/).some(line=>line.trim()===capacity)?capacity:'',body].filter(Boolean).join('\n'));
  }
  const state=capacityStateFromData(item,body);
  const lines=body.split(/\r?\n/);
  const first=lines.findIndex(line=>line.trim());
  if(first>=0&&/^\s*Capacity:/i.test(lines[first]))lines.splice(first,1);
- return [capacityLine(state),lines.join('\n')].filter(Boolean).join('\n');
+ return append([capacityLine(state),lines.join('\n')].filter(Boolean).join('\n'));
 }
 function quotationItemPrintRow(item,index,text,continued=false){
  const heading=!continued&&item.displayHeader?String(item.itemHeader||'').trim():'';
@@ -1302,6 +1304,7 @@ function quoteItemRow(data={}, {restored=false}={}){
  const infoRow=couplingItem?`<div class="quote-capacity-row quote-shaft-row no-print"><label class="quote-capacity-toggle"><input class="item-display-shaft" type="checkbox" ${shaftState.displayShaftInfo?'checked':''}> Display Shaft Information</label><div><label>Pump Shaft (mm)</label><input class="item-pump-shaft" type="number" min="0" step="any" value="${esc(shaftState.pumpShaft)}"></div><div><label>Motor Shaft (mm)</label><input class="item-motor-shaft" type="number" min="0" step="any" value="${esc(shaftState.motorShaft)}"></div><div><label>Motor Pole</label><select class="item-motor-pole">${[2,4,6,8].map(pole=>`<option value="${pole}" ${Number(shaftState.motorPole)===pole?'selected':''}>${pole} Pole · ${motorSpeedForPole(pole).toLocaleString('en-MY')} rpm</option>`).join('')}</select></div></div>`:noCapacityItem&&!data.manualItem?'':`<div class="quote-capacity-row no-print"><label class="quote-capacity-toggle"><input class="item-display-capacity" type="checkbox" ${capacityState.displayCapacity?'checked':''}> Display Capacity</label><div><label>Capacity</label><div class="capacity-input-pair"><input class="item-capacity-value" type="text" inputmode="decimal" autocomplete="off" value="${esc(capacityState.capacityValue)}"><select class="item-capacity-unit">${capacityOptions(CAPACITY_UNITS,capacityState.capacityUnit)}</select></div></div><span class="capacity-at">@</span><div><label>Head</label><div class="capacity-input-pair"><input class="item-head-value" type="text" inputmode="decimal" autocomplete="off" value="${esc(capacityState.headValue)}"><select class="item-head-unit">${capacityOptions(HEAD_UNITS,capacityState.headUnit)}</select></div></div>${capacityState.unstructured?'<small class="muted" style="grid-column:1/-1">Saved capacity: '+esc(capacityState.caption)+'</small>':''}</div>`;
  wrap.innerHTML=`<div class="quote-item-head"><button type="button" class="item-status-indicator no-print" aria-label="Item status" data-tooltip="Checking item..."></button><span class="item-remark-indicator no-print" aria-hidden="true"></span><span class="drag-handle no-print" draggable="true" role="button" tabindex="0" aria-label="Drag item to reorder" title="Drag to reorder">☰</span><button type="button" class="collapse-item no-print" title="Expand item">▼</button><b>Item #<span class="item-number"></span></b><span class="item-summary-model">${esc(cleanModel||'New Item')}</span><span class="item-summary-qty">Qty: ${esc(printQty(data.qty??1,data.unit))}</span><span class="item-summary-total">RM 0.00</span></div><div class="quote-item-body"><div class="quote-item-grid"><div><label>Model / Item</label><input class="item-model" list="quotationModelItemOptions" value="${esc(cleanModel)}"></div><div class="quote-item-quantity-unit"><div><label>Quantity</label><input class="item-qty" aria-label="Quantity" type="number" min="1" value="${data.qty??1}"></div><div><label>Unit</label><input class="item-unit" aria-label="Unit" type="text" value="${esc(normalizeQuoteUnit(data.unit))}"></div></div><div><label>Unit Price (RM)</label><input class="item-price" type="number" min="0" step="0.01" value="${data.unitPrice??0}"></div></div>${infoRow}<div class="quote-item-custom-header no-print"><label><input class="item-display-header" type="checkbox" ${data.displayHeader?'checked':''}> Display Header</label><input class="item-custom-header" aria-label="Custom item header" value="${esc(data.itemHeader||'')}"></div><div style="margin-top:12px"><label>Description</label><textarea class="item-description" rows="5">${esc(description)}</textarea></div><div class="quote-total" style="margin-top:10px;font-size:16px">Item Total: <span class="item-total">RM 0.00</span></div><div class="item-body-actions no-print"><button type="button" class="btn secondary duplicate-quote-item" title="Duplicate this item on the same quotation">Clone</button><button type="button" class="btn secondary copy-quote-item" title="Copy this item for another quotation">Copy</button><button type="button" class="btn secondary remark-quote-item" title="Add internal remarks">Remarks</button><button type="button" class="btn danger remove-quote-item" title="Delete">Delete</button></div></div>`;
  $('quoteItems').appendChild(wrap);const descriptionArea=wrap.querySelector('.item-description');descriptionArea.value=description;
+ window.KeySuiteItemDelivery?.init(wrap,data,restored);
  const toggle=()=>{wrap.classList.toggle('collapsed');wrap.querySelector('.collapse-item').textContent=wrap.classList.contains('collapsed')?'▼':'▲';wrap.querySelector('.collapse-item').title=wrap.classList.contains('collapsed')?'Expand item':'Collapse item';if(!wrap.classList.contains('collapsed'))requestAnimationFrame(()=>resizeQuoteDescription(descriptionArea))};wrap.querySelector('.collapse-item').onclick=toggle;wrap.querySelector('.remove-quote-item').onclick=()=>{if(!canEditQuotation(true))return;wrap.remove();renumberQuoteItems();calcTotal();updateQuotationStateUi()};wrap.querySelector('.duplicate-quote-item').onclick=()=>{if(!canEditQuotation(true))return;const d=completeQuoteItemData(wrap);const copy=quoteItemRow(d,{restored:true});wrap.after(copy);renumberQuoteItems();calcTotal();updateQuotationStateUi()};wrap.querySelector('.copy-quote-item').onclick=()=>{if(copyQuoteItemToClipboard(completeQuoteItemData(wrap))){const button=wrap.querySelector('.copy-quote-item'),label=button.textContent;button.textContent='Copied';setTimeout(()=>button.textContent=label,1000)}};wrap.querySelector('.remark-quote-item').onclick=()=>openItemRemark(wrap);descriptionArea?.addEventListener('input',event=>{resizeQuoteDescription(descriptionArea);if(event.isTrusted)wrap.dataset.descriptionManuallyEdited='true'});requestAnimationFrame(()=>resizeQuoteDescription(descriptionArea));
  if(couplingItem){wrap.querySelector('.item-display-shaft')?.addEventListener('change',()=>syncQuoteShaftDescription(wrap));wrap.querySelectorAll('.item-pump-shaft,.item-motor-shaft').forEach(control=>control.addEventListener('input',()=>syncQuoteShaftDescription(wrap)));wrap.querySelector('.item-motor-pole')?.addEventListener('change',()=>syncQuoteShaftDescription(wrap));wrap.querySelector('.item-model')?.addEventListener('input',()=>updateQuoteShaftWarnings(wrap));setQuoteShaftEnabled(wrap)}else if(!noCapacityItem||data.manualItem){wrap.querySelector('.item-display-capacity')?.addEventListener('change',()=>syncQuoteCapacityDescription(wrap));wrap.querySelectorAll('.item-capacity-value,.item-head-value').forEach(control=>window.KeySuiteCommercialDuty.bind(control,()=>syncQuoteCapacityDescription(wrap)));prepareQuoteCapacityUnits(wrap);wrap.querySelectorAll('.item-capacity-unit,.item-head-unit').forEach(control=>control.addEventListener('change',()=>{convertQuoteCapacityUnit(wrap,control);syncQuoteCapacityDescription(wrap)}));setQuoteCapacityEnabled(wrap)}
  wrap.querySelectorAll('input,textarea').forEach(x=>x.addEventListener('input',()=>{calcTotal();refreshItemExportButtons();updateQuotePageIndicators()}));const dragHandle=wrap.querySelector('.drag-handle');dragHandle.addEventListener('dragstart',e=>{if(!canEditQuotation()){e.preventDefault();return}wrap.classList.add('is-dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','quote-item')});dragHandle.addEventListener('dragend',()=>{wrap.classList.remove('is-dragging');document.querySelectorAll('.quote-item').forEach(x=>x.classList.remove('drag-over'));renumberQuoteItems();calcTotal()});wrap.addEventListener('dragover',e=>{e.preventDefault();if(!wrap.classList.contains('is-dragging'))wrap.classList.add('drag-over')});wrap.addEventListener('dragleave',()=>wrap.classList.remove('drag-over'));wrap.addEventListener('drop',e=>{e.preventDefault();wrap.classList.remove('drag-over');const moving=document.querySelector('.quote-item.is-dragging');if(!moving||moving===wrap)return;const rect=wrap.getBoundingClientRect();wrap.parentNode.insertBefore(moving,e.clientY<rect.top+rect.height/2?wrap:wrap.nextSibling)});syncItemRemarkUi(wrap);captureQuotationItemOriginal(wrap);renumberQuoteItems();calcTotal();return wrap;
@@ -1311,6 +1314,7 @@ function getQuoteItemData(row){
  const item=readQuoteItemData(row);
  return {...parseQuoteJson(row.dataset.quoteItemPayload),...item,internalRemark:String(row.dataset.internalRemark??''),description:row.querySelector('.item-description').value,
    unit:quoteItemUnit(row),
+   deliverySettings:window.KeySuiteItemDelivery?.read(row),
    printAsSet:row.dataset.printAsSet==='true',
    originalQuotationItem:parseQuoteJson(row.dataset.originalQuotationItem),
    displayHeader:row.querySelector('.item-display-header').checked,
@@ -1731,6 +1735,8 @@ async function saveQuote(options={}){
  const isFirstSave=!editingQuoteId&&quotationStatus==='new';
  let quotationNo='';try{quotationNo=validateQuoteNoForSave(options)}catch(error){if(!options.silent)alert(error.message||error);return false}
  const items=getQuoteItems();if(!items.length){if(!options.silent)alert('At least one item is required.');return false}
+ const invalidDelivery=items.map(item=>[item,window.KeySuiteItemDelivery?.validation(item)]).find(([,issue])=>issue);
+ if(invalidDelivery){if(!options.silent)alert(invalidDelivery[0].model+' — '+invalidDelivery[1]);return false}
  const permissionCustomer=window.KeySuiteApp.getPricingCustomerId();
  if(window.KeySuiteManualPrice?.checkHscComponents&&
    (!await window.KeySuiteManualPrice.checkHscComponents(items,permissionCustomer)||
@@ -1776,6 +1782,7 @@ async function saveQuote(options={}){
  let arr=quotes().slice(),i=arr.findIndex(x=>String(x.id)===String(committed.id));if(i>=0)arr[i]=committed;else{arr=arr.filter(x=>canonicalQuotationNumber(x.no)!==canonicalQuotationNumber(committed.no));arr.unshift(committed)}if(Array.isArray(secureQuotes))cacheSecureQuotes(arr);else store.set('ks_quotes',arr);
  // The V4.29.15 save RPC claims the number atomically. This call also keeps older installations synchronized during a staged deployment.
  if(isFirstSave)window.KeySuiteQuotationReferences?.registerUsed?.(committed.no).catch(error=>console.warn('Quotation running number could not be synchronized.',error));
+ document.querySelectorAll('.quote-item').forEach(row=>window.KeySuiteItemDelivery?.freeze(row));
  editingQuoteId=committed.id;quotationStatus=committed.status||'saved';quotationPricingCustomerId=committed.pricingCustomerId;quotationPricingCustomerSnapshot=customerSnapshot(committed.pricingCustomerSnapshot);
  savedQuotationEditor=JSON.stringify({...editor,no:setQuoteNoValue(committed.no)});
  refreshAll();updateQuotationStateUi();
@@ -1796,7 +1803,7 @@ function loadQuote(id){
  if($('qPrintedCompany'))$('qPrintedCompany').value=q.printedCompany||displayCustomer.company||'';
  if($('qPrintedContact'))$('qPrintedContact').value=q.printedContact||quotationContactName(displayContact);
  $('preparedBy').value=q.preparedBy||currentProfile().display_name||'';$('preparedByDesignation').value=q.preparedByDesignation||currentProfile().designation||'';window.ksSignatoryName=q.signatoryName||currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=q.signatureImage||currentProfile().signature_image||'';
- $('project').value=[q.project,q.project2].filter(Boolean).join(' ').trim();$('project2').value='';syncProjectFields('quotation');$('customerReference').value=q.customerReference||'';$('delivery').value=q.delivery||'Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value=q.delivery2||'';$('validity').value=q.validity||'14 days';$('priceBasis').value=q.priceBasis||'Ex - K.L. only, nett in Ringgit Malaysia.';$('payment').value=q.payment||'Cash before delivery';$('remarks').value=q.remarks||'';
+ $('project').value=[q.project,q.project2].filter(Boolean).join(' ').trim();$('project2').value='';syncProjectFields('quotation');$('customerReference').value=q.customerReference||'';$('delivery').value=q.delivery??'Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value=q.delivery2||'';$('validity').value=q.validity||'14 days';$('priceBasis').value=q.priceBasis||'Ex - K.L. only, nett in Ringgit Malaysia.';$('payment').value=q.payment||'Cash before delivery';$('remarks').value=q.remarks||'';
  window.KeySuiteTemplates?.loadSelection?.(q.quotationTemplateId||'',q.quotationTemplateSnapshot||null,(q.status||'')==='sealed');
  loadQuotationAdjustments(q.adjustments);
  const items=q.items?.length?q.items:[{model:q.model||'',qty:q.qty||1,unitPrice:q.unitPrice||0,description:q.description||''}];setQuoteItems(items);showPage('quotation');setQuoteCustomerCollapsed(true);window.KeySuitePricing?.selectCustomer?.(quotationPricingCustomerId,false);syncStartCustomer(quotationPricingCustomerId);
@@ -1890,9 +1897,9 @@ function newQuote({nextCustomerId=''}={}){
  quotationSessionId=newUuid();window.KeySuiteAssembly?.resetForNewQuotation?.();window.KeySuiteTemplates?.resetSelection?.();
  editingQuoteId=null;quotationStatus='new';quotationRevisionOf='';quotationRevisionRootId='';quotationRevisionNumber=0;quotationAudit=[];quotationPricingCustomerId='';quotationPricingCustomerSnapshot=null;
  $('preparedBy').value=currentProfile().display_name||currentAccess().display_name||'';$('preparedByDesignation').value=currentProfile().designation||'';window.ksSignatoryName=currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=currentProfile().signature_image||'';
- quotationReferenceAllocated=false;lockedQuotePrefix=assignedQuotationPrefix();quoteNumberSuffix='';setQuoteNoValue('');$('qDate').value=new Date().toISOString().slice(0,10);assignNewQuotationReference();$('qRevisionDate').value='';$('showRevision').checked=false;$('qDocumentType').value='Quotation';$('project').value='';$('project2').value='';syncProjectFields('quotation');$('customerReference').value='';$('delivery').value='Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value='';$('validity').value='14 days';$('priceBasis').value='Ex - K.L. only, nett in Ringgit Malaysia.';$('remarks').value='';
+ quotationReferenceAllocated=false;lockedQuotePrefix=assignedQuotationPrefix();quoteNumberSuffix='';setQuoteNoValue('');$('qDate').value=new Date().toISOString().slice(0,10);assignNewQuotationReference();$('qRevisionDate').value='';$('showRevision').checked=false;$('qDocumentType').value='Quotation';$('project').value='';$('project2').value='';syncProjectFields('quotation');$('customerReference').value='';$('delivery').value=window.KeySuiteItemDelivery?.defaultDelivery||$('delivery').defaultValue;$('delivery2').value='';$('validity').value='14 days';$('priceBasis').value='Ex - K.L. only, nett in Ringgit Malaysia.';$('remarks').value='';
  loadQuotationAdjustments();
- setQuoteItems([{}]);$('qCustomer').value='';$('qContact').innerHTML='<option value="">Select contact person</option>';$('qContactInfo').textContent='-';$('payment').value='Cash before delivery';if($('qPrintedCompany'))$('qPrintedCompany').value='';if($('qPrintedContact'))$('qPrintedContact').value='';
+ setQuoteItems();$('qCustomer').value='';$('qContact').innerHTML='<option value="">Select contact person</option>';$('qContactInfo').textContent='-';$('payment').value='Cash before delivery';if($('qPrintedCompany'))$('qPrintedCompany').value='';if($('qPrintedContact'))$('qPrintedContact').value='';
  calcTotal();updateCustomerSummary();setQuoteCustomerCollapsed(true);
  if(!nextCustomerId){window.KeySuitePricing?.selectCustomer?.('',false);syncStartCustomer('')}
  applyQuotationTemplateDefaults(window.KeySuiteTemplates?.getSelectedSnapshot?.(),true);updateQuotationStateUi();
@@ -2015,9 +2022,8 @@ function chcAssemblyQuoteItem(p={}){
 
 function isEsSelectionPayload(p={}){return String(p.product||p.pumpData?.type||'').toUpperCase()==='ES'||/^KeySelector-ES/i.test(String(p.source||''))}
 function esSelectionProductId(p={}){
- const direct=String(p.es_product_id||'').trim();
- const model=String(p.quotation_model||p.model||'').replace(/^ES\s+/i,'').trim().toLowerCase();
- return window.KEYSUITE_SECURE_DATA?.esProducts?.find(row=>String(row.model||'').replace(/^ES\s+/i,'').trim().toLowerCase()===model)?.id||direct;
+ const find=window.KeySuitePricing?.findEsProduct;
+ return (find?.(p.base_model||p.model)||find?.(p.es_product_id)||find?.(p.quotation_model))?.id||'';
 }
 function esSelectionCapacity(p={}){
  // V4.04.15: transfer D1 only; any entered D1 Flow OR Head auto-enables Display Capacity.
@@ -2054,7 +2060,7 @@ async function routeEsSelection(p={},route='quotation'){
  const target=route==='assembly'?'assembly':'quotation',bare=selectionBareMode(p,false);
  if(target==='quotation'&&!canEditQuotation(true))return;
  if(!ensureQuotationPricingContext(`add an ES ${bare?'bare shaft pump':'pumpset'} to the ${target==='assembly'?'Assembly':'quotation'}`))return;
- const id=esSelectionProductId(p),material=String(p.keysuite_material||'CI / SS / SS / MS');
+ const id=esSelectionProductId(p),material=window.KeySuiteESConfigurationOrder?.pricingKey(p.keysuite_material,p.keysuite_seal_type)||String(p.keysuite_material||'CI / SS / SS / MS');
  if(['CIBRSSMS','CIBRSSGP','CICISSDYNAMIC'].includes(material.toUpperCase().replace(/[^A-Z0-9]/g,''))){alert('This ES configuration is retired. Select a current ES material.');return;}
  // Complete ES sets use the same Assembly component pricing/BOM as Move to Pumpset → Move to Quotation.
  const pricingMode=(target==='assembly'||!bare)?'assembly':'quotation';
@@ -2412,7 +2418,7 @@ function buildPrintQuotation(){
  $('pSignatureImage').style.display=sigImg?'block':'none';
  if(sigImg)$('pSignatureImage').src=sigImg;
  $('pDear').textContent=`Dear ${printedContact==='-'?'Sir / Madam':printedContact},`;
- $('pDelivery').textContent=[$('delivery').value,$('delivery2').value].join('\n');
+ $('pDelivery').textContent=[$('delivery').value,$('delivery2').value].filter(Boolean).join('\n');
  $('pPayment').textContent=$('payment').value||'-';
  $('pValidity').textContent=$('validity').value||'-';
  $('pPriceBasis').textContent=$('priceBasis').value||'-';
@@ -2631,7 +2637,7 @@ function loadPrintSample(){
  let arr=customers();let c=arr.find(x=>x.company==='Sample Engineering Sdn. Bhd.');
  if(!c){c={id:newUuid(),company:'Sample Engineering Sdn. Bhd.',companyPhone:'+60 (3) 1234 5678',address:'No. 10, Jalan Perindustrian, 48000 Rawang, Selangor',terms:'30',contacts:[{prefix:'Ms.',name:'Amanda Lee',phone:'+60 (12) 3456 7890',email:'amanda@example.com'}]};arr.push(c);store.set('ks_customers',arr)}
  refreshAll();$('qCustomer').value=c.id;quotationPricingCustomerId=c.id;quotationPricingCustomerSnapshot=customerSnapshot(c);refreshQuotationContacts();$('qContact').value='0';updateQuotationContactInfo();syncStartCustomer(c.id);
- $('project').value='Rawang Booster Pump Replacement';$('customerReference').value='RFQ-2026-071';setQuoteNoValue(`${assignedQuotationPrefix()||'R'}-2607-0180`);$('preparedBy').value=currentProfile().display_name||currentAccess().display_name||'';$('preparedByDesignation').value=currentProfile().designation||'';window.ksSignatoryName=currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=currentProfile().signature_image||'';$('qRevisionDate').value='';$('showRevision').checked=false;$('qDate').value=new Date().toISOString().slice(0,10);$('delivery').value='Ex - Stock subject to prior sales. Otherwise 2-3 months upon confirmation order.';$('delivery2').value='';$('validity').value='14 days';$('priceBasis').value='Ex - K.L. only, nett in Ringgit Malaysia.';$('payment').value=formatCustomerTerms('30');
+ $('project').value='Rawang Booster Pump Replacement';$('customerReference').value='RFQ-2026-071';setQuoteNoValue(`${assignedQuotationPrefix()||'R'}-2607-0180`);$('preparedBy').value=currentProfile().display_name||currentAccess().display_name||'';$('preparedByDesignation').value=currentProfile().designation||'';window.ksSignatoryName=currentProfile().signatory_name||currentProfile().display_name||'';window.ksSignatureImage=currentProfile().signature_image||'';$('qRevisionDate').value='';$('showRevision').checked=false;$('qDate').value=new Date().toISOString().slice(0,10);$('delivery').value=window.KeySuiteItemDelivery?.defaultDelivery||$('delivery').defaultValue;$('delivery2').value='';$('validity').value='14 days';$('priceBasis').value='Ex - K.L. only, nett in Ringgit Malaysia.';$('payment').value=formatCustomerTerms('30');
  setQuoteItems([{model:'CHCS 15-50',qty:1,unitPrice:4580,discount:0,description:'Duty: 15.0 m³/h @ 33.0 m\n\nB.G.Reich Vertical Multistage Pump\nModel: CHCS 15-50\n\nc/w 4HP 2Pole IE3 Motor\n(415V / 3Ph / 50Hz)\n\nSuction & Discharge:\nDN50 x DN50\n\nMaterial:\nStainless Steel 304 / Mech Seal'}]);calcTotal();alert('Print sample loaded. Press Export Complete Quotation PDF.');
 }
 
@@ -2942,7 +2948,7 @@ function openTwoLineEditor(target,title){
   $('twoLine2').value=$(target+'2').value||'';
   $('twoLineDialog').showModal();
 }
-$('delivery')?.addEventListener('click',()=>openTwoLineEditor('delivery','Delivery Term'));
+
 $('saveTwoLine')?.addEventListener('click',e=>{
   if(!twoLineTarget)return;
   $(twoLineTarget).value=$('twoLine1').value;

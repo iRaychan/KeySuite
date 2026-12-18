@@ -24,7 +24,7 @@ const DEFAULT_CHC_MATERIAL='SS304 (Cast Iron Connection)';
 const FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','HSC','ISO'];
 const normalizeGroup=v=>upper(v).replace(/\s+/g,'_');
 const hydraulicFamily=v=>{const g=normalizeGroup(v);return g==='CHC'||g==='CHC_G1'||g==='CHC_G2'?'CHC':g==='CR'?'CR':g==='KV'?'KV':g==='BFI'?'BFI':g==='ES'?'ES':g==='ISO'?'ISO':['BGF','BSW','HSC'].includes(g)?g:''};
-const state={requestId:0,pending:null,results:{},responded:{},savedKeys:new Set(),prefLoaded:false,queue:[],currentEntry:null,currentFamily:null,familyTimer:null,preferenceLoading:false,enhancedCHC:false,enhancedKeys:new Set(),includeColdItems:false};
+const state={requestId:0,pending:null,results:{},responded:{},savedKeys:new Set(),prefLoaded:false,queue:[],currentEntry:null,preferenceLoading:false,enhancedCHC:false,enhancedKeys:new Set(),includeColdItems:false};
 const isKeylargo=b=>norm(b?.brand_key).toLowerCase()==='keylargo';
 const isMaster=b=>String(b?.brand_type||'').toLowerCase()==='master'||norm(b?.brand_key).toLowerCase()==='b.g.reich'||norm(b?.brand_name).toLowerCase()==='b.g.reich';
 const brands=()=>{const rows=((api()?.state?.brands)||[]).filter(b=>b&&b.active!==false&&!isKeylargo(b));return window.brandDisplayOrder?.(rows)||rows.sort((a,b)=>window.compareBrandPriority(a,b))};
@@ -193,7 +193,12 @@ function style(){if($('ksV39444QuickStyle'))return;const s=document.createElemen
 `;document.head.appendChild(s)}
 
 function removeMaterialControls(){const box=$('ksDashboardDutyFinder');if(!box)return;['ks3944Material','ksDashMaterial'].forEach(id=>{const el=$(id);if(!el)return;const wrap=el.closest?.('.ks3944-material,.ks-duty-row');if(wrap&&box.contains(wrap))wrap.remove();else el.remove()});box.querySelectorAll('.ks3944-material').forEach(x=>x.remove());box.querySelectorAll('label').forEach(label=>{if(!/^\s*(?:CHC\s+)?Material\s*$/i.test(label.textContent||''))return;const wrap=label.closest('.ks-duty-row')||label.parentElement;if(wrap&&box.contains(wrap)&&wrap!==box)wrap.remove()})}
-async function userId(){try{return (await window.KeySuiteAuth?.getClient?.()?.auth?.getUser?.())?.data?.user?.id||''}catch(_){return ''}}
+async function userId(){
+  const auth=window.KeySuiteAuth;
+  const sessionId=auth?.getSession?.()?.user?.id;
+  if(sessionId)return sessionId;
+  try{return (await auth?.getClient?.()?.auth?.getUser?.())?.data?.user?.id||''}catch{return ''}
+}
 const prefLocalKey=uid=>`keysuite-v39442-quick-pref-${uid||'local'}`;
 const legacyPrefLocalKey=uid=>`keysuite-v3944-quick-pref-${uid||'local'}`;
 let pendingCheckCustomer;
@@ -391,7 +396,6 @@ function renderPreference(){
 const enhancedEligible=value=>{const fam=upper(typeof value==='string'?value:value?.family),group=normalizeGroup(typeof value==='string'?'':value?.productGroup);return fam==='BFI'||fam==='CHC'||group==='CHC_G1'||group==='CHC_G2'};
 const entryFamily=value=>upper(typeof value==='string'?value:value?.family);
 const chcGeneration=value=>normalizeGroup(typeof value==='string'?'':value?.productGroup)==='CHC_G1'?'G1':'G2';
-const entryKey=value=>typeof value==='string'?upper(value):String(value?.key||entryFamily(value));
 function frame(value){const f=entryFamily(value);return $({CHC:'selectorFrame',BFI:'selectorBfiFrame',ES:'selectorEsFrame',KV:'selectorKvFrame',CR:'selectorCrFrame',ISO:'selectorIsoFrame',HSC:'selectorHscFrame',BGF:'selectorBgfFrame',BSW:'selectorBswFrame'}[f])}
 function expectedFrameSrc(value,x=frame(value)){
   const family=entryFamily(value);
@@ -430,28 +434,122 @@ function waitChcViewportReady(value,requestId){
   return new Promise(resolve=>{let done=false;const finish=result=>{if(done)return;done=true;window.removeEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);clearTimeout(timer);resolve(result)};const onready=event=>{if(event.detail?.frameId===x.id&&ready())finish(true)};window.addEventListener('KEYSUITE_CHC_VIEWPORT_READY',onready);const timer=setTimeout(()=>finish(ready()),4500)});
 }
 function sendOnce(value,msg){const x=ensureFrame(value);try{x?.contentWindow?.postMessage(msg,'*');return true}catch(_){return false}}
-function clearFamilyTimer(){if(state.familyTimer){clearTimeout(state.familyTimer);state.familyTimer=null}}
-function cancelPending(){clearFamilyTimer();state.queue=[];state.currentEntry=null;state.currentFamily=null;state.pending=null}
-async function processNext(requestId){if(state.pending?.requestId!==requestId)return;clearFamilyTimer();const e=state.queue.shift();if(!e){state.currentEntry=null;state.currentFamily=null;renderResults(true);return}state.currentEntry=e;state.currentFamily=e.family;const key=entryKey(e),status=$('ksDutyStatus');if(status)status.textContent=`Checking ${visibleSeriesLabel(e,customerPriceScope().entries)}…`;if(e.family==='G'||e.family==='BSV'){
-  const req=state.pending;
-  // BSV has catalogue specifications but no verified hydraulic dataset in this build.
-  const results=e.family==='G'?window.KeySuiteGPerformance?.dutyMatches(window.KeySuiteG?.models()||[],req.flowM3h,req.headM)||[]:[];
-  const candidates=results.map(p=>({model:p.model,motor_kw:p.kw,pole:p.pole,motor_efficiency_class:'IE1'}));
-  const data=candidates.length?applyDashboardStockPriority(e,{...candidates[0],alternatives:candidates.slice(1)},req.includeColdItems):null;
-  state.responded[key]=true;
-  state.results[key]={suitable:!!data,data};
-  state.currentEntry=null;state.currentFamily=null;
-  renderResults(false);processNext(requestId);return;
+const quickFrames = new Map();
+let cancelSelectorWait = null;
+
+function quickFrame(entry) {
+  const interactive = frame(entry);
+  const src = expectedFrameSrc(entry, interactive);
+  if (!interactive || !src || src === 'about:blank') return null;
+  const url = new URL(src, location.href);
+  if (url.origin !== location.origin) return null;
+  const existing = quickFrames.get(url.href);
+  if (existing) return existing;
+
+  const target = document.createElement('iframe');
+  target.title = 'Quick Selection ' + entry.family;
+  target.setAttribute('aria-hidden', 'true');
+  target.tabIndex = -1;
+  // Chart code still needs measurable dimensions. Keep this frame outside
+  // interactive navigation and lifecycle management.
+  target.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:900px;pointer-events:none';
+  target.src = url.href;
+  quickFrames.set(url.href, target);
+  document.body.append(target);
+  return target;
 }
-const ready=await waitFrameReady(e,requestId);if(state.pending?.requestId!==requestId)return;if(!ready){state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selector unavailable'};state.currentEntry=null;state.currentFamily=null;processNext(requestId);return}const req=state.pending,enhanced=enhancedEligible(e)&&Array.isArray(req.enhancedKeys)&&req.enhancedKeys.includes(e.key);const sent=sendOnce(e,{type:'KEYSUITE_DASHBOARD_SELECT',requestId:req.requestId,flowM3h:req.flowM3h,headM:req.headM,rawFlow:req.rawFlow,rawHead:req.rawHead,rawFlowText:req.rawFlowText,rawHeadText:req.rawHeadText,flowUnit:req.flowUnit,headUnit:req.headUnit,quickSelection:true,enhanced,includeColdItems:req.includeColdItems===true});if(!sent){state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selector unavailable'};state.currentEntry=null;state.currentFamily=null;processNext(requestId);return}state.familyTimer=setTimeout(()=>{if(state.pending?.requestId!==requestId||entryKey(state.currentEntry)!==key)return;state.responded[key]=true;state.results[key]={suitable:false,data:null,error:'Selection timeout'};state.currentEntry=null;state.currentFamily=null;processNext(requestId)},6500)}
-function runSelected(){if(!canQuick())return;
+
+function cancelPending() {
+  cancelSelectorWait?.();
+  state.queue = [];
+  state.currentEntry = null;
+  state.pending = null;
+}
+
+function checkSelector(entry, request) {
+  const target = quickFrame(entry);
+  if (!target) return Promise.resolve({error:'Selector unavailable'});
+  return new Promise(resolve => {
+    const url = target.src;
+    const requestId = ++state.requestId + 944000000;
+    let timer;
+    let frameWindow;
+    const finish = result => {
+      if (cancelSelectorWait !== cancel) return;
+      cancelSelectorWait = null;
+      clearTimeout(timer);
+      target.removeEventListener('load', send);
+      window.removeEventListener('message', receive);
+      frameWindow?.removeEventListener('error', runtimeError);
+      if (result.error) {
+        quickFrames.delete(url);
+        target.remove();
+      }
+      resolve(result);
+    };
+    const cancel = () => finish({});
+    const receive = event => {
+      const msg = event.data;
+      if (event.origin !== location.origin || event.source !== frameWindow ||
+          msg?.type !== 'KEYSUITE_DASHBOARD_RESULT' || msg.requestId !== requestId ||
+          upper(msg.family) !== upper(entry.family)) return;
+      finish(msg);
+    };
+    const runtimeError = event => {
+      console.warn('Quick Selection runtime error', entry.family, event.message);
+      finish({error:'Selector calculation failed'});
+    };
+    function send() {
+      if (!frameReady(target) || target.contentWindow.location.href !== url || frameWindow) return;
+      frameWindow = target.contentWindow;
+      frameWindow.addEventListener('error', runtimeError);
+      clearTimeout(timer);
+      timer = setTimeout(() => finish({error:'Selection timeout'}), 6500);
+      frameWindow.postMessage({...request,type:'KEYSUITE_DASHBOARD_SELECT',requestId,quickSelection:true,
+        enhanced:enhancedEligible(entry)&&request.enhancedKeys.includes(entry.key)}, location.origin);
+    }
+    cancelSelectorWait = cancel;
+    timer = setTimeout(() => finish({error:'Selector unavailable'}), 4500);
+    window.addEventListener('message', receive);
+    target.addEventListener('load', send);
+    send();
+  });
+}
+
+async function processNext(request) {
+  for (const entry of state.queue) {
+    if (state.pending !== request) return;
+    state.currentEntry = entry;
+    const status = $('ksDutyStatus');
+    if (status) status.textContent = `Checking ${visibleSeriesLabel(entry,customerPriceScope().entries)}…`;
+    let response;
+    if (entry.family === 'G' || entry.family === 'BSV') {
+      // BSV has catalogue specifications but no verified hydraulic dataset.
+      const matches = entry.family === 'G' ?
+        window.KeySuiteGPerformance?.dutyMatches(window.KeySuiteG?.models() || [],request.flowM3h,request.headM) || [] : [];
+      const candidates = matches.map(p => ({model:p.model,motor_kw:p.kw,pole:p.pole,motor_efficiency_class:'IE1'}));
+      response = {suitable:candidates.length>0,data:{...candidates[0],alternatives:candidates.slice(1)}};
+    } else {
+      response = await checkSelector(entry,request);
+    }
+    if (state.pending !== request) return;
+    const data = response.suitable ? applyDashboardStockPriority(entry,response.data,request.includeColdItems) : null;
+    state.responded[entry.key] = true;
+    state.results[entry.key] = {suitable:!!data,data,error:response.error};
+    renderResults(false);
+  }
+  state.currentEntry = null;
+  state.queue = [];
+  renderResults(true);
+}
+function runSelected(){if(!canQuick()||state.currentEntry)return;
   const cid=dashboardCustomerId();
   if(cid){
     let request=prepareCustomerSettings(cid);
     if(request?.error)request=prepareCustomerSettings(cid,true);
     if(!request?.ready){request.checkRequested=true;const status=$('ksDutyStatus');if(status)status.textContent='Loading customer settings before checking pumps…';return}
   }
-if(!api()?.state?.coreReady){renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Brand data must load before Quick Pump Selection.';return}if(!state.prefLoaded){pendingCheckCustomer=cid;loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent=customerPriceScope().entries.length?'Select at least one allowed Brand / Series.':cid?'No pump series is permitted for this customer and account.':'No pump series is assigned to this account.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';processNext(req.requestId);void refreshStockAvailability()}
+if(!api()?.state?.coreReady){pendingCheckCustomer=cid;renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Loading brand settings before checking pumps…';return}if(!state.prefLoaded){pendingCheckCustomer=cid;loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent=customerPriceScope().entries.length?'Select at least one allowed Brand / Series.':cid?'No pump series is permitted for this customer and account.':'No pump series is assigned to this account.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';void processNext(req);void refreshStockAvailability()}
 
 let quickStockRows=new Map(),quickStockRequest=0;
 const stockIdentity=(family,model)=>family+'\u0000'+upper(model);
@@ -513,7 +611,17 @@ if(exceeded.length){
   const title=document.createElement('div');title.className='ks39442-section';
   title.textContent='Least Favourable — Velocity Exceeded';body.append(title);
   exceeded.forEach(item=>body.append(modelButton(e,item,defaultEff)));
-}host.appendChild(sec)});if(shown){if(status&&!state.currentEntry)status.textContent=`${shown} Brand / Series result${shown===1?'':'s'} available.`;return}const wait=state.pending&&state.queue.length+Number(!!state.currentEntry)>0;if(!final&&wait){if(status)status.textContent='Checking selected pump series…';return}if(status&&!state.currentEntry)status.textContent=Object.values(state.results).some(result=>result.error)?'A selector did not respond. Press Check Pumps to retry.':!available.length?'No pump series is permitted for the current selection.':'No suitable model found for the selected Brand / Series.'}
+ }host.appendChild(sec)});
+  if (!final || !status || state.currentEntry) return;
+  const failed = selected.filter(entry => state.results[entry.key]?.error)
+    .map(entry => `${entry.brand.brand_name} · ${visibleSeriesLabel(entry,available)} (${state.results[entry.key].error})`);
+  if (failed.length) {
+    status.textContent = `${shown ? shown+' result'+(shown===1?'':'s')+' available. ' : ''}Incomplete results. ${failed.join('; ')}. Press Check Pumps to retry.`;
+  } else {
+    status.textContent = shown ? `${shown} Brand / Series result${shown===1?'':'s'} available.` :
+      !available.length ? 'No pump series is permitted for the current selection.' : 'No suitable model found for the selected Brand / Series.';
+  }
+}
 function setDefaultChcPayload(fr){try{const w=fr?.contentWindow;w.keysuiteExportPayload={...(w.keysuiteExportPayload||{}),keysuite_material:DEFAULT_CHC_MATERIAL,keysuite_seal:'Car/Cer',keysuite_elastomer:'Viton',keysuite_connection:'round',keysuite_bare_shaft:false}}catch(_){}}
 function presentationContext(e,data){
   const a=api(),family=upper(e?.family),group=normalizeGroup(e?.productGroup||family),base=a?.brandContext?.(e?.brand?.id,family,'',group)||{};
@@ -625,10 +733,13 @@ function bind(){const box=$('ksDashboardDutyFinder');if(!box||box.dataset.v39444
   box.addEventListener('click',ev=>{if(ev.target.closest('#ksDashSelect')){ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();runSelected()}},true);
   const changed=ev=>{if(!ev.target.matches('#ksDashFlow,#ksDashHead,#ksDashFlowUnit,#ksDashHeadUnit,#ks42704IncludeCold,input[data-enhanced-key]'))return;if(ev.target.matches('input[data-enhanced-key]'))syncEnhancedChecks();if(ev.target.matches('#ks42704IncludeCold'))syncColdItemCheck();ev.stopPropagation();ev.stopImmediatePropagation();cancelPending();const st=$('ksDutyStatus');if(st)st.textContent='Press Check Pumps to update results.'};
   box.addEventListener('input',changed,true);box.addEventListener('change',changed,true);return true}
-function message(ev){const m=ev.data||{};if(m.type!=='KEYSUITE_DASHBOARD_RESULT'||m.requestId!==state.pending?.requestId||!FAMILIES.includes(upper(m.family)))return;const f=upper(m.family),e=state.currentEntry;if(!e||f!==upper(e.family)||ev.origin!==location.origin||ev.source!==frame(e)?.contentWindow)return;const key=entryKey(e),data=m.suitable?applyDashboardStockPriority(e,m.data,state.pending?.includeColdItems===true):null;clearFamilyTimer();state.responded[key]=true;state.results[key]={suitable:!!data,data};state.currentEntry=null;state.currentFamily=null;renderResults(false);processNext(m.requestId)}
 function mark(){const version=window.KEYSUITE_VERSION||'4.28.75';document.title='KeySuite V'+version;document.querySelectorAll('.suite-version').forEach(n=>n.textContent='KeySuite V'+version)}
 function setup(){style();mark();if(!ensureUi()||!bind())return false;removeMaterialControls();if(api()?.state?.coreReady){if(!state.prefLoaded)loadPreference();else{renderPreference();renderResults(true)}}else renderBrandState();return true}
-window.addEventListener('message',message,true);
+window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY', () => {
+  cancelPending();
+  for (const target of quickFrames.values()) target.remove();
+  quickFrames.clear();
+});
 window.addEventListener('KEYSUITE_BRANDS_READY',()=>{state.prefLoaded=false;if(canQuick())loadPreference()});
 window.addEventListener('KEYSUITE_AUTHORITY_CHANGED',()=>{customerSettings=null;cancelPending();state.results={};state.prefLoaded=false;state.savedKeys=new Set();state.enhancedKeys=new Set();state.includeColdItems=false;setup();if(canQuick()&&api()?.state?.coreReady)loadPreference()});
 window.addEventListener('KEYSUITE_DASHBOARD_CUSTOMER_CHANGED',event=>{
