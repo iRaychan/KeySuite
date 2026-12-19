@@ -34,17 +34,45 @@ async function quote(p,duty={}){
  if(await window.KeySuiteManualPrice.quote(item,problem)){error.textContent='';error.className='auth-message';}
  }catch(e){console.error('BGF quotation lookup failed',e);fail('Pricing lookup / system error. '+(e.message||'Try again or contact the administrator.'));}
 }
-function routeSelection(payload,route='quotation'){payload=window.KeySuiteCommercialIdentity?.captureSelection({...payload,family:'BGF'})||payload;
+async function routeSelection(payload,route='quotation'){payload=window.KeySuiteCommercialIdentity?.captureSelection({...payload,family:'BGF'})||payload;
  const p=rows.find(row=>String(row.model).toUpperCase()===String(payload?.model||payload?.base_model||'').toUpperCase());if(!p)return false;
  const duty={commercialIdentity:payload.commercialIdentity,flow:payload.flow_m3h,head:payload.head_m,rpm:payload.speed_rpm,flowUnit:payload.flow_unit||'m3h',headUnit:payload.head_unit||'m'};
  if(route!=='assembly')return quote(p,duty);
- const found=window.KeySuitePricing?.findBgfPrice?.(p.id),problem=window.KeySuitePricing?.bgfPriceProblem?.(p.id,found);
- if(problem){void window.KeySuiteManualPrice.offer({model:p.model,description:description(p),productFamily:'BGF',pumpData:payload,pricingSource:{product_family:'BGF',product_id:p.id}},problem);return false}
- window.KeySuiteAssembly?.addItem?.({model:p.model,description:description(p),qty:1,unitPrice:Number(found.calc.finalPrice||0),pricingSource:window.KeySuitePricing.sourceSnapshot(found),productFamily:'BGF',pumpData:payload,assemblyLevel:'COMPLETE_PUMPSET',assemblySection:'pumpset'});return true;
+ const app=window.KeySuiteApp,pricing=window.KeySuitePricing,manual=window.KeySuiteManualPrice;
+ if(!app?.ensureQuotationPricingContext?.('add a BGF pumpset to Assembly'))return false;
+ const customerId=app.getPricingCustomerId?.(),identity=payload.commercialIdentity;
+ const found=pricing?.findBgfPrice?.(p.id,{pricingMode:'assembly',v391_brand_id:identity?.brandId});
+ const item={
+  model:p.model,description:description(p),qty:1,unit:'unit',unitPrice:found?.calc.finalPrice,
+  commercialIdentity:identity,productFamily:'BGF',
+  pumpData:{...payload,family:'BGF',product_id:p.id,drive_type:p.type},
+  pricingSource:{...(found?pricing.sourceSnapshot(found):{product_family:'BGF',product_id:p.id}),
+    ...pricing?.assemblySellingBrand?.(identity?.brandId?{id:identity.brandId,name:identity.brand}:null,'BGF')},
+  assemblyLevel:'COMPLETE_PUMPSET',assemblySection:'pumpset'
+ };
+ if(!customerId||!await manual?.check?.(item,customerId)||app.getPricingCustomerId?.()!==customerId)return false;
+ const problem=pricing?.bgfPriceProblem?.(p.id,found);
+ const add=priced=>window.KeySuiteAssembly?.addItem?.(priced);
+ return problem?manual.offer(item,problem,{addToAssembly:add}):add(item);
 }
 function renderProduct(){
  const body=$('bgfProductRows');if(!body)return;body.innerHTML='';
- for(const p of rows){const available=!!window.KeySuiteBGFCurves?.hasCurve?.(p.model),tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(p.model)}</b></td><td>${esc(p.motorKw)} kW / ${esc(p.motorHp)} HP</td><td>${esc(p.type)}</td><td>${esc(p.inlet)} × ${esc(p.outlet)}</td><td style="width:190px;text-align:right"><span class="product-model-actions bgf-product-actions">${available?'<button class="btn secondary product-action-button" data-bgf-curve style="width:auto;min-width:72px;padding:7px 10px!important" type="button">Curve</button>':''}<button class="btn action-quote product-action-button" data-bgf-quote style="width:auto;min-width:72px;padding:7px 10px!important" type="button">Quote</button></span></td>`;tr.querySelector('[data-bgf-curve]')?.addEventListener('click',()=>window.KeySuiteBGFCurves.open(p.model));tr.querySelector('[data-bgf-quote]').onclick=()=>quote(p);body.appendChild(tr)}
+ for(const p of rows){
+  const available=!!window.KeySuiteBGFCurves?.hasCurve?.(p.model),tr=document.createElement('tr');
+  tr.dataset.stockProductId=p.id;
+  tr.dataset.stockModel=p.model;
+  tr.innerHTML=`<td><b>${esc(p.model)}</b></td><td>${esc(p.motorKw)} kW / ${esc(p.motorHp)} HP</td><td>${esc(p.type)}</td><td>${esc(p.inlet)} × ${esc(p.outlet)}</td><td><div class="product-model-actions bgf-product-actions">${available?'<button class="btn secondary product-action-button" data-bgf-curve type="button">Curve</button>':''}<button class="btn action-assembly product-action-button" data-bgf-assembly type="button">Assembly</button><button class="btn action-quote product-action-button" data-bgf-quote type="button">Quote</button></div></td>`;
+  tr.querySelector('[data-bgf-curve]')?.addEventListener('click',()=>window.KeySuiteBGFCurves.open(p.model));
+  tr.querySelector('[data-bgf-assembly]').onclick=async event=>{
+   const button=event.currentTarget;
+   button.disabled=true;
+   try{await routeSelection({model:p.model,product_id:p.id,drive_type:p.type},'assembly');}
+   catch(error){const note=$('bgfQuoteMessage');if(note){note.textContent=error.message||'Assembly could not be opened.';note.className='auth-message show error';}}
+   finally{button.disabled=false;}
+  };
+  tr.querySelector('[data-bgf-quote]').onclick=()=>quote(p);
+  body.appendChild(tr);
+ }
 }
 document.addEventListener('DOMContentLoaded',renderProduct);
 function render(){renderProduct();

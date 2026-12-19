@@ -1,12 +1,12 @@
-.product-model-actions{display:grid!important;grid-template-columns:repeat(4,100px)!important;gap:8px!important}
-.product-model-actions button{width:100px!important;min-width:0!important;grid-row:1!important}
-.product-model-actions .keysuite-cost-button{grid-column:1!important}
-.product-model-actions button[data-product-view],.product-model-actions button[data-product-g1-view],.product-model-actions button[data-es-curve],.product-model-actions button[data-bsw-curve]{grid-column:2!important}
-.product-model-actions .action-assembly{grid-column:3!important}
-.product-model-actions .action-quote{grid-column:4!important}
-#bsvProductGrid .product-model-actions{grid-template-columns:repeat(3,100px)!important}
-#bsvProductGrid .product-model-actions .action-assembly{grid-column:2!important}
-#bsvProductGrid .product-model-actions .action-quote{grid-column:3!important}
+.product-model-actions:not(.product-action-slots){display:grid!important;grid-template-columns:repeat(4,100px)!important;gap:8px!important}
+.product-model-actions:not(.product-action-slots) button{width:100px!important;min-width:0!important;grid-row:1!important}
+.product-model-actions:not(.product-action-slots) .keysuite-cost-button{grid-column:1!important}
+.product-model-actions:not(.product-action-slots) button:is([data-product-view],[data-product-g1-view],[data-es-curve],[data-bsw-curve]){grid-column:2!important}
+.product-model-actions:not(.product-action-slots) .action-assembly{grid-column:3!important}
+.product-model-actions:not(.product-action-slots) .action-quote{grid-column:4!important}
+#bsvProductGrid .product-model-actions:not(.product-action-slots){grid-template-columns:repeat(3,100px)!important}
+#bsvProductGrid .product-model-actions:not(.product-action-slots) .action-assembly{grid-column:2!important}
+#bsvProductGrid .product-model-actions:not(.product-action-slots) .action-quote{grid-column:3!important}
 .ks-unified-actions{display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;width:auto!important;border:0!important}
 .ks-unified-actions>button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100px!important;height:42px!important;min-height:42px!important;padding:0 12px!important;border-radius:8px!important;margin:0!important;font-size:14px!important;flex:0 0 100px!important}
 .keysuite-cost-button{background:#db2777!important;color:white!important;border:1px solid #db2777!important}

@@ -1,11 +1,13 @@
-/* KeySuite V5.02.10 Service Worker. */
-const CACHE='keysuite-v50210';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50210"></script>';
+/* KeySuite V5.02.11 Service Worker. */
+const CACHE='keysuite-v50211';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50211"></script>';
 const SHELL=[
- './phase01-v50210.css?v=50210','./phase01-stock.js?v=50210','./phase01-delivery.js?v=50210',
+ './phase01-v50210.css?v=50211','./phase01-stock.js?v=50211','./phase01-delivery.js?v=50210',
+ './bgf-v50006.js?v=50211','./v50033-actions.css?v=50211','./v50063-focused-fixes.css?v=50211',
+ './v41200-bootstrap.js?v=50211','./v40201-quick-selection.js?v=50211',
  './auth.js?v=50210','./quotation-templates.js?v=50210','./bfi-v42302.js?v=50210',
- './costing-audit-v50032.js?v=50210','./release-version.js?v=50210',
- './selector-iso/index.html?v=50210','./selector-es/index.html?v=50210',
+ './costing-audit-v50032.js?v=50210','./release-version.js?v=50211',
+ './selector-iso/index.html?v=50211','./selector-es/index.html?v=50211','./selector-es/index.html?family=HSC&v=50211',
  './selector-es/es-data.js?v=50201-v22','./selector-es/es-core.js?v=50203',
  './v40205-motor-baseplate.js?v=50201-v22','./v40205-motor-baseplate-data.js?v=50201-v22',
  './app.js?v=50210','./assembly.js?v=50206','./pricing.js?v=50210','./product.js?v=50210',

@@ -11,6 +11,11 @@
   const ASSEMBLY = new Set(['ASSEMBLY','PUMPSET','SYSTEM']);
   const COMPONENTS = new Set(['MOTOR','ENGINE','COUPLING','BASEPLATE','GWS','MANIFOLD','KEYPLC']);
   const badgeQuery = '.phase-stock-badge';
+  const selectedProducts = {
+    MOTOR:['motorSelectedAssembly','motorSelectedModel'],
+    ENGINE:['engineAssembly','engineSelectedModel','engineProductModel'],
+    COUPLING:['couplingSelectedAssembly','couplingSelectedModel']
+  };
   const id = name => document.getElementById(name);
   const value = name => id(name)?.value;
   const normalize = value => String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -18,6 +23,7 @@
     let key=normalize(model);
     if(family==='BFI')key=key.replace(/^BFIN/,'BFI').replace(/[TE]$/,'');
     if(family==='CHC_G1'||family==='CHC_G2')key=key.replace(/^CHC[SN](?=\d)/,'CHC');
+    if(['ES','ISO','SO','HSC'].includes(family))key=key.replace(new RegExp('^'+family+'(?=\\d)'), '');
     return key;
   };
   const allowed = () => !!window.KEYSUITE_SECURE_DATA &&
@@ -37,6 +43,9 @@
     const reusable=entry=>entry?.auth===auth&&(!entry.at||Date.now()-entry.at<12000);
     if(reusable(full))return full.promise;
     if(reusable(previous))return previous.promise;
+    if(families)for(const [scope,entry] of requests){
+      if(reusable(entry)&&families.every(family=>scope.split(',').includes(family)))return entry.promise;
+    }
     const current=requests;
     const entry={auth,at:0};
     entry.promise=(async()=>{
@@ -93,11 +102,10 @@
   function productReference(row,actions,family) {
     if(family==='CHC_G2'&&row.querySelector('[data-product-g1-view]'))family='CHC_G1';
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
-    const heading=row.querySelector('h3,th[scope=row],td b,td strong,td:first-child');
-    let model=direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(!model)return null;
+    const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
+    let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
     const config=configurationOptions(family);
-    let productId=row.dataset.esProductRow;
+    let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
       model=actions.querySelector('[data-bfi-model]')?.dataset.bfiModel||model;
       config.phase=row.dataset.bfiStockPhase||config.phase;
@@ -111,7 +119,7 @@
     if(family==='BSV'){
       const base=actions.querySelector('[data-model]')?.dataset.model;
       const variant=config.phase==='1Ph'?'MA':'T';
-      model=base||model.replace(new RegExp(variant+'$','i'),'').trim();
+      model=base||model?.replace(new RegExp(variant+'$','i'),'').trim();
       config.variant=variant;
     }
     if(['CHC_G1','CHC_G2'].includes(family)){
@@ -119,7 +127,8 @@
     }
     if(family==='GWS')productId=actions.querySelector('[data-gws-quote]')?.dataset.gwsQuote;
     if(family==='KEYPLC')productId=actions.querySelector('[data-keyplc-quote]')?.dataset.keyplcQuote;
-    return {family,model,productId,...config};
+    if(family==='BGF')config.variant='SKU';
+    return model||productId?{family,model,productId,...config}:null;
   }
 
   function itemSource(item) {
@@ -203,7 +212,9 @@
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
     }
     if(configurations.length!==1)return null;
-    const count=Number(configurations[0].on_hand);
+    const raw=configurations[0].on_hand;
+    if(raw==null||raw==='')return null;
+    const count=Number(raw);
     return Number.isFinite(count)&&count>=0?count:null;
   }
 
@@ -222,16 +233,30 @@
 
   function productBadges(page,family) {
     const output=[];
-    for(const actions of page.querySelectorAll('.product-model-actions,.route-actions')){
-      if(!actions.querySelector('button'))continue;
+    const selected=selectedProducts[family];
+    const selectedActions=selected&&id(selected[0])?.parentElement;
+    const actionGroups=[...page.querySelectorAll('.product-model-actions,.route-actions')];
+    if(selectedActions)actionGroups.push(selectedActions);
+    for(const actions of actionGroups){
       const row=actions.closest('.product-model-row,tr');
-      if(!row)continue;
-      const reference=productReference(row,actions,family);
-      if(!reference)continue;
+      if(!row&&actions!==selectedActions)continue;
+      const reference=row?productReference(row,actions,family):{
+        family,model:id(selected[1])?.textContent?.trim(),
+        productId:selected[2]?value(selected[2]):null,
+        variant:family==='COUPLING'?null:'SKU'
+      };
+      actions.classList.add('product-action-slots');
+      for(const button of actions.querySelectorAll(':scope > button')) {
+        const action=button.matches('.keysuite-cost-button')?'cost':
+          button.matches('.action-assembly')?'assembly':
+          button.matches('.action-quote')?'quote':
+          button.textContent.trim().toLowerCase();
+        if(['cost','curve','assembly','quote'].includes(action))button.dataset.productActionSlot=action;
+        else if(button.disabled&&/^[—–-]$/.test(action))button.dataset.productActionSlot='unavailable';
+      }
       let element=actions.querySelector(badgeQuery);
       if(!element){element=badge();actions.prepend(element)}
-      if(actions.firstElementChild!==element)actions.prepend(element);
-      output.push([element,reference]);
+      if(reference)output.push([element,reference]);
     }
     return output;
   }
@@ -241,10 +266,6 @@
     if(!page)return;
     const token=++pendingPaint;
     const gen=generation;
-    if(!allowed()){
-      page.querySelectorAll(badgeQuery).forEach(node=>paintBadge(node,null));
-      return;
-    }
     const productFamily=FAMILY[page.id];
     const entries=productFamily?productBadges(page,productFamily):[];
     if(page.id==='quotation'){
@@ -255,6 +276,10 @@
       }
     }
     if(!entries.length)return;
+    if(!allowed()){
+      for(const [element] of entries)paintBadge(element,null);
+      return;
+    }
     const families=[...new Set(entries.map(([,ref])=>ref?.family).filter(Boolean))];
     const rows=families.length?await stockData(families):[];
     if(token!==pendingPaint||gen!==generation||!page.classList.contains('active'))return;
@@ -283,26 +308,47 @@
     if(id('quickStockDialog')?.open)void loadDialog();
   }
 
+  function stockSummary(rows) {
+    const groups=new Map();
+    const quantityFields=['total','reserve','incomplete','on_hand'];
+    for(const row of rows){
+      const configs=row.configurations?.length?row.configurations:[null];
+      for(const [index,config] of configs.entries()){
+        const variant=String(config?.variant??'').trim();
+        const key=JSON.stringify([row.key||[row.family,row.model],variant||config?.id||index]);
+        if(!groups.has(key))groups.set(key,{
+          model:row.model,variant,quantities:quantityFields.map(()=>0),seen:new Set(),searchText:[]
+        });
+        const group=groups.get(key);
+        const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
+        group.searchText.push([row.model,row.family,[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
+        if(group.seen.has(config?.id??index))continue;
+        group.seen.add(config?.id??index);
+        for(const [column,field] of quantityFields.entries()){
+          const raw=config?.[field];
+          const count=raw==null||raw===''?NaN:Number(raw);
+          group.quantities[column]=group.quantities[column]!=null&&Number.isFinite(count)?group.quantities[column]+count:null;
+        }
+      }
+    }
+    return [...groups.values()];
+  }
+
   function paintDialog(rows,search='') {
     const query=search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const fragment=document.createDocumentFragment();
     const limit=150;
     let matches=0;
-    for(const row of rows){
-      for(const config of row.configurations?.length?row.configurations:[null]){
-        const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
-        const configText=[config?.variant,...dimensions].filter(Boolean).join(' · ')||'—';
-        const searchable=[row.model,row.family,configText].join(' ').toLowerCase();
-        if(!query.every(term=>searchable.includes(term)))continue;
+    for(const row of stockSummary(rows)){
+        if(!row.searchText.some(searchable=>query.every(term=>searchable.includes(term))))continue;
         if(++matches>limit)continue;
         const element=document.createElement('tr');
-        for(const [index,text] of [row.model,row.family,configText,config?.total,config?.reserve,config?.incomplete,config?.on_hand].entries()){
+        for(const [index,text] of [row.model,row.variant||'—',...row.quantities].entries()){
           const cell=element.insertCell();
           cell.textContent=text==null?'—':String(text);
-          if(index===6)cell.dataset.stockState=text==null?'unknown':Number(text)>0?'available':'zero';
+          if(index===5)cell.dataset.stockState=text==null?'unknown':Number(text)>0?'available':'zero';
         }
         fragment.append(element);
-      }
     }
     id('quickStockRows').replaceChildren(fragment);
     id('quickStockStatus').textContent=!rows.length?'Stock information is unavailable.':
@@ -361,7 +407,7 @@
       const relevant=records.some(({target,type,addedNodes})=>
         type==='attributes'?target.matches('section.page'):
           [...addedNodes].some(node=>node.nodeType===1&&
-            (node.matches('.product-model-row,.quote-item,.page-note-access,.route-actions,tr')||
+            (node.matches('.product-model-row,.quote-item,.page-note-access,.route-actions,tr,.keysuite-cost-button')||
               node.querySelector('.product-model-row,.quote-item,.page-note-access,.route-actions'))));
       if(relevant){install();schedule()}
     });
@@ -380,5 +426,5 @@
     schedule();
   }
   document.addEventListener('DOMContentLoaded',initialize,{once:true});
-  window.KeySuitePhaseStock={badge,schedule,quotationReference,findQuantity};
+  window.KeySuitePhaseStock={badge,schedule,quotationReference,findQuantity,stockData};
 })();

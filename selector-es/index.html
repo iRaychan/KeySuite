@@ -321,7 +321,9 @@ function dashboardVelocityResults(){
  const exceeded=state.results.filter(row=>row.velocityExceeded).map(row=>{
    const motor=motorChoice(row);
    return {model:(family==='HSC'?'':family+' ')+row.pump.model,pole:row.pump.pole,motor_kw:motor.kw,
-     motor_efficiency_class:motor.efficiencyClass,velocity_exceeded:true};
+     motor_efficiency_class:motor.efficiencyClass,velocity_exceeded:true,
+     stock_options:{material:materialPricingKey(),seal:sealMaterial(),
+       sealType:$('sealType').value,elastomer:$('elastomer').value}};
  });
  const first=normal||exceeded.shift();
  return first ? {...first,alternatives:(normal?esDashboardAlternatives():[]).concat(exceeded)} : null;

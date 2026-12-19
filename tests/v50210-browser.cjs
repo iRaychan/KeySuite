@@ -19,7 +19,13 @@ const stockFixtures=[
     {id:'st316',variant:'SS316',dimensions:{},total:17,reserve:3,incomplete:2,on_hand:12},
     {id:'st304',variant:'SS304',dimensions:{},total:0,reserve:0,incomplete:0,on_hand:0}]},
   {key:'ES:es20g',family:'ES',model:'ES 65-20G',configurations:[
-    {id:'stg',variant:'SS316',dimensions:{},total:5,reserve:0,incomplete:0,on_hand:5}]}
+    {id:'stg',variant:'SS316',dimensions:{},total:5,reserve:0,incomplete:0,on_hand:5}]},
+  {key:'ISO:iso-65-50-160',family:'ISO',model:'65-50-160',configurations:[
+    {id:'iso-a',variant:'CI / SS / SS / MS',dimensions:{},total:8,reserve:2,incomplete:1,on_hand:5}]},
+  {key:'ISO:iso-100-80-160',family:'ISO',model:'ISO 100-80-160',configurations:[
+    {id:'iso-b',variant:'CI / SS / SS / MS',dimensions:{},total:0,reserve:0,incomplete:0,on_hand:0}]},
+  {key:'ISO:iso-80-50-315',family:'ISO',model:'ISO 80-50-315',configurations:[
+    {id:'iso-c',variant:'SS304',dimensions:{},total:10,reserve:0,incomplete:0,on_hand:10}]}
 ];
 const common=['release-version.js','velocity-envelope.js','commercial-duty-v50116.js','customer-selection.js','quotation-description.js',
   'commercial-identity.js','es-configuration-order.js','product-family-registry-v50047.js','app.js','pricing.js','configuration-price-grid.js','pricelist.js','bfi-v42302.js','product.js'];
@@ -53,7 +59,14 @@ async function fixture(browser,root,{failure=false,phase=true}={}){
     window.KeySuiteComponents={pumpOptions:o=>o,apply:calc=>calc};
     window.stockCalls=[];
     window.KeySuiteAuth={getClient:()=>({auth:{getUser:async()=>({data:{user:{id:'fixture'}}})},
-      rpc:async(name,args)=>{window.stockCalls.push([name,args]);return {data:name==='keysuite_quick_stock_v50210'?stock:[]}}})};
+      rpc:async(name,args)=>{
+        window.stockCalls.push([name,args]);
+        if(name==='keysuite_quick_stock_v50210')return {data:stock.filter(row=>!args.p_families||args.p_families.includes(row.family))};
+        if(name==='keysuite_stock_reporting_v50205')return {data:stock.map(row=>({
+          ...row,variants:Object.fromEntries(row.configurations.filter(config=>config.total>0).map(config=>[config.variant,config.on_hand]))
+        }))};
+        return {data:[]};
+      }})};
     window.KeySuiteStockCost={lookup:()=>null,notice:()=>{}};
     window.KEYSUITE_SECURE_DATA={esProducts:models,products:[{model:'CHC 20-50'}],chcG1Products:[{model:'CHC 20-50'}],
       categories:[{id:'test',productRules:{ES:{currencies:['USD'],margin:.38,transport:0}}}],
@@ -105,12 +118,34 @@ async function selector(page,root){
   return result;
 }
 
+async function isoStockDuty(page){
+  await page.evaluate(()=>{
+    document.getElementById('ksDashFlow').value=30;
+    document.getElementById('ksDashFlowUnit').value='m3h';
+    document.getElementById('ksDashHead').value=30;
+    document.getElementById('ksDashHeadUnit').value='m';
+    KeySuiteV40201Dashboard.runSelected();
+  });
+  await page.waitForFunction(()=>/results? available/.test(document.getElementById('ksDutyStatus').textContent));
+  return page.locator('#ksV39442Results button.ks39442-model').evaluateAll(rows=>
+    Object.fromEntries(rows.map(row=>[row.querySelector('b').textContent,row.querySelector('.ks39442-stock').textContent])));
+}
+
 async function run(type){
-  const browser=await type.launch(type===chromium?{executablePath:process.env.KEYSUITE_CHROMIUM||'/usr/bin/chromium'}:{});
+  const browser=await type.launch(type===chromium?{executablePath:process.env.KEYSUITE_CHROMIUM||'/usr/bin/chromium'}:{executablePath:process.env.KEYSUITE_WEBKIT});
   try{
     if(baseline&&type===chromium){
-      const run=await fixture(browser,baseline,{phase:false});
+      const run=await fixture(browser,baseline);
       console.log('Baseline',await timings(run.page));
+      if(process.env.KEYSUITE_UI_EVIDENCE){
+        await run.page.evaluate(()=>showPage('dashboard'));
+        await selector(run.page,baseline);
+        const quantities=await isoStockDuty(run.page);
+        assert.equal(quantities['ISO 65-50-160'],'');
+        assert.equal(quantities['ISO 80-50-315'],'10');
+        await run.page.locator('#ksV39442Results').screenshot({path:path.join(process.env.KEYSUITE_UI_EVIDENCE,'dashboard-stock-before.png')});
+        console.log('Baseline dashboard stock',JSON.stringify(quantities));
+      }
       await run.context.close();
     }
     const {page,context}=await fixture(browser,candidate);
@@ -156,7 +191,7 @@ async function run(type){
     await page.locator('#productEs .phase-quick-stock-button').click();
     await page.locator('#quickStockSearch').fill('ES 65-20 SS316');
     await page.locator('#quickStockRows tr').first().waitFor();
-    assert.deepEqual((await page.locator('#quickStockRows tr').first().locator('td').allTextContents()).slice(3),['17','3','2','12']);
+    assert.deepEqual((await page.locator('#quickStockRows tr').first().locator('td').allTextContents()).slice(-4),['17','3','2','12']);
     await page.locator('#quickStockClose').click();
     assert.equal(await page.locator('#esProductSearch').inputValue(),'65-20');
     await page.locator('#esProductMaterial').selectOption('SS316');
@@ -232,6 +267,15 @@ async function run(type){
     });
     await page.waitForFunction(()=>/results? available/.test(document.getElementById('ksDutyStatus').textContent));
     assert.deepEqual(await page.locator('.ks39442-rec .ks39442-model-name b').allTextContents(),duties[2].models);
+    if(process.env.KEYSUITE_CHECK_50211_STOCK==='1'){
+      const dashboard=await isoStockDuty(page);
+      assert.equal(dashboard['ISO 65-50-160'],'5');
+      assert.equal(dashboard['ISO 100-80-160'],'0');
+      assert.equal(dashboard['ISO 80-50-315'],'—');
+      if(type===chromium&&process.env.KEYSUITE_UI_EVIDENCE)
+        await page.locator('#ksV39442Results').screenshot({path:path.join(process.env.KEYSUITE_UI_EVIDENCE,'dashboard-stock-after.png')});
+      console.log(type.name(),'Dashboard ISO exact, zero and mismatched configuration',JSON.stringify(dashboard));
+    }
     await context.close();
 
     if(type===chromium){

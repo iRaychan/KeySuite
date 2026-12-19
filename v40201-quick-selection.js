@@ -168,7 +168,8 @@ function applyDashboardStockPriority(e,data,includeColdItems=false){
     if(!model||seen.has(key))return;
     seen.add(key);
     const priced=dashboardPriceAvailable(e,item,data);
-    tagged.push({...item,price_available:priced,stock_status:priced?'hot':'cold'});
+    tagged.push({...item,price_available:priced,stock_status:priced?'hot':'cold',
+      stockReference:quickStockReference(e,item,data)});
   });
   const hot=tagged.filter(x=>x.price_available),visible=includeColdItems||!hot.length?tagged:hot;
   for (const candidate of tagged) if (candidate.velocity_exceeded && !visible.includes(candidate)) visible.push(candidate);
@@ -551,31 +552,58 @@ function runSelected(){if(!canQuick()||state.currentEntry)return;
   }
 if(!api()?.state?.coreReady){pendingCheckCustomer=cid;renderBrandState();const st=$('ksDutyStatus');if(st)st.textContent='Loading brand settings before checking pumps…';return}if(!state.prefLoaded){pendingCheckCustomer=cid;loadPreference();return}syncChecks();const selected=selectedEntries(),flow=$('ksDashFlow'),head=$('ksDashHead'),fu=$('ksDashFlowUnit'),hu=$('ksDashHeadUnit'),status=$('ksDutyStatus'),host=$('ksV39442Results');cancelPending();state.results={};state.responded={};if(host)host.innerHTML='';const q=flowToM3h(flow?.value,fu?.value||'m3h'),h=headToM(head?.value,hu?.value||'m');if(!(q>0&&h>0)){if(status)status.textContent='Enter Flow and Head.';return}if(!selected.length){if(status)status.textContent=customerPriceScope().entries.length?'Select at least one allowed Brand / Series.':cid?'No pump series is permitted for this customer and account.':'No pump series is assigned to this account.';return}syncEnhancedChecks();syncColdItemCheck();const req={requestId:944000000+(++state.requestId),flowM3h:q,headM:h,rawFlow:Number(flow?.value),rawHead:Number(head?.value),rawFlowText:String(flow?.value??'').trim(),rawHeadText:String(head?.value??'').trim(),flowUnit:fu?.value||'m3h',headUnit:hu?.value||'m',entries:selected.map(e=>e.key),enhancedKeys:[...state.enhancedKeys],includeColdItems:state.includeColdItems};state.pending=req;state.queue=[...selected];if(status)status.textContent='Checking selected pump series…';void processNext(req);void refreshStockAvailability()}
 
-let quickStockRows=new Map(),quickStockRequest=0;
-const stockIdentity=(family,model)=>family+'\u0000'+upper(model);
-async function refreshStockAvailability(){
-  const token=++quickStockRequest,client=window.KeySuiteAuth?.getClient?.();
-  quickStockRows.clear();
+let quickStockRows=[],quickStockRequest=0;
+const quickStockReferences=new WeakMap();
+function quickStockFamily(entry){
+  const group=normalizeGroup(entry.productGroup||entry.family);
+  const family=entryFamily(entry);
+  return family==='CHC'?(group==='CHC_G1'?'CHC_G1':'CHC_G2'):upper(family);
+}
+function quickStockReference(entry,item,selection){
+  const family=quickStockFamily(entry);
+  const model=item.base_model||item.model;
+  const material=item.stock_options?.material||selectedMaterial(item)||selectedMaterial(selection);
+  const phase=item.motor_phase||selection.motor_phase;
+  const type=item.stock_options?.sealType||item.keysuite_seal_type||selection.keysuite_seal_type;
+  const productId=item.stock_product_id||item.es_product_id||item.iso_product_id||
+    item.hsc_product_id||item.product_id;
+  let variant=item.stock_variant||material;
+  if(family==='BFI'){
+    if(!phase)return null;
+    const materialFamily=/^(?:BFIN|SS316)\b/i.test(material||model||'')?'BFIN':'BFI';
+    variant=materialFamily+':'+phase;
+  }else if(family==='CHC_G1'||family==='CHC_G2'){
+    variant=({'SS304 (Cast Iron Connection)':'CHC',SS304:'CHCS',SS316:'CHCN'})[material]||variant;
+  }else if(family==='BGF')variant='SKU';
+  else if(['ISO','SO','ES','HSC'].includes(family)){
+    if(!variant)return null;
+    variant=window.KeySuiteESConfigurationOrder?.pricingKey(variant,type)||variant;
+  }
+  return {family,model,productId,material,variant,phase,type,
+    seal:item.stock_options?.seal||item.keysuite_seal||selection.keysuite_seal,
+    elastomer:item.stock_options?.elastomer||item.keysuite_elastomer||selection.keysuite_elastomer,
+    connection:item.keysuite_connection_type||selection.keysuite_connection_type,
+    floatSwitch:item.float_switch??selection.float_switch};
+}
+function paintQuickStock(){
   $('ksV39442Results')?.querySelectorAll('[data-stock-identity]').forEach(updateStockCell);
-  if(!client||window.KeySuitePermissions?.level('view_stock')==='none')return;
-  try{
-    const {data,error}=await client.rpc('keysuite_stock_reporting_v50205',{p_report:'availability'});
-    if(token!==quickStockRequest||error||!Array.isArray(data))return;
-    for(const row of data){
-      const key=stockIdentity(row.family,row.model);
-      quickStockRows.set(key,quickStockRows.has(key)?null:row);
-    }
-    $('ksV39442Results')?.querySelectorAll('[data-stock-identity]').forEach(updateStockCell);
-  }catch(error){console.warn('Quick Selection stock is unavailable.',error);}
+}
+async function refreshStockAvailability(){
+  const token=++quickStockRequest,session=window.KEYSUITE_SECURE_DATA;
+  quickStockRows=[];
+  paintQuickStock();
+  const families=[...new Set(selectedEntries().map(quickStockFamily))].filter(Boolean);
+  if(!session||!families.length)return;
+  const rows=await window.KeySuitePhaseStock?.stockData?.(families);
+  if(token!==quickStockRequest||session!==window.KEYSUITE_SECURE_DATA)return;
+  quickStockRows=rows||[];
+  paintQuickStock();
 }
 function updateStockCell(cell){
-  const row=quickStockRows.get(stockIdentity(cell.dataset.stockFamily,cell.dataset.stockIdentity));
-  const quantities=Object.entries(row?.variants||{});
-  const matched=quantities.filter(([variant])=>
-    (!cell.dataset.stockPhase||variant.toUpperCase().endsWith(':'+cell.dataset.stockPhase))&&
-    (!cell.dataset.stockVariant||upper(variant)===upper(cell.dataset.stockVariant)));
-  const quantity=row?matched.reduce((sum,[,n])=>sum+Number(n),0):null;
-  cell.textContent=quantity==null?'':String(quantity);
+  const quantity=window.KeySuitePhaseStock?.findQuantity?.(quickStockRows,quickStockReferences.get(cell));
+  cell.textContent=quantity==null?'—':String(quantity);
+  cell.setAttribute('aria-label',quantity==null?'On Hand unavailable':quantity+' On Hand');
+  cell.classList.toggle('ks-stock-unknown',quantity==null);
   cell.classList.toggle('ks-stock-available',quantity>0);
   cell.classList.toggle('ks-stock-zero',quantity===0);
 }
@@ -585,19 +613,20 @@ function quickModelLabel(e,data,enhanced){
   return shown.replace(/[TE]+$/i,'')+(upper(data?.motor_phase)==='3PH'||enhanced||/[TE]$/i.test(data?.model||'')?'T':'');
 }
 function quickStockCell(e,data){
-  const group=normalizeGroup(e.productGroup||e.family),family=group==='CHC'?'CHC_G2':group;
-  const raw=data?.base_model||data?.model||'';
-  const phase=family==='BFI'?upper(data?.motor_phase||(/[TE]$/i.test(data?.model||'')?'3Ph':'')):'';
-  const model=family==='BFI'?raw.replace(/^BFIN\b/i,'BFI').replace(/[TE]+$/i,''):raw;
   const cell=document.createElement('span');cell.className='ks39442-stock';
-  Object.assign(cell.dataset,{stockFamily:family,stockIdentity:model,stockPhase:phase,
-    stockVariant:family==='BFI'&&data?.material_variant&&phase?data.material_variant+':'+phase:data?.stock_variant||''});
-  if(family!=='BFI'||phase)updateStockCell(cell);else delete cell.dataset.stockIdentity;
+  cell.dataset.stockIdentity='';
+  quickStockReferences.set(cell,data.stockReference||quickStockReference(e,data,data));
+  updateStockCell(cell);
   return cell;
 }
-window.addEventListener('KEYSUITE_STOCK_REFRESHED',()=>{if($('ksV39442Results')?.querySelector('[data-stock-identity]'))void refreshStockAvailability();});
-window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>{++quickStockRequest;quickStockRows.clear();$('ksV39442Results')?.querySelectorAll('[data-stock-identity]').forEach(updateStockCell);});
-window.addEventListener('keysuite-permissions-changed',()=>{if($('ksV39442Results')?.querySelector('[data-stock-identity]'))void refreshStockAvailability();});
+function refreshVisibleQuickStock(){
+  ++quickStockRequest;
+  quickStockRows=[];
+  paintQuickStock();
+  if($('ksV39442Results')?.querySelector('[data-stock-identity]'))queueMicrotask(()=>void refreshStockAvailability());
+}
+for(const event of ['KEYSUITE_STOCK_REFRESHED','KEYSUITE_AUTH_CONTEXT_READY','KEYSUITE_AUTH_CONTEXT_CLEARED','keysuite-permissions-changed'])
+  window.addEventListener(event,refreshVisibleQuickStock);
 function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(quickModelLabel(e,data,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}${data?.velocity_exceeded?'<span class="ks405-enhanced-tag">Velocity exceeded</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.firstElementChild.after(quickStockCell(e,data));b.onclick=()=>openCurve(e,data);return b}
 function renderResults(final=false){const host=$('ksV39442Results'),status=$('ksDutyStatus');if(!host)return;host.innerHTML='';const selected=selectedEntries(),available=customerPriceScope().entries;let shown=0;selected.forEach(e=>{const r=state.results[e.key];if(!r?.suitable||!r.data)return;shown++;const series=visibleSeriesLabel(e,available),isEnhanced=enhancedEligible(e)&&!!r.data.enhanced,seriesLabel=`${e.brand.brand_name} · ${series}${isEnhanced?' · Enhanced':''}`,sec=document.createElement('section');sec.className='ks39442-series';sec.innerHTML=`<button class="ks39442-series-head" type="button">${esc(seriesLabel)} ▼</button><div class="ks39442-series-body"><div class="ks39442-columns"><span>Pump Model</span><span class="ks39442-stock">Stock</span><span>Motor kW</span><span>Pole</span><span>Eff</span></div><div class="ks39442-section">Most Suitable</div><div class="ks39442-rec"></div><div class="ks39442-section">Alternative Models</div><div class="ks39442-alt"></div></div>`;const body=sec.querySelector('.ks39442-series-body'),head=sec.querySelector('.ks39442-series-head');head.onclick=()=>{body.hidden=!body.hidden;head.textContent=`${seriesLabel}${body.hidden?' ▸':' ▼'}`};const defaultEff=effClass(r.data,(normalizeGroup(e.productGroup)==='CHC_G1'||e.family==='BFI')?'IE2':'IE3');const entries=[r.data,...(r.data.alternatives||[])], normal=entries.filter(item=>!item.velocity_exceeded), exceeded=entries.filter(item=>item.velocity_exceeded);
 if(normal.length){
