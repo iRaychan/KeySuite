@@ -343,6 +343,7 @@ body.product-frame main{display:block;max-width:none;padding:8px}body.product-fr
 </main>
 <script src="../supabase/functions/shared-bfi/bfi-data.js?v=42314"></script>
 <script src="../supabase/functions/shared-bfi/bfi-selector-core.js?v=42510"></script>
+<script src="../quick-curve-window.js?v=50212"></script>
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
 <script>
 const DB=globalThis.KeySuiteBFIData;if(!DB)throw new Error('KeySuite canonical BFI data failed to load.');
@@ -1869,6 +1870,33 @@ alternatives.innerHTML='';
    return {model:a.model,base_model:a.model,motor_phase:phase,motor_kw:a.motor_kw,motor_hp:a.motor_hp,pole:2,efficiency:a.eff,speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:a.rpm,frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,operating_speed_rpm:enhanced?Number(a.operatingRpm||0):a.rpm,operating_frequency_hz:enhanced?Number(a.operatingHz||0):50,enhanced,enhanced_curve:enhanced,max_speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:undefined,max_frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:undefined,stock_status:a._keysuiteColdItem?'cold':'hot',price_available:a._keysuiteColdItem!==true,torque_exceeded:false};
   });
  }
+ function verifiedQuickBfiResults(q,h){
+  const {bfiHead,shortfall}=window.KeySuiteQuickCurveWindow,core=KEYSUITE_BFI_CORE;
+  const verified=model=>/^BFI (1|2|4)(?:-|$)/i.test(String(model));
+  const rows=[];
+  for(const model of DB.models){
+   if(!verified(model.model))continue;
+   const curve=DB.curves[model.series]||DB.curves[String(model.series).replace(/\D/g,'')];
+   const deficit=shortfall(h,bfiHead(core,curve,model,q,1));
+   if(deficit===null)continue;
+   const candidate=core.evaluateModel(DB,model,q,h,50);
+   if(candidate)rows.push({...candidate,head_shortfall_pct:deficit});
+  }
+  rows.sort((a,b)=>Number(a.head_shortfall_pct>1e-9)-Number(b.head_shortfall_pct>1e-9)||
+    core.mostSuitableCompare(a,b,q));
+  const options=liveOptions();
+  const payload=rows.map(row=>{
+   const phases=row.phases||['3Ph'];
+   const phase=phases.includes(motorPhase.value)?motorPhase.value:phases.includes('3Ph')?'3Ph':phases[0];
+   return {...options,model:row.model,base_model:row.model,motor_phase:phase,motor_kw:row.motor_kw,motor_hp:row.motor_hp,
+     motor_efficiency_class:motorEff.value,pole:2,speed_rpm:row.rpm,frequency_hz:50,efficiency:row.eff,
+     head_shortfall_pct:row.head_shortfall_pct};
+  });
+  const current=currentSelection();
+  const legacy=[current,...keychcDashboardAlternatives()].filter(row=>row&&!verified(row.model));
+  const all=[...payload,...legacy].sort((a,b)=>Number(a.head_shortfall_pct>1e-9)-Number(b.head_shortfall_pct>1e-9));
+  return all.length?{...all[0],verified_curve_window:true,alternatives:all.slice(1)}:null;
+ }
  function currentSelection(){
   try{
    if(!selectionState?.models?.length)return null;
@@ -1892,8 +1920,8 @@ alternatives.innerHTML='';
    const quick=msg.quickSelection===true,rawFlow=quick&&Number.isFinite(Number(msg.rawFlow))?Number(msg.rawFlow):Number(msg.flowM3h||0),rawHead=quick&&Number.isFinite(Number(msg.rawHead))?Number(msg.rawHead):Number(msg.headM||0),rawFlowText=quick&&msg.rawFlowText!=null?String(msg.rawFlowText):String(rawFlow),rawHeadText=quick&&msg.rawHeadText!=null?String(msg.rawHeadText):String(rawHead);
    flowInput.value=rawFlowText;headInput.value=rawHeadText;flowUnitInput.value=quick&&msg.flowUnit?msg.flowUnit:'m3h';headUnitInput.value=quick&&msg.headUnit?msg.headUnit:'m';
    if(enhancedMode)enhancedMode.checked=enhanced;updateEnhancedModeUI();speedUnit.value='hz';speedInput.value=enhanced?String(KEYSUITE_ENHANCED_MAX_HZ):'50';if(enhanced)hzHidden.value=String(KEYSUITE_ENHANCED_MAX_HZ);else updateSpeedConversion();run();if(selectionState?.models?.length){selectionState.quickSelection=quick;renderSelected();}
-   if(msg.type==='KEYSUITE_DASHBOARD_OPEN_MODEL'){let opened=false;if(msg.model){const wanted=String(msg.model).toLowerCase();let idx=selectionState.models.findIndex(x=>String(x.model).toLowerCase()===wanted);if(idx<0){const wm=DB.models.find(x=>String(x.model).toLowerCase()===wanted),alt=wm&&keychcAlternativeMaxCandidate(wm);if(alt){selectionState.models.push(alt);idx=selectionState.models.length-1}}if(idx>=0){selectionState.selectedIndex=idx;renderAlternatives();renderSelected();opened=true;}}window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_MODEL_OPENED',requestId:msg.requestId,family:'BFI',model:String(msg.model||''),opened},'*');}
-   if(msg.type==='KEYSUITE_DASHBOARD_SELECT'){const data=currentSelection();if(data)data.alternatives=keychcDashboardAlternatives();window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_RESULT',requestId:msg.requestId,family:'BFI',suitable:!!data,data},'*');}return;
+   if(msg.type==='KEYSUITE_DASHBOARD_OPEN_MODEL'){let opened=false;if(msg.model){const wanted=String(msg.model).toLowerCase();let idx=selectionState.models.findIndex(x=>String(x.model).toLowerCase()===wanted);if(idx<0){const wm=DB.models.find(x=>String(x.model).toLowerCase()===wanted),alt=wm&&(req.verifiedCurveWindow?KEYSUITE_BFI_CORE.evaluateModel(DB,wm,flowToM3h(rawFlow,flowUnitInput.value),headToM(rawHead,headUnitInput.value),50):keychcAlternativeMaxCandidate(wm));if(alt){if(!selectionState.q)Object.assign(selectionState,{q:flowToM3h(rawFlow,flowUnitInput.value),h:headToM(rawHead,headUnitInput.value),rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit:flowUnitInput.value,headUnit:headUnitInput.value,quickSelection:quick});selectionState.models.push(alt);idx=selectionState.models.length-1}}if(idx>=0){selectionState.selectedIndex=idx;renderAlternatives();renderSelected();opened=true;}}window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_MODEL_OPENED',requestId:msg.requestId,family:'BFI',model:String(msg.model||''),opened},'*');}
+   if(msg.type==='KEYSUITE_DASHBOARD_SELECT'){const data=quick&&!enhanced?verifiedQuickBfiResults(flowToM3h(rawFlow,flowUnitInput.value),headToM(rawHead,headUnitInput.value)):currentSelection();if(data&&!data.verified_curve_window)data.alternatives=keychcDashboardAlternatives();window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_RESULT',requestId:msg.requestId,family:'BFI',suitable:!!data,data},'*');}return;
   }
   if(msg.type==='KEYSUITE_PRODUCT_DUTY'){if(productFrame)applyProductDuty(msg.flowM3h,msg.headM,{flowUnit:'m3h',headUnit:'m'});return;}
   if(msg.type==='KEYSUITE_PRODUCT_ACTION'){if(!productFrame)return;if(msg.action==='export')setTimeout(()=>exportPDF(),60);else if(msg.action==='assembly')send('assembly');else if(msg.action==='quotation')send('quotation');return;}

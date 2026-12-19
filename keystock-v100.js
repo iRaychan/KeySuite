@@ -4,6 +4,8 @@
   const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const uid=()=>crypto.randomUUID(), sort=(a,b)=>(a.sort_order-b.sort_order)||String(a.id).localeCompare(String(b.id));
   let state=null, tab='check', selected='', family='', query='', location='', busy=false, request=0, entryId=uid(), correction=null;
+  let stockCodes=null, codeEditing=false, codeSeries=null, codeQuery='';
+  const codeDraft=new Map();
   const pages={
     check:['Stock Check','M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'],
     missing:['Missing Parts','M12 3l9 5v8l-9 5-9-5V8l9-5Zm0 5v5m0 3v.1'],
@@ -14,6 +16,7 @@
     receive:['Add Stock','M4 7l8-4 8 4v10l-8 4-8-4V7zm0 0 8 4 8-4m-8 4v10'],
     dropdowns:['Dropdown Management','M3 4h18v3l-7 7v6l-4-2v-4L3 7z'],
     references:['Supplier & Location','M4 5h16v14H4z'],
+    codes:['Stock Code','M3 7h18M3 12h18M3 17h18'],
     summary:['Stock Summary','M4 19h16M7 16v-4m5 4V8m5 8V4']
   };
   const navIcon=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"></path></svg>`;
@@ -143,6 +146,7 @@
   const scrollRoot=()=>document.querySelector('main');
   function moveTo(next,key) {
     if (next===tab && (!key || key===selected)) return;
+    if(!approveLeavingCodes())return;
     if(next==='check')checkWorkflow=true;
     movementDraft=null;
     trail.push({tab,selected,family,query,location,status,scroll:scrollRoot()?.scrollTop||0,y:window.scrollY});
@@ -162,6 +166,7 @@
     window.scrollTo(0,0);
   }
   function back() {
+    if(!approveLeavingCodes())return true;
     const prev=trail.pop();
     if(!prev)return false;
     ({tab,selected,family,query,location,status}=prev);
@@ -362,10 +367,11 @@
         tab='summary';render();message('KeyStock · Stock Summary');
         return true;
       }
-      const [data]=await Promise.all([rpc('state'),catalogueOrder?.refresh()]);
+      const [data,,codes]=await Promise.all([rpc('state'),catalogueOrder?.refresh(),fetchStockCodes().catch(()=>null)]);
       if(token!==request)return false;
       if(!data?.permissions)throw Error('The KeyStock V1.01 database migration is required.');
       state=data;
+      stockCodes=codes;
       if(restoredPreferenceKey!==statusPreferenceKey()){
         restoredPreferenceKey=statusPreferenceKey();
         timeFramePreference('stockMovementTime',movementFilter,true);
@@ -409,7 +415,87 @@
     }
   }
   function filters(withModel=false){return `<div class="stock-tools"><label>Product Family<select id="stockFamily"><option value="">All families</option>${orderSeries([...new Set(items().map(i=>i.family))].sort(natural.compare)).map(f=>`<option ${family===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label><label>Search model / brand<input id="stockQuery" value="${esc(query)}" placeholder="Search catalogue"></label>${withModel?`<label>Model / Item<select id="stockModel"><option value="">Select a model</option>${filtered().map(i=>`<option value="${esc(i.key)}" ${i.key===selected?'selected':''}>${esc(i.model)}</option>`).join('')}</select></label>`:''}</div>`;}
-  const filtered=()=>items().filter(i=>(!family||i.family===family)&&(!query||[i.brand,i.family,i.model].join(' ').toLowerCase().includes(query.toLowerCase())));
+  const filtered=()=>items().filter(i=>(!family||i.family===family)&&(!query||[i.brand,i.family,i.model,stockCodes?.[i.key]].join(' ').toLowerCase().includes(query.toLowerCase())));
+  async function fetchStockCodes(changes=null){
+    const context=authContext,client=window.KeySuiteAuth?.getClient?.();
+    if(!client||!canViewStock())return null;
+    const {data,error}=await client.rpc('keysuite_stock_codes_v50212',{p_changes:changes});
+    if(context!==authContext)return null;
+    if(error)throw error;
+    return data;
+  }
+  function approveLeavingCodes(){
+    if(tab!=='codes')return true;
+    if(busy)return false;
+    if(codeDraft.size&&!window.confirm('Discard unsaved Stock Code changes?'))return false;
+    codeDraft.clear();codeEditing=false;
+    return true;
+  }
+  const codeRows=()=>items().filter(i=>codeSeries===null||codeSeries.has(i.family));
+  const codeValue=i=>codeDraft.get(i.key)??stockCodes?.[i.key]??'';
+  function codeCounts(){
+    const rows=codeRows(),assigned=rows.filter(i=>codeValue(i).trim()).length;
+    return `Total Models ${rows.length} · Assigned ${assigned} · Unassigned ${rows.length-assigned}`;
+  }
+  function stockCodeTable(){
+    const needle=codeQuery.trim().toLowerCase(),sections=new Map();
+    for(const i of codeRows()){
+      if(needle&&![i.model,codeValue(i)].some(v=>v.toLowerCase().includes(needle)))continue;
+      if(!sections.has(i.family))sections.set(i.family,[]);
+      sections.get(i.family).push(i);
+    }
+    return [...sections].map(([series,models])=>`<section><h3>${esc(series)}</h3>
+      <table class="pricelist-table"><thead><tr><th scope="col">Model</th><th scope="col">Stock Code</th></tr></thead><tbody>
+      ${models.map(i=>`<tr><th scope="row">${esc(i.model)}</th><td>
+        ${codeEditing?`<input aria-label="Stock Code for ${esc(i.model)}" maxlength="120" data-code-key="${esc(i.key)}" value="${esc(codeValue(i))}">`:esc(codeValue(i))}
+      </td></tr>`).join('')}</tbody></table></section>`).join('')||'<p>No matching models.</p>';
+  }
+  function stockCodePage(){
+    if(stockCodes===null)return '<h2>Stock Code</h2><p>Stock Code storage is unavailable. Refresh to retry or verify the V5.02.12 migration.</p>';
+    const series=orderSeries([...new Set(items().map(i=>i.family))]);
+    return `<h2>Stock Code</h2><div class="stock-tools">
+      <label><input type="checkbox" id="stockCodeAll" ${codeSeries===null?'checked':''}> All Series</label>
+      <label>Series<select id="stockCodeSeries" multiple size="5">${series.map(s=>`<option ${codeSeries?.has(s)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+      <label>Search by Model or Stock Code<input type="search" id="stockCodeQuery" value="${esc(codeQuery)}"></label>
+      </div><p id="stockCodeCounts">${codeCounts()}</p>
+      ${canDropdowns()?(codeEditing?`<button class="btn" id="stockCodeSave" ${codeDraft.size?'':'disabled'}>Save All</button>`:
+        '<button class="btn secondary" id="stockCodeUnlock">Hold 3 seconds to Edit</button>'):''}
+      <div id="stockCodeTable">${stockCodeTable()}</div>`;
+  }
+  function bindStockCodes(){
+    if(!$('stockCodeAll'))return;
+    const changeSeries=next=>{if(approveLeavingCodes())codeSeries=next;render();};
+    $('stockCodeAll').onchange=e=>changeSeries(e.target.checked?null:new Set());
+    $('stockCodeSeries').onchange=e=>changeSeries(new Set([...e.target.selectedOptions].map(o=>o.value)));
+    const table=$('stockCodeTable');
+    $('stockCodeQuery').oninput=e=>{codeQuery=e.target.value;table.innerHTML=stockCodeTable();};
+    const unlock=$('stockCodeUnlock');
+    if(unlock)hold(unlock,3,()=>{if(canDropdowns()){codeEditing=true;render();}});
+    const button=$('stockCodeSave');
+    if(!button)return;
+    table.oninput=e=>{
+      const key=e.target.dataset.codeKey;
+      if(!key)return;
+      const next=e.target.value.trim();
+      if(next===(stockCodes[key]||''))codeDraft.delete(key);
+      else codeDraft.set(key,next);
+      $('stockCodeCounts').textContent=codeCounts();
+      button.disabled=!codeDraft.size;
+    };
+    button.onclick=async()=>{
+      if(busy||!canDropdowns()||!codeDraft.size)return;
+      busy=true;
+      const context=authContext;
+      for(const control of $('stockContent').querySelectorAll('button,input,select'))control.disabled=true;
+      try {
+        const saved=await fetchStockCodes(Object.fromEntries(codeDraft));
+        if(context!==authContext||!saved)return;
+        stockCodes=saved;codeDraft.clear();codeEditing=false;render();message('Stock Codes saved.');
+      } catch(error) {
+        if(context===authContext){render();message(error.message,true);}
+      } finally {busy=false;}
+    };
+  }
   function bindFilters(){if($('stockFamily'))$('stockFamily').onchange=e=>{family=e.target.value;render();};if($('stockQuery'))$('stockQuery').onchange=e=>{query=e.target.value;render();};if($('stockModel'))$('stockModel').onchange=e=>{selected=e.target.value;correction=null;entryId=uid();render();};}
   const optionLabel=value=>(Array.isArray(value)?value:[value]).map(id=>state.options.find(o=>o.id===id)?.label||'').filter(Boolean).join(', ')||'—';
   function configurationPrefix(config){
@@ -852,7 +938,8 @@
       <thead><tr>${headings(['Configuration','','',...metrics,''])}</tr></thead>
       ${rows.join('')||'<tbody><tr><td colspan="9">No stock matches these filters.</td></tr></tbody>'}
       </table></div>`;
-    return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(model.model)}</h2></div>
+    const code=stockCodes?.[model.key];
+    return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(model.model)}${code?` (${esc(code)})`:''}</h2></div>
       <div class="stock-detail-metrics">${[['Total',formatQty(modelStock.total)],['Reserve',ledger()?formatQty(modelStock.reserved):'—'],['Not Complete',stockV105()?formatQty(modelStock.incomplete):'—'],['On Hand',formatQty(modelStock.available)]].map(([label,value],i)=>
         `<div><b>${label}</b>${i===1||i===2?`<button class="stock-link" data-stock-metric="${i}">${value}<span class="stock-sr"> View ${label} details</span></button>`:`<strong>${value}</strong>`}</div>`).join('')}</div>
       <p id="stockMetricStatus" class="stock-metrics-note" role="status" hidden></p>
@@ -2931,7 +3018,7 @@
     }
     if(!editMode)edit.cancelStockHold?.();
     const canEditMovements=[...Object.values(movementEditPermission),...Object.values(spareEditPermission)].some(ledgerCap);
-    edit.hidden=tab==='history'||!canViewStock()||(!editMode&&(tab==='references'?!(caps('manage_stock_locations')||caps('manage_stock_suppliers')):tab==='detail'?!(mayEdit()||ledgerCap('delete_stock_batch')||ledgerCap('edit_stock_batch')):tab==='dropdowns'?!canDropdowns():!(mayEdit()||canEditMovements)));
+    edit.hidden=tab==='codes'||tab==='history'||!canViewStock()||(!editMode&&(tab==='references'?!(caps('manage_stock_locations')||caps('manage_stock_suppliers')):tab==='detail'?!(mayEdit()||ledgerCap('delete_stock_batch')||ledgerCap('edit_stock_batch')):tab==='dropdowns'?!canDropdowns():!(mayEdit()||canEditMovements)));
   }
   function render() {
     if(!state)return;
@@ -2958,6 +3045,7 @@
     });
     let body;
     if(tab==='references')body=referencePage();
+    else if(tab==='codes')body=stockCodePage();
     else if(tab==='check')body=stockCheck();
     else if(tab==='detail')body=stockDetail();
     else if(tab==='missing')body=missingParts();
@@ -2977,6 +3065,7 @@
     bindPanelPreferences();
     $('stockContent').querySelectorAll('[data-stock-tool]').forEach(b=>b.onclick=()=>moveTo(b.dataset.stockTool));
     if(tab==='references')bindReferencePage();
+    else if(tab==='codes')bindStockCodes();
     else if(tab==='check')bindStockCheck();
     else if(tab==='detail')bindStockDetail();
     else if(tab==='history')bindStockHistory();
@@ -3049,7 +3138,7 @@
     $('keyAiNavButton')?.before(nav);
     const refreshVisibility=()=>{nav.hidden=!canViewStock()&&!canSummary();};
     refreshVisibility();
-    $('stockRefresh').onclick=()=>{clearSharedDispatch();actionContext=null;movementDraft=null;load();};
+    $('stockRefresh').onclick=()=>{if(!approveLeavingCodes())return;clearSharedDispatch();actionContext=null;movementDraft=null;load();};
     window.addEventListener('KEYSUITE_PAGE_CHANGED',e=>{
       if(e.detail?.page!=='keyStock'){clearSharedDispatch();checkWorkflow=false;actionContext=null;movementDraft=null;return;}
       if(tab==='detail')back();
@@ -3061,6 +3150,7 @@
     window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>{
       refreshVisibility();
       ++authContext;++request;
+      stockCodes=null;codeDraft.clear();codeEditing=false;codeSeries=null;codeQuery='';
       state=null;selected='';family='';query='';location='';status=stockStatusPreference();tab='check';trail.length=0;batchEdit=null;
       expanded.clear();expandedConfigurations.clear();editMode=false;editKey='';correction=null;entryId=uid();
       stockFilter=emptyStockFilter();
@@ -3083,12 +3173,13 @@
     });
     window.addEventListener('keysuite-permissions-changed',()=>{
       refreshVisibility();
-      state=null;editMode=false;editKey='';optionDraft=null;linkDraft=null;++request;clearSharedDispatch();actionContext=null;movementDraft=null;
+      state=null;stockCodes=null;codeDraft.clear();codeEditing=false;++authContext;editMode=false;editKey='';optionDraft=null;linkDraft=null;++request;clearSharedDispatch();actionContext=null;movementDraft=null;
       clearStockView();
       if($('keyStock').classList.contains('active'))load();
     });
   }
-  window.KeyStock={version:'1.05',refresh:()=>{clearSharedDispatch();actionContext=null;movementDraft=null;return load();},back,resetTab:()=>{tab='check';checkWorkflow=true;clearSharedDispatch();correction=null;actionContext=null;entryId=uid();render();},stockRows:()=>state?stockRows():[],resolve:(s,d)=>state?resolve(s,d):null};
+  window.addEventListener('beforeunload',event=>{if(codeDraft.size){event.preventDefault();event.returnValue='';}});
+  window.KeyStock={version:'1.05',fetchStockCodes,approveLeavingCodes,refresh:()=>{if(!approveLeavingCodes())return;clearSharedDispatch();actionContext=null;movementDraft=null;return load();},back,resetTab:()=>{if(!approveLeavingCodes())return;tab='check';checkWorkflow=true;clearSharedDispatch();correction=null;actionContext=null;entryId=uid();render();},stockRows:()=>state?stockRows():[],resolve:(s,d)=>state?resolve(s,d):null};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
 

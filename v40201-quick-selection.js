@@ -164,14 +164,14 @@ function applyDashboardStockPriority(e,data,includeColdItems=false){
   const all=[data,...(Array.isArray(data.alternatives)?data.alternatives:[])],seen=new Set(),tagged=[];
   all.forEach(item=>{
     const model=priceModelKey(item?.base_model||item?.model,e?.family);
-    const key=[model,selectedMaterial(item)||selectedMaterial(data),item?.motor_phase??data.motor_phase,item?.float_switch??data.float_switch].join('|');
+    const key=[model,selectedMaterial(item)||selectedMaterial(data),item?.motor_phase??data.motor_phase,item?.float_switch??data.float_switch,data.verified_curve_window?item.pole:''].join('|');
     if(!model||seen.has(key))return;
     seen.add(key);
     const priced=dashboardPriceAvailable(e,item,data);
-    tagged.push({...item,price_available:priced,stock_status:priced?'hot':'cold',
+    tagged.push({...item,verified_curve_window:!!data.verified_curve_window,price_available:priced,stock_status:priced?'hot':'cold',
       stockReference:quickStockReference(e,item,data)});
   });
-  const hot=tagged.filter(x=>x.price_available),visible=includeColdItems||!hot.length?tagged:hot;
+  const hot=tagged.filter(x=>x.price_available),visible=data.verified_curve_window||includeColdItems||!hot.length?tagged:hot;
   for (const candidate of tagged) if (candidate.velocity_exceeded && !visible.includes(candidate)) visible.push(candidate);
   visible.sort((a,b)=>Number(!!a.velocity_exceeded)-Number(!!b.velocity_exceeded));
   if(!visible.length)return null;
@@ -536,7 +536,7 @@ async function processNext(request) {
     if (state.pending !== request) return;
     const data = response.suitable ? applyDashboardStockPriority(entry,response.data,request.includeColdItems) : null;
     state.responded[entry.key] = true;
-    state.results[entry.key] = {suitable:!!data,data,error:response.error};
+    state.results[entry.key] = {suitable:!!data,data,error:response.error,dualCondition:Number(response.data?.dual_condition_count)||0};
     renderResults(false);
   }
   state.currentEntry = null;
@@ -627,14 +627,24 @@ function refreshVisibleQuickStock(){
 }
 for(const event of ['KEYSUITE_STOCK_REFRESHED','KEYSUITE_AUTH_CONTEXT_READY','KEYSUITE_AUTH_CONTEXT_CLEARED','keysuite-permissions-changed'])
   window.addEventListener(event,refreshVisibleQuickStock);
-function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(quickModelLabel(e,data,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}${data?.velocity_exceeded?'<span class="ks405-enhanced-tag">Velocity exceeded</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.firstElementChild.after(quickStockCell(e,data));b.onclick=()=>openCurve(e,data);return b}
-function renderResults(final=false){const host=$('ksV39442Results'),status=$('ksDutyStatus');if(!host)return;host.innerHTML='';const selected=selectedEntries(),available=customerPriceScope().entries;let shown=0;selected.forEach(e=>{const r=state.results[e.key];if(!r?.suitable||!r.data)return;shown++;const series=visibleSeriesLabel(e,available),isEnhanced=enhancedEligible(e)&&!!r.data.enhanced,seriesLabel=`${e.brand.brand_name} · ${series}${isEnhanced?' · Enhanced':''}`,sec=document.createElement('section');sec.className='ks39442-series';sec.innerHTML=`<button class="ks39442-series-head" type="button">${esc(seriesLabel)} ▼</button><div class="ks39442-series-body"><div class="ks39442-columns"><span>Pump Model</span><span class="ks39442-stock">Stock</span><span>Motor kW</span><span>Pole</span><span>Eff</span></div><div class="ks39442-section">Most Suitable</div><div class="ks39442-rec"></div><div class="ks39442-section">Alternative Models</div><div class="ks39442-alt"></div></div>`;const body=sec.querySelector('.ks39442-series-body'),head=sec.querySelector('.ks39442-series-head');head.onclick=()=>{body.hidden=!body.hidden;head.textContent=`${seriesLabel}${body.hidden?' ▸':' ▼'}`};const defaultEff=effClass(r.data,(normalizeGroup(e.productGroup)==='CHC_G1'||e.family==='BFI')?'IE2':'IE3');const entries=[r.data,...(r.data.alternatives||[])], normal=entries.filter(item=>!item.velocity_exceeded), exceeded=entries.filter(item=>item.velocity_exceeded);
+function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(quickModelLabel(e,data,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}${data?.head_shortfall_pct>1e-9?'<span class="ks405-enhanced-tag" style="color:#92400e;background:#fef3c7">Head shortfall '+Number(data.head_shortfall_pct).toFixed(2)+'%</span>':''}${data?.velocity_exceeded?'<span class="ks405-enhanced-tag">Velocity exceeded</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.firstElementChild.after(quickStockCell(e,data));b.onclick=()=>openCurve(e,data);return b}
+function renderResults(final=false){const host=$('ksV39442Results'),status=$('ksDutyStatus');if(!host)return;host.innerHTML='';const selected=selectedEntries(),available=customerPriceScope().entries;let shown=0;selected.forEach(e=>{const r=state.results[e.key];if(!r?.suitable||!r.data)return;shown++;const series=visibleSeriesLabel(e,available),isEnhanced=enhancedEligible(e)&&!!r.data.enhanced,seriesLabel=`${e.brand.brand_name} · ${series}${isEnhanced?' · Enhanced':''}`,sec=document.createElement('section');sec.className='ks39442-series';sec.innerHTML=`<button class="ks39442-series-head" type="button">${esc(seriesLabel)} ▼</button><div class="ks39442-series-body"><div class="ks39442-columns"><span>Pump Model</span><span class="ks39442-stock">Stock</span><span>Motor kW</span><span>Pole</span><span>Eff</span></div><div class="ks39442-section">Most Suitable</div><div class="ks39442-rec"></div><div class="ks39442-section">Alternative Models</div><div class="ks39442-alt"></div></div>`;const body=sec.querySelector('.ks39442-series-body'),head=sec.querySelector('.ks39442-series-head');head.onclick=()=>{body.hidden=!body.hidden;head.textContent=`${seriesLabel}${body.hidden?' ▸':' ▼'}`};const defaultEff=effClass(r.data,(normalizeGroup(e.productGroup)==='CHC_G1'||e.family==='BFI')?'IE2':'IE3');const entries=[r.data,...(r.data.alternatives||[])], normal=entries.filter(item=>!item.velocity_exceeded&&!(item.head_shortfall_pct>1e-9)), near=entries.filter(item=>!item.velocity_exceeded&&item.head_shortfall_pct>1e-9), exceeded=entries.filter(item=>item.velocity_exceeded);
 if(normal.length){
   sec.querySelector('.ks39442-rec').appendChild(modelButton(e,normal[0],defaultEff));
   normal.slice(1).forEach(a=>sec.querySelector('.ks39442-alt').appendChild(modelButton(e,a,defaultEff)));
   if(normal.length===1)sec.querySelector('.ks39442-alt').innerHTML='<div class="muted" style="font-size:12px">No alternative model.</div>';
 }else{
   sec.querySelectorAll('.ks39442-section,.ks39442-rec,.ks39442-alt').forEach(el=>el.remove());
+}
+if(near.length){
+  const title=document.createElement('div');title.className='ks39442-section';
+  title.textContent='Near Duty — Head Shortfall';body.append(title);
+  near.forEach(item=>body.append(modelButton(e,item,defaultEff)));
+}
+if(r.dualCondition){
+  const notice=document.createElement('p');notice.className='muted';
+  notice.textContent=r.dualCondition+' candidate(s) await classification because they have both head shortfall and excess velocity.';
+  body.append(notice);
 }
 if(exceeded.length){
   const title=document.createElement('div');title.className='ks39442-section';
@@ -650,6 +660,9 @@ if(exceeded.length){
     status.textContent = shown ? `${shown} Brand / Series result${shown===1?'':'s'} available.` :
       !available.length ? 'No pump series is permitted for the current selection.' : 'No suitable model found for the selected Brand / Series.';
   }
+  const withheld=selected.filter(entry=>!state.results[entry.key]?.suitable)
+    .reduce((sum,entry)=>sum+(state.results[entry.key]?.dualCondition||0),0);
+  if(withheld)status.textContent+=' '+withheld+' candidate(s) await head shortfall and velocity classification.';
 }
 function setDefaultChcPayload(fr){try{const w=fr?.contentWindow;w.keysuiteExportPayload={...(w.keysuiteExportPayload||{}),keysuite_material:DEFAULT_CHC_MATERIAL,keysuite_seal:'Car/Cer',keysuite_elastomer:'Viton',keysuite_connection:'round',keysuite_bare_shaft:false}}catch(_){}}
 function presentationContext(e,data){
@@ -691,7 +704,7 @@ async function openCurve(e,data){
   fr=ensureFrame(e);pinFrameContext(fr,ctx);if(e.family==='CHC')setDefaultChcPayload(fr);
   try{window.KeySuiteSelectorBrand?.collapseSummaryForFrame?.(fr)}catch(_){}
 
-  const payload={type:'KEYSUITE_DASHBOARD_OPEN_MODEL',requestId:req.requestId,flowM3h:req.flowM3h,headM:req.headM,rawFlow:req.rawFlow,rawHead:req.rawHead,rawFlowText:req.rawFlowText,rawHeadText:req.rawHeadText,flowUnit:req.flowUnit,headUnit:req.headUnit,quickSelection:true,enhanced:enhancedEligible(e)&&!!data.enhanced,includeColdItems:req.includeColdItems===true,model:wantedModel,pole:Number(data.pole)||null};
+  const payload={type:'KEYSUITE_DASHBOARD_OPEN_MODEL',requestId:req.requestId,flowM3h:req.flowM3h,headM:req.headM,rawFlow:req.rawFlow,rawHead:req.rawHead,rawFlowText:req.rawFlowText,rawHeadText:req.rawHeadText,flowUnit:req.flowUnit,headUnit:req.headUnit,quickSelection:true,enhanced:enhancedEligible(e)&&!!data.enhanced,includeColdItems:req.includeColdItems===true,model:wantedModel,pole:Number(data.pole)||null,quickImpeller:data.impeller_mm,verifiedCurveWindow:!!data.verified_curve_window};
   await new Promise(resolve=>{
     let done=false,attempt=0;const timers=[];
     const finish=()=>{if(done)return;done=true;window.removeEventListener('message',onAck,true);timers.forEach(clearTimeout);resolve()};

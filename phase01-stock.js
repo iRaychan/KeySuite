@@ -179,13 +179,19 @@
       TRUE:'YES',FALSE:'NO',SINGLEPHASE:'1PH',THREEPHASE:'3PH'
     })[normalized]||normalized;
   };
-  function configurationMatches(configuration,reference) {
-    return Object.values(configuration.dimensions||{}).every(({label,values})=>{
-      const field=({
+  function dimensionField(label) {
+    return ({
         MATERIAL:'material',PUMPMATERIAL:'material',SEALTYPE:'type',SEALMATERIAL:'seal',
-        MECHANICALSEAL:'seal',SEALFACES:'seal',ELASTOMER:'elastomer',CONNECTION:'connection',
+        SEALTYRE:'type',MECHANICALSEAL:'seal',SEALFACES:'seal',SEALELASTOMER:'elastomer',
+        ELASTOMER:'elastomer',ORING:'elastomer',CONNECTION:'connection',
         CONNECTIONTYPE:'connection',PHASE:'phase',SUPPLY:'phase',FLOATSWITCH:'floatSwitch'
       })[normalize(label)];
+  }
+  function configurationMatches(configuration,reference,tracked) {
+    const dimensions=Object.values(configuration.dimensions||{});
+    if([...tracked].some(field=>reference[field]&&!dimensions.some(d=>dimensionField(d.label)===field)))return false;
+    return dimensions.every(({label,values})=>{
+      const field=dimensionField(label);
       if(!field||reference[field]==null||reference[field]==='')return true;
       const choices=[reference[field],reference.optionLabels?.[field]];
       if(field==='material')choices.push(reference.variant);
@@ -203,19 +209,33 @@
     let configurations=models[0].configurations||[];
     if(configurationId)configurations=configurations.filter(c=>c.id===configurationId);
     else {
-      configurations=configurations.filter(c=>configurationMatches(c,reference));
       if(variant){
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
         if(exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
+      const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
+      // A caller with no selection for a tracked dimension cannot choose between
+      // configurations that disagree on that dimension.
+      for(const field of tracked){
+        if(reference[field])continue;
+        const signatures=configurations.map(c=>Object.values(c.dimensions||{})
+          .filter(d=>dimensionField(d.label)===field).flatMap(d=>d.values.map(optionKey)).sort().join('|'));
+        if(new Set(signatures).size>1)return null;
+      }
+      configurations=configurations.filter(c=>configurationMatches(c,reference,tracked));
     }
-    if(configurations.length!==1)return null;
-    const raw=configurations[0].on_hand;
-    if(raw==null||raw==='')return null;
-    const count=Number(raw);
-    return Number.isFinite(count)&&count>=0?count:null;
+    if(!configurations.length||(!configurationId&&!variant&&configurations.length!==1))return null;
+    const seen=new Set();
+    let quantity=0;
+    for(const {id,on_hand:raw} of configurations){
+      if(id&&seen.has(id))continue;
+      if(id)seen.add(id);
+      if(raw==null||raw===''||!Number.isFinite(Number(raw))||Number(raw)<0)return null;
+      quantity+=Number(raw);
+    }
+    return quantity;
   }
 
   function paintBadge(badge,count) {
@@ -308,7 +328,7 @@
     if(id('quickStockDialog')?.open)void loadDialog();
   }
 
-  function stockSummary(rows) {
+  function stockSummary(rows,codes) {
     const groups=new Map();
     const quantityFields=['total','reserve','incomplete','on_hand'];
     for(const row of rows){
@@ -321,7 +341,7 @@
         });
         const group=groups.get(key);
         const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
-        group.searchText.push([row.model,row.family,[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
+        group.searchText.push([row.model,row.family,codes?.[row.key],[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
         if(group.seen.has(config?.id??index))continue;
         group.seen.add(config?.id??index);
         for(const [column,field] of quantityFields.entries()){
@@ -334,12 +354,12 @@
     return [...groups.values()];
   }
 
-  function paintDialog(rows,search='') {
+  function paintDialog(rows,search='',codes) {
     const query=search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const fragment=document.createDocumentFragment();
     const limit=150;
     let matches=0;
-    for(const row of stockSummary(rows)){
+    for(const row of stockSummary(rows,codes)){
         if(!row.searchText.some(searchable=>query.every(term=>searchable.includes(term))))continue;
         if(++matches>limit)continue;
         const element=document.createElement('tr');
@@ -362,12 +382,12 @@
     id('quickStockRows').replaceChildren();
     id('quickStockSearch').oninput=null;
     if(!allowed())return;
-    const rows=await stockData();
+    const [rows,codes]=await Promise.all([stockData(),window.KeyStock?.fetchStockCodes?.().catch(()=>null)]);
     if(!dialog.open||gen!==generation)return;
     id('quickStockStatus').textContent=rows.length?'':'Stock information is unavailable.';
     const search=id('quickStockSearch');
-    search.oninput=()=>paintDialog(rows,search.value);
-    paintDialog(rows,search.value);
+    search.oninput=()=>paintDialog(rows,search.value,codes);
+    paintDialog(rows,search.value,codes);
   }
   function openDialog(){
     const dialog=id('quickStockDialog');

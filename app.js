@@ -215,6 +215,7 @@ function canOpenPage(id){
 function showPage(id){
  if(!canOpenPage(id))id='dashboard';
  const previousPage=document.querySelector('.page.active')?.id||'';
+ if(previousPage==='keyStock'&&id!==previousPage&&window.KeyStock?.approveLeavingCodes?.()===false)return;
  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
  const page=$(id);if(!page)return;page.classList.add('active');

@@ -15,6 +15,11 @@ const modelFixtures=[
   {id:'es20g',model:'ES 65-20G',variants:[{material:'SS316',priceUsd:1006}]}
 ];
 const stockFixtures=[
+  {key:'ES:ES 40-20',family:'ES',model:'ES 40-20',configurations:[
+    {id:'es4020-a',variant:'CI / SS / SS / MS',dimensions:{housing:{label:'Normal Group',values:['Round Housing']}},
+      total:9,reserve:0,incomplete:1,on_hand:8},
+    {id:'es4020-b',variant:'CI / SS / SS / MS',dimensions:{housing:{label:'Normal Group',values:['Square Housing']}},
+      total:5,reserve:0,incomplete:0,on_hand:5}]},
   {key:'ES:es20',family:'ES',model:'ES 65-20',configurations:[
     {id:'st316',variant:'SS316',dimensions:{},total:17,reserve:3,incomplete:2,on_hand:12},
     {id:'st304',variant:'SS304',dimensions:{},total:0,reserve:0,incomplete:0,on_hand:0}]},
@@ -24,6 +29,8 @@ const stockFixtures=[
     {id:'iso-a',variant:'CI / SS / SS / MS',dimensions:{},total:8,reserve:2,incomplete:1,on_hand:5}]},
   {key:'ISO:iso-100-80-160',family:'ISO',model:'ISO 100-80-160',configurations:[
     {id:'iso-b',variant:'CI / SS / SS / MS',dimensions:{},total:0,reserve:0,incomplete:0,on_hand:0}]},
+  {key:'ISO:iso-50-32-200',family:'ISO',model:'ISO 50-32-200',configurations:[
+    {id:'iso-zero',variant:'CI / SS / SS / MS',dimensions:{},total:0,reserve:0,incomplete:0,on_hand:0}]},
   {key:'ISO:iso-80-50-315',family:'ISO',model:'ISO 80-50-315',configurations:[
     {id:'iso-c',variant:'SS304',dimensions:{},total:10,reserve:0,incomplete:0,on_hand:10}]}
 ];
@@ -270,8 +277,18 @@ async function run(type){
     if(process.env.KEYSUITE_CHECK_50211_STOCK==='1'){
       const dashboard=await isoStockDuty(page);
       assert.equal(dashboard['ISO 65-50-160'],'5');
-      assert.equal(dashboard['ISO 100-80-160'],'0');
+      assert.equal(dashboard['ISO 50-32-200'],'0');
+      if(process.env.KEYSUITE_EXPECT_50212_CURVE_WINDOW==='1')assert.ok(!('ISO 100-80-160' in dashboard));
       assert.equal(dashboard['ISO 80-50-315'],'—');
+      if(process.env.KEYSUITE_EXPECT_50212_CURVE_WINDOW==='1'){
+        await page.evaluate(()=>{
+          document.getElementById('ksDashFlow').value=10;
+          document.getElementById('ksDashHead').value=15;
+          KeySuiteV40201Dashboard.runSelected();
+        });
+        const row=page.locator('#ksV39442Results button.ks39442-model').filter({hasText:'ES 40-20'}).first();
+        await row.locator('.ks39442-stock').filter({hasText:'13'}).waitFor();
+      }
       if(type===chromium&&process.env.KEYSUITE_UI_EVIDENCE)
         await page.locator('#ksV39442Results').screenshot({path:path.join(process.env.KEYSUITE_UI_EVIDENCE,'dashboard-stock-after.png')});
       console.log(type.name(),'Dashboard ISO exact, zero and mismatched configuration',JSON.stringify(dashboard));
