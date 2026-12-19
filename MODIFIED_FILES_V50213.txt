@@ -22,10 +22,21 @@ KeySuite_V5.02.13_CHANGELOG.md
 MODIFIED_FILES_V50213.txt
 README_UPGRADE_V50213.md
 
-Carried forward unchanged in both ZIP packages
+Carried forward in both ZIP packages. SQL contents are unchanged.
 
-supabase/migrations/20261219110000_v50212_stock_codes.sql
+supabase/migrations/20261219064253_v50212_stock_codes.sql
 supabase/rollback_v50212_stock_codes.sql
+
+Local path superseded by the rename. A ZIP overlay leaves this file in place.
+See README_UPGRADE_V50213.md for the byte comparison before removing it.
+
+Former path: supabase/migrations/20261219110000_v50212_stock_codes.sql
+
+Carried-forward V5.02.12 documents updated with the migration alignment
+
+KeySuite_V5.02.12_ACCEPTANCE.md
+MODIFIED_FILES_V50212.txt
+README_UPGRADE_V50212.md
 
 Historical test fixtures and review artifacts are excluded from FULL.
 The release verification scripts reside outside the ZIP packages.

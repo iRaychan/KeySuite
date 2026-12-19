@@ -1,6 +1,6 @@
 # KeySuite V5.02.13 acceptance
 
-**Verdict: local release candidate. Production acceptance remains open.** The supplied V5.02.12 FULL archive matched SHA-256 `cad364c3a4890f07403a6ee76395044b45427cd2975e93ae1f2e7e35ba9d99bc`. The user reported uploading V5.02.12 to GitHub. Its hosting status was outside this build. Production checks in this release were limited to read-only database queries.
+**Stock Code production migration completed and verified. V5.02.13 application acceptance remains open.** The supplied V5.02.12 FULL archive matched SHA-256 `cad364c3a4890f07403a6ee76395044b45427cd2975e93ae1f2e7e35ba9d99bc`. The user reported uploading V5.02.12 to GitHub. Its hosting status was outside this build.
 
 | Item | Status | Evidence and limits |
 |---|---|---|
@@ -15,7 +15,10 @@
 | 004i · Stock costing scope | PASS, local | An exact winning Stock cost of RM4,405.50 remained the complete cost and produced RM4,410. The fixture kept quantity and insufficient-stock warning. The new calculation is limited to C4/C6/CR/KV. Other pump series, Motor, Engine and ledger paths retain their existing rules. |
 | Cost and commercial routes | PASS, component / NOT TESTED, authenticated | Source inspection and pricing runtime covered the shared lookup, direct price, snapshots, Assembly and quotation consolidation. Cost trail displays Fixed or calculated complete selling price, source floor, included motor cost, MOTOR margin, deduction and rounding. An authenticated Product/Selection/Cost/BOM/quotation matrix and native-browser Cost-to-Quote parity are open. |
 | Browsers and PDF | PASS, Chrome/WebKit fixtures / NOT TESTED, native Safari and Edge | Native Chrome and Playwright WebKit completed regression. Safari WebDriver did not complete its smoke session. Edge was unavailable. Engineering chart logic remained intact. Technical PDF and all authenticated PDF/template permutations remain open. |
-| Production migration and deployment | BLOCKED pending release acceptance | Read-only production project `skidqdixnnnuhvarekxp` contains the existing Quick Stock RPC. Stock Code table and RPC were absent and migration `20261219110000` was not recorded. No production migration, deployment, ledger edit, data reset, credentials change or GitHub write was performed. Migration-channel and backup readiness were outside the read-only check. |
+| Production Stock Code migration | COMPLETE · database interface verified | KeySuite production `skidqdixnnnuhvarekxp` recorded the original SQL as `20261219064253`. Catalog verification confirmed the table, validated constraints, unique tenant/model key, RLS, grants and matching tenant-scoped RPC body. The existing Quick Stock RPC remains present. V5.02.12 uses the installed RPC signature. Existing production users must not execute the migration again. |
+| V5.02.13 application deployment | BLOCKED pending application acceptance | The deferred engineering paths, authenticated commercial and role checks, and native-browser and PDF acceptance remain open. |
+
+The Supabase inventory showed one managed KeySuite project and no development branches. The workspace configuration points to that production project. A separate inactive KeyAI project has no branches and no KeySuite configuration references. Its database was unavailable for inspection.
 
 ## O.K.Pumps reference calculation
 

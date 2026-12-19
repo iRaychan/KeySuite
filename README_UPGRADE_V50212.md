@@ -1,9 +1,11 @@
 # KeySuite V5.02.12 upgrade and rollback
 
+> This is the historical V5.02.12 guide. In the V5.02.13 distribution, the Stock Code migration is carried under its verified production version `20261219064253`. Existing production users must not execute either version again. See `README_UPGRADE_V50213.md`.
+
 This review candidate targets V5.02.11. Keep a copy of the current application and its deployment configuration. Check the acceptance report before promoting the candidate. Production requires separate approval.
 
 1. Verify the release ZIP checksums. For an existing V5.02.11 installation, overlay UPGRADE at the application root. FULL contains the full source tree, including historical migrations for reference.
-2. For Stock Codes, verify that the existing V5.02.11 KeyStock ledger and `public.keysuite_quick_stock_v50210(text[])` are installed. Apply only `supabase/migrations/20261219110000_v50212_stock_codes.sql` to a separately approved target using the existing tracked migration workflow. Use a migration role that owns or can create objects in `keystock` and `public`. Historical migration replay is outside this upgrade.
+2. For Stock Codes, verify the existing KeyStock ledger and `public.keysuite_quick_stock_v50210(text[])`. Use the current guide for the production migration status and checks for any separately approved target.
 3. Verify the version and refresh the application to load the V5.02.12 cache. Check model stock, a regular pump sale, a bare-pump calculation and a saved historical quotation in the target environment.
 
 ## Migration verification
