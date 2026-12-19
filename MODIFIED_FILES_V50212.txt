@@ -18,7 +18,7 @@ selector-cr/index.html
 selector-es/index.html
 selector-g1/index.html
 selector-iso/index.html
-supabase/migrations/20261219110000_v50212_stock_codes.sql
+supabase/migrations/20261219064253_v50212_stock_codes.sql
 supabase/rollback_v50212_stock_codes.sql
 sw.js
 tests/v50210-browser.cjs

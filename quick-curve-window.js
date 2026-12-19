@@ -53,7 +53,6 @@ function trimmedResults({core,pumps,duties,rpm,fullResults,motorChoice,velocity,
   if(!duty)return null;
   const rank=new Map(fullResults.map((row,index)=>[row.pump.id,index]));
   const rows=[];
-  let dualCondition=0;
   for(const pump of pumps){
     if(rpm&&pump.rpm!==rpm)continue;
     const settings=esSettings(core,pump,duty.perPumpFlowLps,duty.headM);
@@ -73,11 +72,8 @@ function trimmedResults({core,pumps,duties,rpm,fullResults,motorChoice,velocity,
       return null;
     };
     const inRange=first(within);
-    const overLimit=inRange?null:first(point=>!within(point)&&point.shortfall<=1e-9);
-    if(!inRange&&!overLimit){
-      if(settings.some(point=>!within(point)&&point.shortfall>1e-9&&evaluate(point)))dualCondition++;
-      continue;
-    }
+    const overLimit=inRange?null:first(point=>!within(point));
+    if(!inRange&&!overLimit)continue;
     const {point,performance,motor}=inRange||overLimit,exceeded=!!overLimit;
     const result={pump,performance,motor,impellerMm:point.diameter,speedRatio:1,frequencyHz:50};
     const sm=motorChoice(result);
@@ -99,8 +95,8 @@ function trimmedResults({core,pumps,duties,rpm,fullResults,motorChoice,velocity,
   const rankOf=row=>groupRank.get(`${group(row)}:${row.pole}:${baseModel(row)}`);
   rows.sort((a,b)=>group(a)-group(b)||a.pole-b.pole||
     rankOf(a)-rankOf(b)||core.catalogModelCompare(baseModel(a),baseModel(b))||variant(a)-variant(b));
-  return rows.length?{...rows[0],verified_curve_window:true,dual_condition_count:dualCondition,alternatives:rows.slice(1)}:
-    {verified_curve_window:true,dual_condition_count:dualCondition,alternatives:[]};
+  return rows.length?{...rows[0],verified_curve_window:true,alternatives:rows.slice(1)}:
+    {verified_curve_window:true,alternatives:[]};
 }
   function stagedResults({core,db,q,h,options,verified=()=>true,legacy=[]}){
     const choices=[];

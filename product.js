@@ -56,7 +56,7 @@
        String(payload.base_model||payload.model||'').trim().toUpperCase()!==request.model.toUpperCase())return null;
     if(event.data.quoteRequestId!==request.id)return null;
     pendingProductTransfer=null;
-    return request.context;
+    return {context:request.context,assemblyAction:request.assemblyAction};
   }
   function send(model,action){
     const opts=options();
@@ -65,7 +65,8 @@
       const context=window.KeySuiteV391?.brandContext?.(undefined,'CHC',opts.material,'CHC_'+selectedChcGeneration);
       if(!context?.id){alert('Select the selling brand and series again.');return;}
       quoteRequestId=crypto.randomUUID();
-      pendingProductTransfer={id:quoteRequestId,model,context,generation:selectedChcGeneration,route:action==='add'?'quotation':'assembly'};
+      pendingProductTransfer={id:quoteRequestId,model,context,generation:selectedChcGeneration,route:action==='add'?'quotation':'assembly',
+        assemblyAction:action==='assembly'?window.KeySuiteProductActionNavigationV42317?.currentAssemblyAction?.():null};
     }
     const frame=ensureFrame();if(!frame)return;
     const message={type:'KEYSUITE_PRODUCT_MODEL',model,action,options:opts,quoteRequestId};
