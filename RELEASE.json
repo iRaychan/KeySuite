@@ -2,7 +2,8 @@
   "version": "5.02.13",
   "baseline": "5.02.12",
   "upgrade_supported_from": "5.02.12",
-  "release_status": "local_candidate_pending_acceptance",
+  "release_status": "final_corrective_candidate_pending_acceptance",
+  "package_revision": "final-corrective",
   "technical_pdf_service_required": false,
   "new_database_migration_required": false,
   "production_migration_applied": true,
@@ -21,6 +22,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "Final V5.02.13 corrective build exposes bare-pump audit stages and bounds Stock Code rendering to one series and one page.",
     "V5.02.13 classifies combined Quick Selection warnings and applies approved MOTOR margin, Fixed MYR, Stock source, RM10 rounding and document discount handling.",
     "V5.02.12 reconciles matching stock configurations, adds model-level Stock Codes, evaluates verified curve-point ranges in Quick Selection and applies the approved ordinary bare-pump cost floor.",
     "V5.02.11 corrects Product action alignment and adds BGF Assembly, restores configuration-aware Dashboard stock display, and aggregates Quick Stock Check by exact model and Pricelist Link.",

@@ -713,6 +713,10 @@
     return {...calc,finalPrice,unroundedPrice:protectedBareSellingPrice,beforeFuel:finalPrice-calc.fuelCharge,
       componentBaseBeforeFuel:undefined,
       motorReplacement:{...motor,completePumpSellingPrice,protectedBareSellingPrice,bareRounding:finalPrice-protectedBareSellingPrice,
+        completePumpAudit:{
+          commercialBeforeFuel:calc.componentBaseBeforeFuel??calc.beforeFuel,
+          baseSellingPrice:calc.fixedPrice?calc.finalPrice-(calc.fixedAddon||0):calc.baseFinalPrice??calc.finalPrice
+        },
         includedMotorDeduction,calculatedBareSellingPrice,minimumProtectionApplied:protectedBareSellingPrice>calculatedBareSellingPrice,
         finalBareSellingPrice:finalPrice,priceAdjustmentFinal:finalPrice-completePumpSellingPrice}};
   }

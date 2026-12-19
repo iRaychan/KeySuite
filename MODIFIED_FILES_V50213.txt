@@ -1,42 +1,37 @@
-Changed application files (relative to V5.02.12)
+V5.02.13 final corrective overlay for V5.02.13-testing
+
+Replace on the existing branch
 
 RELEASE.json
-app.js
-costing-audit-v50032.js
 index.html
-pricing.js
-quick-curve-window.js
-release-version.js
-selector-bfi/index.html
-selector-cr/index.html
-selector-es/index.html
-selector-g1/index.html
-selector-iso/index.html
 sw.js
-v40201-quick-selection.js
-
-New release documents
-
+pricing.js
+costing-audit-v50032.js
+keystock-v100.js
+keystock-v100.css
 KeySuite_V5.02.13_ACCEPTANCE.md
 KeySuite_V5.02.13_CHANGELOG.md
 MODIFIED_FILES_V50213.txt
 README_UPGRADE_V50213.md
 
-Carried forward in both ZIP packages. SQL contents are unchanged.
+Add
+
+MIGRATION_COMPATIBILITY_V50213.md
+TESTING_BRANCH_V50213.md
+
+Retain unchanged on the existing branch and in FULL
 
 supabase/migrations/20261219064253_v50212_stock_codes.sql
 supabase/rollback_v50212_stock_codes.sql
 
-Local path superseded by the rename. A ZIP overlay leaves this file in place.
-See README_UPGRADE_V50213.md for the byte comparison before removing it.
+Delete on the verified testing branch
+
+None.
+
+Obsolete path to keep absent
 
 Former path: supabase/migrations/20261219110000_v50212_stock_codes.sql
 
-Carried-forward V5.02.12 documents updated with the migration alignment
-
-KeySuite_V5.02.12_ACCEPTANCE.md
-MODIFIED_FILES_V50212.txt
-README_UPGRADE_V50212.md
-
+The final UPGRADE contains only the Add and Replace entries above.
 Historical test fixtures and review artifacts are excluded from FULL.
-The release verification scripts reside outside the ZIP packages.
+Release verification scripts reside outside the ZIP packages.

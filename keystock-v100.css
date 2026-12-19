@@ -40,6 +40,21 @@
 #keyStock .stock-tabs [data-tab="history"] {--stock-tab-color:#ddf0f5}
 #keyStock .stock-tabs [data-tab="receive"] {--stock-tab-color:#e5e8ff}
 #keyStock .stock-tabs [data-tab="dropdowns"] {--stock-tab-color:#eee2f5}
+#keyStock .stock-tabs [data-tab="codes"] {--stock-tab-color:#e5e7eb}
+#keyStock #stockCodeEditAction {display:contents}
+#keyStock .stock-code-table-wrap {width:50%;min-width:min(100%,24rem)}
+#keyStock .stock-code-table {table-layout:fixed;margin:0}
+#keyStock .stock-code-table col {width:50%}
+#keyStock .stock-code-table th,
+#keyStock .stock-code-table td {text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+#keyStock .stock-code-table td input,
+#keyStock .stock-code-value {
+  display:block;width:100%;min-width:0;height:2.25rem;box-sizing:border-box;
+  padding:0 .55rem;border:1px solid transparent;text-align:left;font:inherit;
+}
+#keyStock .stock-code-table td input {border-color:#c8d3e0}
+#keyStock .stock-code-value {line-height:calc(2.25rem - 2px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#keyStock .stock-code-pagination {display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
 #keyStock .stock-management-label {border-top:1px solid #e2e8f0;margin-top:6px;padding:9px 0 2px;font-size:.75rem;text-transform:uppercase}
 #keyStock details[data-stock-panel]:not([open]) summary {margin-bottom:0}
 #keyStock .stock-panel-fields {display:grid;gap:.65rem;max-width:42rem}

@@ -1,12 +1,12 @@
 # KeySuite V5.02.13 upgrade and rollback
 
-This candidate upgrades **V5.02.12**. Verify the ZIP checksums and retain the installed version and its hosting configuration. UPGRADE overlays the V5.02.12 application root. FULL includes the application source and its historical SQL for reference. The acceptance report lists open release gates.
+The final corrective UPGRADE overlays the existing **V5.02.13-testing** branch. FULL includes the complete application source and its historical SQL for reference. Follow `TESTING_BRANCH_V50213.md` and `MODIFIED_FILES_V50213.txt` for the existing PR #3 workflow. Retain a copy of the current deployment and configuration.
 
 ## Stock Code migration already applied in production
 
-**Existing production users must not execute the Stock Code migration again.** Production project `skidqdixnnnuhvarekxp` recorded the migration as `20261219064253`. The stored SQL matches the original file and the installed database interface is verified. Both packages carry the same SQL under `supabase/migrations/20261219064253_v50212_stock_codes.sql`.
+**Existing production users must not execute the Stock Code migration again.** Production project `skidqdixnnnuhvarekxp` recorded the migration as `20261219064253`. The stored SQL matches the original file and the installed database interface is verified. The existing testing branch and FULL carry the same SQL under `supabase/migrations/20261219064253_v50212_stock_codes.sql`. The final corrective UPGRADE contains no migration files.
 
-1. When overlaying UPGRADE on V5.02.12 or on an earlier V5.02.13 package, check the local `supabase/migrations` folder for `20261219110000_v50212_stock_codes.sql`. ZIP extraction leaves that old file in place. Compare it with the renamed file and remove the old local copy only if the files match byte-for-byte. Stop for review if they differ. Keep only the production-numbered file in the active migration folder.
+1. Confirm the testing branch migration folder retains `20261219064253_v50212_stock_codes.sql` and excludes `20261219110000_v50212_stock_codes.sql`. This was verified at the branch head recorded in the testing guide.
 2. For production, use the read-only checks below. The existing V5.02.12 application uses the same Stock Code RPC. Treat an unexpected schema or ledger result as a reconciliation issue.
 3. For any separately approved new environment, inspect both migration versions and look for the Stock Code objects before considering application. If the original version is recorded or objects already exist under a different history entry, stop for reconciliation. Historical migration replay is outside this upgrade.
 4. After separate application release authorization, use the overlay for the existing application host. Check the V5.02.13 version and refresh clients to acquire the new cache. Verify Quick Stock, Stock Code, pricing routes and historical quotation rendering.
@@ -31,4 +31,4 @@ In production, expect a single row for `20261219064253` named `v50212_stock_code
 
 ## Rollback
 
-Restore V5.02.12 application assets and configuration for an application rollback. The additive Stock Code objects can stay installed. If database removal is separately approved, export assigned codes first. Use the unchanged `supabase/rollback_v50212_stock_codes.sql` under the established change workflow and verify the existing Quick Stock RPC and stock ledger remain usable.
+For a rollback of the corrective package, restore the pre-update V5.02.13 application files and documents listed in the modified-file list, and remove its two added documents. Restore the matching `index.html` and `sw.js` together, then confirm the browser loads the restored asset revision. If rolling back a later public deployment, restore the last accepted application artifact and hosting configuration. The installed Stock Code database objects continue to support V5.02.12 and V5.02.13. The database rollback script is retained separately from application rollback.

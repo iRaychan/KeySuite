@@ -1,5 +1,13 @@
 # KeySuite V5.02.13 changelog
 
+## Final corrective package
+
+- Bare-pump Costing Audit shows complete-pump commercial pricing, MOTOR deduction, source cost floor and upward rounding in separate Assembly and Individual columns. The existing selling-price formula is unchanged.
+- Stock Code uses a compact, single-series dropdown and renders up to 50 matching models at a time. Model and Stock Code columns have equal widths. The sidebar button is light grey, and Hold 3s to Edit and Save All share the header position next to Refresh.
+- Retains the verified production Stock Code migration and rollback. The displayed release remains V5.02.13.
+
+## Previous V5.02.13 changes
+
 - Retains a Quick Selection pump with both an eligible head shortfall and excess velocity under Least Favourable, with separate amber and red warnings.
 - Updates the C4, C6, CR and KV bare pump calculation to use the category MOTOR margin, independent source-cost floor, and upward RM10 rounding.
 - Covers Fixed MYR complete selling prices and winning Stock sources. Fixed MYR without valid independent complete-pump cost requires manual review.

@@ -1,5 +1,5 @@
 /* KeySuite V5.02.13 Service Worker. */
-const CACHE='keysuite-v50213';
+const CACHE='keysuite-v50213-final';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50213"></script>';
 const SHELL=[
  './quick-curve-window.js?v=50213',
@@ -7,15 +7,15 @@ const SHELL=[
  './bgf-v50006.js?v=50211','./v50033-actions.css?v=50211','./v50063-focused-fixes.css?v=50211',
  './v41200-bootstrap.js?v=50213','./v40201-quick-selection.js?v=50213',
  './auth.js?v=50210','./quotation-templates.js?v=50210','./bfi-v42302.js?v=50210',
- './costing-audit-v50032.js?v=50213','./release-version.js?v=50213',
+ './costing-audit-v50032.js?v=50213-final','./release-version.js?v=50213',
  './selector-iso/index.html?v=50213','./selector-es/index.html?v=50213','./selector-es/index.html?family=HSC&v=50213',
  './selector-es/es-data.js?v=50201-v22','./selector-es/es-core.js?v=50203',
  './v40205-motor-baseplate.js?v=50201-v22','./v40205-motor-baseplate-data.js?v=50201-v22',
- './app.js?v=50213','./assembly.js?v=50206','./pricing.js?v=50213','./product.js?v=50210',
+ './app.js?v=50213','./assembly.js?v=50206','./pricing.js?v=50213-final','./product.js?v=50210',
  './component-prices-v50011.js?v=50201-v22','./es-configuration-order.js?v=50210','./configuration-price-grid.js?v=50201-v22',
  './velocity-envelope.js?v=50203','./velocity-envelope.css?v=50203',
  './selector-es/es-core.js?v=50201','./selector-iso/es-core.js?v=50209','./selector-es/es-data.js?v=50201',
- './catalogue-order-v50120.js','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50213','./keystock-v100.css?v=50206','./pricelist.js?v=50210','./bgj-v50100.js?v=50120',
+ './catalogue-order-v50120.js','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50213-final','./keystock-v100.css?v=50213-final','./pricelist.js?v=50210','./bgj-v50100.js?v=50120',
  './es-configuration-order.js?v=50201','./configuration-price-grid.js?v=50120','./commercial-duty-v50116.js?v=50119','./phase002-v50116.css?v=50119','./selector-layout-v50116.css?v=50119',
  './customer-selection.js?v=50119','./quotation-description.js?v=50209',
  './engine-catalogue.js?v=50119','./engine.js?v=50119','./engine-selector.js?v=50206','./selector-result-v50206.css',

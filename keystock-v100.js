@@ -4,8 +4,10 @@
   const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const uid=()=>crypto.randomUUID(), sort=(a,b)=>(a.sort_order-b.sort_order)||String(a.id).localeCompare(String(b.id));
   let state=null, tab='check', selected='', family='', query='', location='', busy=false, request=0, entryId=uid(), correction=null;
-  let stockCodes=null, codeEditing=false, codeSeries=null, codeQuery='';
+  let stockCodes=null, codeEditing=false, codeSeries=null, codeQuery='', codePage=0;
   const codeDraft=new Map();
+  const codeCatalogueCache=new WeakMap();
+  const codePageSize=50;
   const pages={
     check:['Stock Check','M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'],
     missing:['Missing Parts','M12 3l9 5v8l-9 5-9-5V8l9-5Zm0 5v5m0 3v.1'],
@@ -431,46 +433,84 @@
     codeDraft.clear();codeEditing=false;
     return true;
   }
-  const codeRows=()=>items().filter(i=>codeSeries===null||codeSeries.has(i.family));
+  function codeCatalogue(){
+    let catalogue=codeCatalogueCache.get(state);
+    if(!catalogue){
+      catalogue=new Map();
+      for(const model of items()){
+        if(!catalogue.has(model.family))catalogue.set(model.family,[]);
+        catalogue.get(model.family).push(model);
+      }
+      codeCatalogueCache.set(state,catalogue);
+    }
+    return catalogue;
+  }
+  const codeRows=()=>codeCatalogue().get(codeSeries)||[];
   const codeValue=i=>codeDraft.get(i.key)??stockCodes?.[i.key]??'';
   function codeCounts(){
     const rows=codeRows(),assigned=rows.filter(i=>codeValue(i).trim()).length;
     return `Total Models ${rows.length} · Assigned ${assigned} · Unassigned ${rows.length-assigned}`;
   }
   function stockCodeTable(){
-    const needle=codeQuery.trim().toLowerCase(),sections=new Map();
-    for(const i of codeRows()){
-      if(needle&&![i.model,codeValue(i)].some(v=>v.toLowerCase().includes(needle)))continue;
-      if(!sections.has(i.family))sections.set(i.family,[]);
-      sections.get(i.family).push(i);
-    }
-    return [...sections].map(([series,models])=>`<section><h3>${esc(series)}</h3>
-      <table class="pricelist-table"><thead><tr><th scope="col">Model</th><th scope="col">Stock Code</th></tr></thead><tbody>
+    const needle=codeQuery.trim().toLowerCase();
+    const matches=codeRows().filter(i=>!needle||[i.model,codeValue(i)].some(v=>v.toLowerCase().includes(needle)));
+    if(!matches.length){codePage=0;return '<p>No matching models.</p>';}
+    const pages=Math.ceil(matches.length/codePageSize);
+    codePage=Math.min(codePage,pages-1);
+    const start=codePage*codePageSize;
+    const models=matches.slice(start,start+codePageSize);
+    return `<div class="stock-code-table-wrap">
+      <table class="pricelist-table stock-code-table"><colgroup><col><col></colgroup>
+      <thead><tr><th scope="col">Model</th><th scope="col">Stock Code</th></tr></thead><tbody>
       ${models.map(i=>`<tr><th scope="row">${esc(i.model)}</th><td>
-        ${codeEditing?`<input aria-label="Stock Code for ${esc(i.model)}" maxlength="120" data-code-key="${esc(i.key)}" value="${esc(codeValue(i))}">`:esc(codeValue(i))}
-      </td></tr>`).join('')}</tbody></table></section>`).join('')||'<p>No matching models.</p>';
+        ${codeEditing?`<input aria-label="Stock Code for ${esc(i.model)}" maxlength="120" data-code-key="${esc(i.key)}" value="${esc(codeValue(i))}">`:`<span class="stock-code-value" title="${esc(codeValue(i))}">${esc(codeValue(i))}</span>`}
+      </td></tr>`).join('')}</tbody></table>
+      ${pages>1?`<div class="stock-code-pagination" role="group" aria-label="Stock Code pages">
+        <button type="button" class="btn secondary" data-code-page="-1" ${codePage===0?'disabled':''}>Previous</button>
+        <span role="status">${start+1}–${start+models.length} of ${matches.length}</span>
+        <button type="button" class="btn secondary" data-code-page="1" ${codePage===pages-1?'disabled':''}>Next</button></div>`:''}</div>`;
   }
   function stockCodePage(){
     if(stockCodes===null)return '<h2>Stock Code</h2><p>Stock Code storage is unavailable. Refresh to retry or verify the V5.02.12 migration.</p>';
-    const series=orderSeries([...new Set(items().map(i=>i.family))]);
+    const catalogue=codeCatalogue();
+    const series=orderSeries([...catalogue.keys()]);
+    if(!catalogue.has(codeSeries)){codeSeries=series[0]??null;codePage=0;}
     return `<h2>Stock Code</h2><div class="stock-tools">
-      <label><input type="checkbox" id="stockCodeAll" ${codeSeries===null?'checked':''}> All Series</label>
-      <label>Series<select id="stockCodeSeries" multiple size="5">${series.map(s=>`<option ${codeSeries?.has(s)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+      <label>Series<select id="stockCodeSeries">${series.map(s=>`<option value="${esc(s)}" ${codeSeries===s?'selected':''}>${esc(seriesLabel(s))}</option>`).join('')}</select></label>
       <label>Search by Model or Stock Code<input type="search" id="stockCodeQuery" value="${esc(codeQuery)}"></label>
       </div><p id="stockCodeCounts">${codeCounts()}</p>
-      ${canDropdowns()?(codeEditing?`<button class="btn" id="stockCodeSave" ${codeDraft.size?'':'disabled'}>Save All</button>`:
-        '<button class="btn secondary" id="stockCodeUnlock">Hold 3 seconds to Edit</button>'):''}
       <div id="stockCodeTable">${stockCodeTable()}</div>`;
   }
+  function renderCodeEditAction(){
+    const host=$('stockCodeEditAction');
+    host.querySelector('button')?.cancelStockHold?.();
+    host.innerHTML=tab==='codes'&&stockCodes!==null&&codeSeries!==null&&canDropdowns()?
+      (codeEditing?`<button type="button" class="btn secondary" id="stockCodeSave" ${codeDraft.size?'':'disabled'}>Save All</button>`:
+       '<button type="button" class="btn secondary" id="stockCodeUnlock">Hold 3s to Edit</button>'):'';
+  }
   function bindStockCodes(){
-    if(!$('stockCodeAll'))return;
-    const changeSeries=next=>{if(approveLeavingCodes())codeSeries=next;render();};
-    $('stockCodeAll').onchange=e=>changeSeries(e.target.checked?null:new Set());
-    $('stockCodeSeries').onchange=e=>changeSeries(new Set([...e.target.selectedOptions].map(o=>o.value)));
+    const series=$('stockCodeSeries');
+    if(!series)return;
+    series.onchange=()=>{
+      if(!approveLeavingCodes()){series.value=codeSeries;return;}
+      codeSeries=series.value;codeQuery='';codePage=0;
+      render();
+    };
     const table=$('stockCodeTable');
-    $('stockCodeQuery').oninput=e=>{codeQuery=e.target.value;table.innerHTML=stockCodeTable();};
+    const updateTable=()=>{table.innerHTML=stockCodeTable();};
+    $('stockCodeQuery').oninput=e=>{codeQuery=e.target.value;codePage=0;updateTable();};
+    table.onclick=e=>{
+      const page=e.target.closest('[data-code-page]');
+      if(busy||!page)return;
+      codePage+=Number(page.dataset.codePage);
+      updateTable();
+      (table.querySelector(`[data-code-page="${page.dataset.codePage}"]:not(:disabled)`)||
+        table.querySelector('[data-code-page]:not(:disabled)'))?.focus({preventScroll:true});
+      const heading=table.querySelector('thead');
+      if(heading&&heading.getBoundingClientRect().top<0)heading.scrollIntoView({block:'start'});
+    };
     const unlock=$('stockCodeUnlock');
-    if(unlock)hold(unlock,3,()=>{if(canDropdowns()){codeEditing=true;render();}});
+    if(unlock)hold(unlock,3,()=>{if(tab==='codes'&&unlock.isConnected&&canDropdowns()){codeEditing=true;render();}});
     const button=$('stockCodeSave');
     if(!button)return;
     table.oninput=e=>{
@@ -487,13 +527,19 @@
       busy=true;
       const context=authContext;
       for(const control of $('stockContent').querySelectorAll('button,input,select'))control.disabled=true;
+      button.disabled=true;
+      $('stockRefresh').disabled=true;
       try {
         const saved=await fetchStockCodes(Object.fromEntries(codeDraft));
         if(context!==authContext||!saved)return;
-        stockCodes=saved;codeDraft.clear();codeEditing=false;render();message('Stock Codes saved.');
+        stockCodes=saved;codeDraft.clear();codeEditing=false;message('Stock Codes saved.');
       } catch(error) {
-        if(context===authContext){render();message(error.message,true);}
-      } finally {busy=false;}
+        if(context===authContext)message(error.message,true);
+      } finally {
+        busy=false;
+        $('stockRefresh').disabled=false;
+        if(context===authContext)render();
+      }
     };
   }
   function bindFilters(){if($('stockFamily'))$('stockFamily').onchange=e=>{family=e.target.value;render();};if($('stockQuery'))$('stockQuery').onchange=e=>{query=e.target.value;render();};if($('stockModel'))$('stockModel').onchange=e=>{selected=e.target.value;correction=null;entryId=uid();render();};}
@@ -3062,10 +3108,11 @@
     else if(tab==='input')body=stockTool('history','Back to Stock History')+filters(true)+(ledger()?(item()?history(item()):'<p>Select a model to view original opening balances.</p>'):inputForm());
     else body=seriesDropdowns()+serialPolicyView();
     closeStockCalendar();$('stockContent').innerHTML=body;
+    renderCodeEditAction();
     bindPanelPreferences();
     $('stockContent').querySelectorAll('[data-stock-tool]').forEach(b=>b.onclick=()=>moveTo(b.dataset.stockTool));
     if(tab==='references')bindReferencePage();
-    else if(tab==='codes')bindStockCodes();
+    else if(tab==='codes'){bindStockCodes();return;}
     else if(tab==='check')bindStockCheck();
     else if(tab==='detail')bindStockDetail();
     else if(tab==='history')bindStockHistory();
@@ -3107,6 +3154,8 @@
   }
   function clearStockView(){
     $('stockEdit').hidden=true;
+    $('stockCodeEditAction').querySelector('button')?.cancelStockHold?.();
+    $('stockCodeEditAction').replaceChildren();
     $('stockTabs').replaceChildren();
     $('stockContent').replaceChildren();
   }
@@ -3117,7 +3166,7 @@
     section.id='keyStock';
     section.className='page';
     section.innerHTML=`<div class="stock-heading"><h1>KeyStock <small id="stockVersion">V1.02</small></h1>
-      <div id="stockEditActions"><button class="btn secondary" id="stockEdit" hidden>Hold 3s to Edit</button>
+      <div id="stockEditActions"><button class="btn secondary" id="stockEdit" hidden>Hold 3s to Edit</button><span id="stockCodeEditAction"></span>
       <button class="btn secondary" id="stockRefresh">Refresh</button></div></div>
       <div id="stockMessage" class="stock-message" role="status"></div>
       <div class="stock-workspace"><div class="stock-sidebar"><div id="stockTabs" class="stock-tabs" role="navigation" aria-label="KeyStock"></div>
@@ -3128,7 +3177,10 @@
       setSidebarCollapsed(false,true);
       $('stockTabs').querySelector('.stock-sidebar-toggle')?.focus();
     };
-    new MutationObserver(()=>{bindStockDates($('stockContent'));bindLocationPickers($('stockContent'));}).observe($('stockContent'),{childList:true,subtree:true});
+    new MutationObserver(()=>{
+      if(tab==='codes')return;
+      bindStockDates($('stockContent'));bindLocationPickers($('stockContent'));
+    }).observe($('stockContent'),{childList:true,subtree:true});
     const nav=document.createElement('button');
     nav.type='button';
     nav.innerHTML='<span>KeyStock</span>'+navIcon('M12 2l4 2.3v4.5L12 11 8 8.8V4.3L12 2zM8 4.3l4 2.3 4-2.3m-4 2.3V11m-5 0 4 2.3v4.5L7 20l-4-2.2v-4.5L7 11zm-4 2.3 4 2.3 4-2.3m-4 2.3V20m10-9 4 2.3v4.5L17 20l-4-2.2v-4.5l4-2.3zm-4 2.3 4 2.3 4-2.3m-4 2.3V20');
@@ -3150,7 +3202,7 @@
     window.addEventListener('KEYSUITE_AUTH_CONTEXT_READY',()=>{
       refreshVisibility();
       ++authContext;++request;
-      stockCodes=null;codeDraft.clear();codeEditing=false;codeSeries=null;codeQuery='';
+      stockCodes=null;codeDraft.clear();codeEditing=false;codeSeries=null;codeQuery='';codePage=0;
       state=null;selected='';family='';query='';location='';status=stockStatusPreference();tab='check';trail.length=0;batchEdit=null;
       expanded.clear();expandedConfigurations.clear();editMode=false;editKey='';correction=null;entryId=uid();
       stockFilter=emptyStockFilter();

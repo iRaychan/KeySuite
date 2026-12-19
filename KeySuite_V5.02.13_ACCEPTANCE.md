@@ -1,6 +1,35 @@
 # KeySuite V5.02.13 acceptance
 
-**Stock Code production migration completed and verified. V5.02.13 application acceptance remains open.** The supplied V5.02.12 FULL archive matched SHA-256 `cad364c3a4890f07403a6ee76395044b45427cd2975e93ae1f2e7e35ba9d99bc`. The user reported uploading V5.02.12 to GitHub. Its hosting status was outside this build.
+**Stock Code production migration completed and verified. V5.02.13 application acceptance remains open.**
+
+## Final corrective acceptance
+
+The supplied V5.02.13 FULL archive was used as the corrective baseline. Its SHA-256 is `75ba7d9b7469bbda8554b0e893070898b30fb4e506ccbe23caaa7890a23f4bc5`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| 001a · Bare Pump Costing Audit | PASS · local pricing and rendering fixture | VMS 32-5 / CHC 32-5 reproduced the reported selling prices. The old audit used the finished bare value in earlier commercial stages and misassigned adjustments to Final Discount and Component Adjustment. Existing pricing arithmetic independently reproduced both reported finals. C4, C6, CR and KV pricing regressions passed, including Fixed MYR, Stock, floor and BOM cases. |
+| 002a · Stock Code sidebar | PASS · Chrome / Playwright WebKit | Computed button background was `#E5E7EB` on the existing navigation button. |
+| 003a · Series selector | PASS · Chrome / Playwright WebKit | One series at a time. CHC C4 and C6 use the existing labels. The 3,001-model fixture included catalogue-only models, series counters and search. |
+| 003b · Stock Code rendering | PASS · Chrome / Playwright WebKit fixture. NOT TESTED · native Safari | The previous All Series path generated the entire catalogue and all edit controls, repeatedly sorted it during edits, and scanned regenerated content in an observer. The corrected page caches the series index, renders at most 50 rows and inputs, and skips unrelated observer work. The fixture completed repeated entry, series and page changes, searching, editing multiple codes, saving and clearing, canceled series changes and refresh, and refresh after saving. Safari WebDriver timed out. The native crash mechanism and native stability remain unverified. |
+| 003c / 003d · Table layout | PASS · Chrome / Playwright WebKit | At desktop width, the table measured approximately half the available content width. Columns matched across series and edit modes, and inputs were left aligned. The table widens within the content area on narrow viewports. |
+| 003e · Header and Stock Code behavior | PASS · Chrome / Playwright WebKit | Hold 3s to Edit and Save All shared the header position beside Refresh. The fixture verified the hold, duplicate-code independence, both search paths, model card display, batch persistence, clearing, canceled refresh with drafts, and read-only role enforcement. Fixture writes used a mock RPC. |
+| Engineering references A–C | PASS · Chrome / Playwright WebKit | At 130 m³/hr and 90 m, ES 65-26 had ≈2.53% head shortfall and excess velocity with the limit enabled. With the limit off it retained only the shortfall flag. At 93 m it was excluded. No curve data or selector code changed. |
+| Remaining acceptance | BLOCKED / NOT TESTED / DEFERRED | Native Safari and Edge acceptance, authenticated commercial and role checks, PDF acceptance, and the deferred engineering paths below remain open. |
+
+| VMS 32-5 audit fixture | Assembly | Individual |
+|---|---:|---:|
+| Complete Pump Selling Price | RM4,540.00 | RM4,870.00 |
+| Motor Deduction at 18.8% MOTOR margin | −RM888.28 | −RM888.28 |
+| Calculated Bare Pump Price | RM3,651.72 | RM3,981.72 |
+| Complete Pump Source Cost Floor | RM3,930.00 | RM3,930.00 |
+| Floor Adjustment | +RM278.28 | RM0.00 |
+| Upward RM10 Rounding | RM0.00 | +RM8.28 |
+| Final price, before and after audit correction | **RM3,930.00** | **RM3,990.00** |
+
+See `TESTING_BRANCH_V50213.md` for the native Safari acceptance sequence. No new Supabase migration is required. See `MIGRATION_COMPATIBILITY_V50213.md`.
+
+## Prior V5.02.13 acceptance evidence
 
 | Item | Status | Evidence and limits |
 |---|---|---|

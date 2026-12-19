@@ -54,7 +54,77 @@
  const A=detail(a),I=detail(i);if(!A&&!I)return '';return `<details><summary>Component source trails — quantities ${money(a.qty)} / ${money(i.qty)}</summary>${[['Assembly',A],['Individual',I]].map(([label,rows])=>`<h4>${label}</h4><table class="cost-trail"><thead><tr><th>Pricelist / specification</th><th>Currency</th><th>Unit source</th><th>Ratio</th><th>Converted MYR</th><th>Adjustment</th></tr></thead><tbody>${rows}</tbody></table>`).join('')}</details>`;
  }
  function rateLabel(name,a,i,fixed=false){const av=num(a),iv=num(i);if(av==null&&iv==null)return `${name} (—)`;if(fixed){if(av===iv)return `${name} (RM ${money(av)})`;return `${name} (Assembly RM ${money(av)} / Individual RM ${money(iv)})`}if(av===iv)return `${name} (${pct(av)})`;return `${name} (Assembly ${av==null?'—':pct(av)} / Individual ${iv==null?'—':pct(iv)})`}
- function trailRows(a,i){const A=a?.calc||{},I=i?.calc||{},delta=(before,after)=>num(before)==null||num(after)==null?null:num(after)-num(before),adjusted=c=>num(c.adjustedBase)??(num(c.baseMyr)==null?null:num(c.baseMyr)+(num(c.motorSourceAdjustment)||0)),preSeal=c=>num(c.componentBaseBeforeFuel??c.beforeFuel)==null?null:num(c.componentBaseBeforeFuel??c.beforeFuel)+(num(c.fuelCharge)||0);const withoutFixed=c=>num(c.finalPrice)==null?null:Number(c.finalPrice)-(Number(c.fixedAddon)||0);const rows=[
+ function bareMotor(entry){return entry?.calc?.motorReplacement??entry?.source?.motor_replacement}
+ function renderBareTrail(assembly,individual){
+  function route(entry){
+   const c=entry?.calc||{},s=entry?.source||{},m=bareMotor(entry);
+   if(m?.formulaVersion!==50213)return null;
+   const trace=m.completePumpAudit||{};
+   const fixed=c.fixedPrice===true||s.fixed_price===true;
+   const afterSet=num(c.afterSetDiscount);
+   const beforeFuel=num(trace.commercialBeforeFuel)??(afterSet==null?null:
+    c.includeFinalDiscount?afterSet/Math.max(.0001,1-c.finalDiscount):afterSet);
+   const afterFuel=beforeFuel==null?null:beforeFuel+(num(c.fuelCharge)||0);
+   const baseSelling=num(trace.baseSellingPrice)??num(s.base_final_price)??(fixed?beforeFuel:null);
+   const complete=num(m.completePumpSellingPrice), calculated=num(m.calculatedBareSellingPrice);
+   const protectedPrice=num(m.protectedBareSellingPrice), final=num(m.finalBareSellingPrice);
+   const stages={};
+   const step=(key,before,after)=>{const b=num(before),a=num(after);stages[key]=[b==null||a==null?null:a-b,a];};
+   if(fixed){
+    stages.fixed=[null,baseSelling];
+   }else{
+    step('sourceAdjustment',c.baseMyr,c.adjustedBase);
+    step('brand',c.adjustedBase,c.afterBrand);
+    step('margin',c.afterBrand,c.marginPrice);
+    step('normal',c.marginPrice,c.afterNormal);
+    step('rare',c.afterNormal,c.afterRare);
+    step('trimming',c.afterRare,c.withTrimming);
+    step('transport',c.withTrimming,c.withTransport);
+    step('commission',c.withTransport,c.afterCommission);
+    step('set',c.afterCommission,afterSet);
+    step('discount',afterSet,beforeFuel);
+    step('fuel',beforeFuel,afterFuel);
+    const fixedAddon=num(c.fixedAddon)||0;
+    const roundedBase=baseSelling==null?null:baseSelling-fixedAddon;
+    step('baseRounding',afterFuel,roundedBase);
+    if(fixedAddon)step('fixedAddon',roundedBase,baseSelling);
+   }
+   if(fixed&&(num(c.fixedAddon)||0))step('fixedAddon',baseSelling,complete);
+   else step('components',baseSelling,complete);
+   step('deduction',complete,calculated);
+   step('floor',calculated,protectedPrice);
+   step('round',protectedPrice,final);
+   return {c,m,stages,complete,calculated,protectedPrice,final,fixed};
+  }
+  const a=route(assembly),i=route(individual), blank=[null,null];
+  const rate=(label,key,included)=>rateLabel(label,...[a,i].map(r=>r?(included&&!r.c[included]?0:r.c[key]):null));
+  const stages=[
+   ['sourceAdjustment','Pump source adjustment'],['brand',rate('Brand Margin','brandMargin')],
+   ['margin',rate('Pump Category Margin','margin')],['normal',rate('Normal','normal')],['rare',rate('Rare','rare')],
+   ['trimming','Trimming'],['transport','Transport'],['commission',rate('Commission','commission','includeCommission')],
+   ['set',rate('Set Discount gross-up','setDiscount','includeSetDiscount')],
+   ['discount',rate('Final Discount gross-up','finalDiscount','includeFinalDiscount')],
+   ['fuel','Fuel Charge'],['baseRounding','Complete Pump Base Rounding'],['fixed','Fixed MYR Selling Price'],
+   ['fixedAddon','Fixed Accessory'],['components','Mechanical Seal / Component Adjustment']
+  ];
+  const info=(label,read,format=money)=>`<tr><th>${label}</th>${[a,i].map(r=>`<td>—</td><td>${r?format(read(r)):'—'}</td>`).join('')}</tr>`;
+  const value=(label,read)=>info(label,read,v=>num(v)==null?'—':`RM ${money(v)}`);
+  const row=(label,key,final=false)=>`<tr${final?' class="cost-final"':''}><th>${esc(label)}</th>${[a,i].map(r=>(r?.stages[key]||blank).map((v,n)=>`<td>RM ${n?money(v):signed(v)}</td>`).join('')).join('')}</tr>`;
+  return value('Complete Pump Source Cost',r=>r.m.completePumpSourceCost)+
+   stages.filter(([key])=>a?.stages[key]||i?.stages[key]).map(([key,label])=>row(label,key)).join('')+
+   value('Complete Pump Selling Price',r=>r.complete)+
+   value('Included Motor Source Cost',r=>r.m.includedMotorRawPriceMyr)+
+   info('MOTOR Category Margin',r=>r.m.motorCategoryMargin,v=>num(v)==null?'—':pct(v))+
+   row('Motor Deduction', 'deduction')+value('Calculated Bare Pump Price Before Floor',r=>r.calculated)+
+   value('Complete Pump Source Cost Floor',r=>r.m.completePumpSourceCost)+row('Floor Adjustment','floor')+
+   value('Bare Pump Price Before Rounding',r=>r.protectedPrice)+row('Upward RM10 Rounding Adjustment','round')+
+   `<tr class="cost-final"><th>Final Bare Pump Selling Price</th><td>—</td><td>RM ${money(a?.final)}</td><td>—</td><td>RM ${money(i?.final)}</td></tr>`;
+ }
+ function trailRows(a,i){
+  if([a,i].some(entry=>bareMotor(entry)?.formulaVersion===50213))return renderBareTrail(a,i);
+  return standardTrailRows(a,i);
+ }
+ function standardTrailRows(a,i){const A=a?.calc||{},I=i?.calc||{},delta=(before,after)=>num(before)==null||num(after)==null?null:num(after)-num(before),adjusted=c=>num(c.adjustedBase)??(num(c.baseMyr)==null?null:num(c.baseMyr)+(num(c.motorSourceAdjustment)||0)),preSeal=c=>num(c.componentBaseBeforeFuel??c.beforeFuel)==null?null:num(c.componentBaseBeforeFuel??c.beforeFuel)+(num(c.fuelCharge)||0);const withoutFixed=c=>num(c.finalPrice)==null?null:Number(c.finalPrice)-(Number(c.fixedAddon)||0);const rows=[
   [`Converted MYR (× ${money(A.multiplier??I.multiplier)})`,null,A.baseMyr,null,I.baseMyr],
   ['Motor Adjustment (source stage)',A.motorSourceAdjustment??0,num(A.baseMyr)==null?null:Number(A.baseMyr)+(Number(A.motorSourceAdjustment)||0),I.motorSourceAdjustment??0,num(I.baseMyr)==null?null:Number(I.baseMyr)+(Number(I.motorSourceAdjustment)||0)],
   ...((A.sourceAccessoryAdjustment||I.sourceAccessoryAdjustment)?[[
