@@ -1,6 +1,6 @@
 # KeySuite V5.02.13 upgrade and rollback
 
-The final corrective UPGRADE overlays the existing **V5.02.13-testing** branch. FULL includes the complete application source and its historical SQL for reference. Follow `TESTING_BRANCH_V50213.md` and `MODIFIED_FILES_V50213.txt` for the existing PR #3 workflow. Retain a copy of the current deployment and configuration.
+The Assembly navigation UPGRADE overlays the existing **V5.02.13-testing** branch at the verified head recorded in `TESTING_BRANCH_V50213.md`. That branch already includes the previous Costing Audit and Stock Code corrections. FULL includes the complete application source and historical SQL for reference. Use `MODIFIED_FILES_V50213.txt` for the exact replacement list.
 
 ## Stock Code migration already applied in production
 
@@ -31,4 +31,4 @@ In production, expect a single row for `20261219064253` named `v50212_stock_code
 
 ## Rollback
 
-For a rollback of the corrective package, restore the pre-update V5.02.13 application files and documents listed in the modified-file list, and remove its two added documents. Restore the matching `index.html` and `sw.js` together, then confirm the browser loads the restored asset revision. If rolling back a later public deployment, restore the last accepted application artifact and hosting configuration. The installed Stock Code database objects continue to support V5.02.12 and V5.02.13. The database rollback script is retained separately from application rollback.
+For an application rollback of this follow-up, restore the replacement paths from the verified pre-update V5.02.13 branch head, including the matching `index.html` and `sw.js`. Confirm the browser loads the restored asset revision. The installed Stock Code database objects continue to support V5.02.12 and V5.02.13. The database rollback script is retained separately from application rollback.

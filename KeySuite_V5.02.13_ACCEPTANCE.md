@@ -2,6 +2,17 @@
 
 **Stock Code production migration completed and verified. V5.02.13 application acceptance remains open.**
 
+## Assembly navigation follow-up
+
+| Check | Status | Evidence |
+|---|---|---|
+| Assembly destination and delay | PASS · Chrome / Playwright WebKit fixture | A parent action that added VMS 32-5 as a Pumpset reproduced the empty System redirect on the old coordinator. The corrected action kept Pumpset open at RM3,930 and retained its local draft. The existing iframe Pumpset route also remained in Pumpset. A complete System still opened and ran the 500 ms navigation for its own draft and inserted BOM line. |
+| Automatic BOM and pricing | PASS · targeted fixture | A complete System retained two Pumpsets and the automatically sized 11 kW panel, totaling RM26,410 using fixture prices. The orange System button transferred the original Pumpset BOM. Motor, panel, manifold, tank, commercial authority and pricing rules were unchanged. The fixture covered automatic panel selection. It did not recalculate the live customer’s manifold, tank or motor configuration. |
+| Stale callbacks and saved Systems | PASS · Chrome / Playwright WebKit fixture | A new action without a successful result left an unrelated saved System alone. Navigation to Pumpset after a completed add canceled the old timer. An in-flight add superseded by navigation to Dashboard could not add or reopen a System. |
+| Native Safari follow-up | NOT TESTED · corrected build | The user's earlier native Safari tests found a populated RM26,410 System with both checkbox settings on the pre-correction build. Repeat on the corrected branch after GitHub Actions succeeds. Prior release gates remain below. |
+
+The guard uses the operation and the actual inserted draft and item. It does not use the Bare Shaft Pump setting, selling brand or product series. No new Supabase migration is required.
+
 ## Final corrective acceptance
 
 The supplied V5.02.13 FULL archive was used as the corrective baseline. Its SHA-256 is `75ba7d9b7469bbda8554b0e893070898b30fb4e506ccbe23caaa7890a23f4bc5`.

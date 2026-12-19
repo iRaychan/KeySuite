@@ -2615,7 +2615,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="v40407-role-authority.js?v=50203"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
-<script src="assembly.js?v=50206"></script>
+<script src="assembly.js?v=50213-assembly-nav"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2631,7 +2631,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="quotation-description.js?v=50209"></script>
 <script src="phase01-delivery.js?v=50210"></script>
 <script src="phase01-stock.js?v=50213"></script>
-<script src="app.js?v=50213"></script>
+<script src="app.js?v=50213-assembly-nav"></script>
 <script src="catalogue-order-v50120.js?v=50201"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50201"></script>
@@ -2651,7 +2651,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
 <script src="selector/motor-stool-v13.js?v=50098"></script>
 <script src="es-configuration-order.js?v=50210"></script>
-<script src="product.js?v=50210"></script>
+<script src="product.js?v=50213-assembly-nav"></script>
 <script src="cr-product.js?v=50097"></script>
 <script src="kv-product-v50017.js?v=50119"></script>
 <script src="bfi-v42302.js?v=50210"></script>
@@ -2834,6 +2834,43 @@ document.addEventListener('click',event=>{
   const ACTION_SECTION_SELECTOR='#selector,#selectorCr,#selectorKv,#selectorBfi,#selectorBgf,#selectorBsw,#productChc,#productCr,#productKv,#productBfi,#productBgf,#productBsw';
   const FRAME_IDS=['selectorFrame','selectorCrFrame','selectorKvFrame','selectorBfiFrame','selectorBgfFrame','selectorBswFrame','productSelectorFrame','productCrSelectorFrame','productKvSelectorFrame','productBfiSelectorFrame','productBgfSelectorFrame','productBswSelectorFrame'];
   let navigationTimer=0;
+  let activeAssemblyAction=null, clickAssemblyAction=null;
+
+  function cancelNavigation(){
+    clearTimeout(navigationTimer);
+    activeAssemblyAction=null;
+    clickAssemblyAction=null;
+  }
+
+  function beginAssemblyAction(){
+    cancelNavigation();
+    const action={waiting:true,result:null};
+    activeAssemblyAction=action;
+    navigationTimer=window.setTimeout(()=>{
+      action.waiting=false;
+      finishAssemblyNavigation(action);
+    },500);
+    return action;
+  }
+
+  function finishAssemblyNavigation(action){
+    if(action!==activeAssemblyAction||action.waiting||!action.result)return;
+    const {type,draftId,itemId}=action.result;
+    activeAssemblyAction=null;
+    const current=window.KeySuiteAssembly?.getCurrentDraft?.();
+    if(type==='system'&&current?.assembly_type==='system'&&current.id===draftId&&
+       current.items.some(item=>item.id===itemId)&&document.getElementById('assemblyBuilder')?.classList.contains('active'))go('assembly');
+  }
+
+  function captureAssemblyAction(button){
+    if(!button||actionOfButton(button)!=='assembly')return;
+    if(button.matches('[data-product-g1-assembly],[data-product-assembly]')||
+       button.closest(ACTION_SECTION_SELECTOR)){
+      const action=beginAssemblyAction();
+      clickAssemblyAction=action;
+      setTimeout(()=>{if(clickAssemblyAction===action)clickAssemblyAction=null;},0);
+    }
+  }
 
   function actionOfButton(button){
     if(!(button instanceof Element))return '';
@@ -2859,13 +2896,26 @@ document.addEventListener('click',event=>{
 
   function scheduleNavigation(action){
     if(!action)return;
-    clearTimeout(navigationTimer);
+    // Assembly waits for the outcome of its exact add operation.
+    if(action==='assembly')return;
+    cancelNavigation();
     // Let the existing Product/Selector handler finish inserting and pricing the item first.
     navigationTimer=window.setTimeout(()=>go(action),500);
   }
 
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('button');
+    if(event.target.closest?.('aside nav,[data-assembly-open],[data-page],#assemblyToSystem,[data-draft],#newAssemblyDraft')||event.target.closest?.('.back-fab'))cancelNavigation();
+    captureAssemblyAction(button);
+  },true);
+  window.addEventListener('KEYSUITE_PAGE_CHANGED',event=>{
+    if(event.detail?.page!=='assemblyBuilder')cancelNavigation();
+  });
+  window.addEventListener('popstate',cancelNavigation);
+
+  document.addEventListener('click',event=>{
+    const button=event.target.closest?.('button');
+    clickAssemblyAction=null;
     if(!button)return;
     const section=button.closest?.(ACTION_SECTION_SELECTOR);
     if(!section)return;
@@ -2900,7 +2950,14 @@ document.addEventListener('click',event=>{
   // Selector pages can replace/reload their iframe documents when Standard/Enhanced changes.
   new MutationObserver(()=>bindAllFrames()).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
 
-  window.KeySuiteProductActionNavigationV42317={go,scheduleNavigation,actionOfButton};
+  window.KeySuiteProductActionNavigationV42317={go,scheduleNavigation,actionOfButton,cancelNavigation,
+    currentAssemblyAction:()=>clickAssemblyAction,
+    isCurrentAssemblyAction:action=>action===activeAssemblyAction,
+    assemblyAdded:(action,result)=>{
+      if(!action||action!==activeAssemblyAction)return;
+      action.result=result;
+      finishAssemblyNavigation(action);
+    }};
 })();
 </script>
 

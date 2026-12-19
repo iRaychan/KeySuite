@@ -1,5 +1,11 @@
 # KeySuite V5.02.13 changelog
 
+## Assembly navigation follow-up
+
+- Keeps the 500 ms automatic System navigation for a successful System addition. The delayed action checks that the same draft and component are still open before it navigates.
+- A successful Pumpset addition stays in its populated workspace. A failed or superseded request cannot open a saved or empty System. The explicit Pumpset **System** button continues to transfer its BOM.
+- Preserves pricing, automatic component selection, draft persistence, and the installed Stock Code migration.
+
 ## Final corrective package
 
 - Bare-pump Costing Audit shows complete-pump commercial pricing, MOTOR deduction, source cost floor and upward rounding in separate Assembly and Individual columns. The existing selling-price formula is unchanged.

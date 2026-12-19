@@ -1,37 +1,32 @@
-V5.02.13 final corrective overlay for V5.02.13-testing
+V5.02.13 Assembly navigation overlay for V5.02.13-testing
 
 Replace on the existing branch
 
 RELEASE.json
 index.html
 sw.js
-pricing.js
-costing-audit-v50032.js
-keystock-v100.js
-keystock-v100.css
+app.js
+assembly.js
+product.js
 KeySuite_V5.02.13_ACCEPTANCE.md
 KeySuite_V5.02.13_CHANGELOG.md
 MODIFIED_FILES_V50213.txt
 README_UPGRADE_V50213.md
-
-Add
-
-MIGRATION_COMPATIBILITY_V50213.md
 TESTING_BRANCH_V50213.md
 
-Retain unchanged on the existing branch and in FULL
+Add or delete on the verified testing branch
+
+None.
+
+Retain unchanged on the branch and in FULL
 
 supabase/migrations/20261219064253_v50212_stock_codes.sql
 supabase/rollback_v50212_stock_codes.sql
-
-Delete on the verified testing branch
-
-None.
 
 Obsolete path to keep absent
 
 Former path: supabase/migrations/20261219110000_v50212_stock_codes.sql
 
-The final UPGRADE contains only the Add and Replace entries above.
-Historical test fixtures and review artifacts are excluded from FULL.
-Release verification scripts reside outside the ZIP packages.
+UPGRADE contains only the Replace paths above. Prior V5.02.13 corrections
+are already on the verified branch and remain in FULL. Verification scripts
+and fixtures are outside both ZIP packages.

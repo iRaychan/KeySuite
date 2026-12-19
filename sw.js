@@ -1,5 +1,5 @@
 /* KeySuite V5.02.13 Service Worker. */
-const CACHE='keysuite-v50213-final';
+const CACHE='keysuite-v50213-final-assembly-nav';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50213"></script>';
 const SHELL=[
  './quick-curve-window.js?v=50213',
@@ -11,7 +11,7 @@ const SHELL=[
  './selector-iso/index.html?v=50213','./selector-es/index.html?v=50213','./selector-es/index.html?family=HSC&v=50213',
  './selector-es/es-data.js?v=50201-v22','./selector-es/es-core.js?v=50203',
  './v40205-motor-baseplate.js?v=50201-v22','./v40205-motor-baseplate-data.js?v=50201-v22',
- './app.js?v=50213','./assembly.js?v=50206','./pricing.js?v=50213-final','./product.js?v=50210',
+ './app.js?v=50213-assembly-nav','./assembly.js?v=50213-assembly-nav','./pricing.js?v=50213-final','./product.js?v=50213-assembly-nav',
  './component-prices-v50011.js?v=50201-v22','./es-configuration-order.js?v=50210','./configuration-price-grid.js?v=50201-v22',
  './velocity-envelope.js?v=50203','./velocity-envelope.css?v=50203',
  './selector-es/es-core.js?v=50201','./selector-iso/es-core.js?v=50209','./selector-es/es-data.js?v=50201',

@@ -2198,8 +2198,9 @@ async function routeSelectorMessage(event){
  if(event.data.type==='KEYSUITE_SELECTION_EMPTY'){alert(`Please run a ${fromBsw?'BSW':fromKv?'KV':fromBfi?'BFI':fromEs?'ES':'CHC'} selection first.`);return}
  if(event.data.type!=='KEYSUITE_ADD_SELECTION')return;
  const rawPayload=event.data.payload||{};
- const pinnedContext=event.data.quoteRequestId?window.KeySuiteProduct?.consumeProductTransfer?.(event,rawPayload):null;
- if(event.data.quoteRequestId&&!pinnedContext)return;
+ const transfer=event.data.quoteRequestId?window.KeySuiteProduct?.consumeProductTransfer?.(event,rawPayload):null;
+ if(event.data.quoteRequestId&&!transfer)return;
+ const pinnedContext=transfer?.context,assemblyAction=transfer?.assemblyAction;
  const p=window.KeySuiteCommercialIdentity?.captureSelection({...rawPayload},event.source,pinnedContext)||{...rawPayload};
  const route=event.data.route||pendingSelectionRoute||'quotation';pendingSelectionRoute='quotation';
  const family=String(p.family||p.product||p.productFamily||'').toUpperCase();
@@ -2237,9 +2238,9 @@ async function routeSelectorMessage(event){
    if(bare){
      // The CHC resolver now prices bare shaft directly, rather than subtracting a
      // hard-coded IE3 motor from an assembled price.
-     item.assemblyLevel='PUMPSET_COMPONENT';item.assemblySection='pump';return window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'pump',replacePumpset:true});
+     item.assemblyLevel='PUMPSET_COMPONENT';item.assemblySection='pump';return window.KeySuiteAssembly?.addItem?.(item,{type:'pumpset',section:'pump',replacePumpset:true},assemblyAction);
    }
-   item.assemblyLevel='COMPLETE_PUMPSET';item.assemblySection='pumpset';return window.KeySuiteAssembly?.addItem?.(item);
+   item.assemblyLevel='COMPLETE_PUMPSET';item.assemblySection='pumpset';return window.KeySuiteAssembly?.addItem?.(item,undefined,assemblyAction);
  }
  if(!canEditQuotation(true))return;
  if(!ensureQuotationPricingContext('add a pump to the quotation'))return;
