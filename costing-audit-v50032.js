@@ -40,9 +40,11 @@
      ['Complete pump source cost',mr.completePumpSourceCost],
      ['Complete pump selling price',mr.completePumpSellingPrice],
      ['Included motor source cost',mr.includedMotorRawPriceMyr],
-     ['Adjusted motor deduction at '+pct(mr.pumpCategoryMargin)+' pump category margin',mr.includedMotorDeduction],
+     [mr.motorCategoryMargin==null?'Adjusted motor deduction (saved calculation)':'Adjusted motor deduction at '+pct(mr.motorCategoryMargin)+' MOTOR category margin',mr.includedMotorDeduction],
      ['Calculated bare pump selling price',mr.calculatedBareSellingPrice],
      ['Minimum price protection'+(mr.minimumProtectionApplied?' applied':''),mr.completePumpSourceCost],
+     ['Protected price before rounding',mr.protectedBareSellingPrice],
+     ['Upward RM10 rounding adjustment',mr.bareRounding],
      ['Final bare pump selling price',mr.finalBareSellingPrice]
    ])add(label,{source_currency:'MYR',base_myr:value},null);
  }

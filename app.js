@@ -977,6 +977,7 @@ function scheduleQuotationBadgeUpdate(){
 }
 function updateQuotationStateUi(){
  const sealed=isQuotationSealed(),saved=!!editingQuoteId;
+ if(sealed&&$('barePumpDiscountWarning'))$('barePumpDiscountWarning').hidden=true;
  if($('saveQuote'))$('saveQuote').style.display=sealed?'none':'inline-block';
  if($('sealQuote')){$('sealQuote').style.display=saved?'inline-block':'none';$('sealQuote').classList.toggle('sealed',sealed);$('sealQuote').textContent=sealed?'Sealed':'Seal';$('sealQuote').title=sealed?'Hold 5 seconds to unseal':'Seal quotation and enable PDF output'}
  if($('reviseQuote'))$('reviseQuote').style.display=sealed?'inline-block':'none';
@@ -1679,7 +1680,41 @@ function quotationTotals(itemSum, adjustments) {
  const discount = discountValid ? round(discountMode === 'RM' ? (discountValue ?? 0) : subtotal * ((discountValue ?? 0) / 100)) : 0;
  return {subtotal, sst, discount, sstValid, discountValid, discountLimit, total: round(subtotal + sst - discount)};
 }
-function renderQuotationTotals(itemSum) {
+function allocatedQuotationAmounts(amount,weights){
+ const cents=Math.round(amount*100),sum=weights.reduce((total,weight)=>total+weight,0);
+ let cumulative=0,allocated=0;
+ return weights.map(weight=>{
+  cumulative+=weight;
+  const next=sum>0?Math.round(cents*cumulative/sum):0;
+  const share=(next-allocated)/100;
+  allocated=next;
+  return share;
+ });
+}
+function barePumpDiscountShortfalls(lines,discount){
+ if(!(discount>0))return [];
+ const discounts=allocatedQuotationAmounts(discount,lines.map(line=>Math.max(0,line.qty*line.price)));
+ return lines.flatMap((line,index)=>{
+  const net=Math.round((line.qty*line.price-discounts[index])*100)/100;
+  const parts=line.source.assembly_items;
+  const checks=Array.isArray(parts)&&parts.length
+   ?parts.map(part=>{
+      const source=part.pricingSource||part.pricing_source||{};
+      return {model:part.model,qty:line.qty*(Number(part.qty)||0),
+        price:Number(source.consolidated_bare_unit_price??part.unitPrice)||0,source};
+    })
+   :[line];
+  const revenue=allocatedQuotationAmounts(net,checks.map(part=>Math.max(0,part.qty*part.price)));
+  return checks.flatMap((part,i)=>{
+   const replacement=part.source.motor_replacement;
+   const floor=Number(replacement?.completePumpSourceCost);
+   if(replacement?.formulaVersion!==50213||!(floor>0)||!(part.qty>0))return [];
+   const shortfall=Math.round((part.qty*floor-revenue[i])*100)/100;
+   return shortfall>0?[{model:part.model,shortfall,revenue:revenue[i]}]:[];
+  });
+ });
+}
+function renderQuotationTotals(itemSum,lines=[]) {
  const totals = quotationTotals(itemSum, quotationAdjustments());
  const sstInput = $('quoteSst'), discountInput = $('quoteDiscount');
  discountInput.max = totals.discountLimit;
@@ -1694,6 +1729,12 @@ function renderQuotationTotals(itemSum) {
  $('quoteSstAmount').textContent = sstInvalid ? '—' : '+ ' + money(totals.sst);
  $('quoteDiscountAmount').textContent = discountInvalid ? '—' : '− ' + money(totals.discount);
  $('quoteTotal').textContent = error.hidden ? money(totals.total) : '—';
+ const warning=$('barePumpDiscountWarning');
+ if(warning){
+  const review=!discountInvalid&&!isQuotationSealed()?barePumpDiscountShortfalls(lines,totals.discount):[];
+  warning.hidden=review.length===0;
+  warning.textContent=review.map(item=>`${item.model||'Bare pump'}: revenue after the quotation discount is below the complete pump source cost.`).join(' ');
+ }
  return totals.total;
 }
 for (const id of ['quoteSst', 'quoteDiscountMode', 'quoteDiscount']) {
@@ -1701,9 +1742,10 @@ for (const id of ['quoteSst', 'quoteDiscountMode', 'quoteDiscount']) {
 }
 function calcTotal(){
  let total=0,complete=0,warning=0,error=0;
- const rows=[...document.querySelectorAll('.quote-item')];
+ const rows=[...document.querySelectorAll('.quote-item')],discountLines=[];
  rows.forEach(r=>{
   const model=r.querySelector('.item-model').value.trim(),qty=+r.querySelector('.item-qty').value||0,price=+r.querySelector('.item-price').value||0,itemTotal=qty*price;
+  discountLines.push({model,qty,price,source:parseQuoteJson(r.dataset.pricingSource)||{}});
   r.querySelector('.item-total').textContent=money(itemTotal);r.querySelector('.item-summary-model').textContent=model||'New Item';r.querySelector('.item-summary-qty').textContent=`Qty: ${printQty(qty,quoteItemUnit(r))}`;r.querySelector('.item-summary-total').textContent=money(itemTotal);r.classList.remove('status-complete','status-warning','status-error');
   let status,tooltip;
   const original=parseQuoteJson(r.dataset.originalQuotationItem);
@@ -1718,7 +1760,7 @@ function calcTotal(){
   r.classList.add(`status-${status}`);const indicator=r.querySelector('.item-status-indicator');if(indicator){indicator.dataset.tooltip=tooltip;indicator.setAttribute('aria-label',tooltip.replace(/\n/g,' — '));}
   total+=itemTotal;
  });
- total=renderQuotationTotals(total);
+ total=renderQuotationTotals(total,discountLines);
  if($('itemCount'))$('itemCount').textContent=`(${rows.length})`;if($('completeCount'))$('completeCount').textContent=complete;if($('warningCount'))$('warningCount').textContent=warning;if($('errorCount'))$('errorCount').textContent=error;
  setTimeout(updateQuotePageIndicators,0);updateQuotationCustomerLock();scheduleQuotationBadgeUpdate();return total
 }

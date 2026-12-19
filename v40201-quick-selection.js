@@ -536,7 +536,7 @@ async function processNext(request) {
     if (state.pending !== request) return;
     const data = response.suitable ? applyDashboardStockPriority(entry,response.data,request.includeColdItems) : null;
     state.responded[entry.key] = true;
-    state.results[entry.key] = {suitable:!!data,data,error:response.error,dualCondition:Number(response.data?.dual_condition_count)||0};
+    state.results[entry.key] = {suitable:!!data,data,error:response.error};
     renderResults(false);
   }
   state.currentEntry = null;
@@ -627,7 +627,7 @@ function refreshVisibleQuickStock(){
 }
 for(const event of ['KEYSUITE_STOCK_REFRESHED','KEYSUITE_AUTH_CONTEXT_READY','KEYSUITE_AUTH_CONTEXT_CLEARED','keysuite-permissions-changed'])
   window.addEventListener(event,refreshVisibleQuickStock);
-function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(quickModelLabel(e,data,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}${data?.head_shortfall_pct>1e-9?'<span class="ks405-enhanced-tag" style="color:#92400e;background:#fef3c7">Head shortfall '+Number(data.head_shortfall_pct).toFixed(2)+'%</span>':''}${data?.velocity_exceeded?'<span class="ks405-enhanced-tag">Velocity exceeded</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.firstElementChild.after(quickStockCell(e,data));b.onclick=()=>openCurve(e,data);return b}
+function modelButton(e,data,defaultEff='IE3'){const b=document.createElement('button');b.type='button';b.className='ks39442-model';const enhanced=enhancedEligible(e)&&!!data?.enhanced,cold=String(data?.stock_status||'').toLowerCase()==='cold';b.innerHTML=`<span class="ks39442-model-name"><b>${esc(quickModelLabel(e,data,enhanced))}</b>${enhanced?'<span class="ks405-enhanced-tag">Enhanced</span>':''}${cold?'<span class="ks405-enhanced-tag">Cold Item</span>':''}${data?.head_shortfall_pct>1e-9?'<span class="ks405-enhanced-tag" style="color:#92400e;background:#fef3c7">Head shortfall '+Number(data.head_shortfall_pct).toFixed(2)+'%</span>':''}${data?.velocity_exceeded?'<span class="ks405-enhanced-tag" style="color:#991b1b;background:#fee2e2">Velocity exceeded</span>':''}</span><span class="ks39442-value">${kw(data?.motor_kw)}</span><span class="ks39442-value">${poleFrom(data)}</span><span class="ks39442-value">${esc(effClass(data,defaultEff))}</span>`;b.firstElementChild.after(quickStockCell(e,data));b.onclick=()=>openCurve(e,data);return b}
 function renderResults(final=false){const host=$('ksV39442Results'),status=$('ksDutyStatus');if(!host)return;host.innerHTML='';const selected=selectedEntries(),available=customerPriceScope().entries;let shown=0;selected.forEach(e=>{const r=state.results[e.key];if(!r?.suitable||!r.data)return;shown++;const series=visibleSeriesLabel(e,available),isEnhanced=enhancedEligible(e)&&!!r.data.enhanced,seriesLabel=`${e.brand.brand_name} · ${series}${isEnhanced?' · Enhanced':''}`,sec=document.createElement('section');sec.className='ks39442-series';sec.innerHTML=`<button class="ks39442-series-head" type="button">${esc(seriesLabel)} ▼</button><div class="ks39442-series-body"><div class="ks39442-columns"><span>Pump Model</span><span class="ks39442-stock">Stock</span><span>Motor kW</span><span>Pole</span><span>Eff</span></div><div class="ks39442-section">Most Suitable</div><div class="ks39442-rec"></div><div class="ks39442-section">Alternative Models</div><div class="ks39442-alt"></div></div>`;const body=sec.querySelector('.ks39442-series-body'),head=sec.querySelector('.ks39442-series-head');head.onclick=()=>{body.hidden=!body.hidden;head.textContent=`${seriesLabel}${body.hidden?' ▸':' ▼'}`};const defaultEff=effClass(r.data,(normalizeGroup(e.productGroup)==='CHC_G1'||e.family==='BFI')?'IE2':'IE3');const entries=[r.data,...(r.data.alternatives||[])], normal=entries.filter(item=>!item.velocity_exceeded&&!(item.head_shortfall_pct>1e-9)), near=entries.filter(item=>!item.velocity_exceeded&&item.head_shortfall_pct>1e-9), exceeded=entries.filter(item=>item.velocity_exceeded);
 if(normal.length){
   sec.querySelector('.ks39442-rec').appendChild(modelButton(e,normal[0],defaultEff));
@@ -640,11 +640,6 @@ if(near.length){
   const title=document.createElement('div');title.className='ks39442-section';
   title.textContent='Near Duty — Head Shortfall';body.append(title);
   near.forEach(item=>body.append(modelButton(e,item,defaultEff)));
-}
-if(r.dualCondition){
-  const notice=document.createElement('p');notice.className='muted';
-  notice.textContent=r.dualCondition+' candidate(s) await classification because they have both head shortfall and excess velocity.';
-  body.append(notice);
 }
 if(exceeded.length){
   const title=document.createElement('div');title.className='ks39442-section';
