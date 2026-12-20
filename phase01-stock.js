@@ -2,7 +2,7 @@
   'use strict';
 
   const FAMILY = {
-    productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBgf:'BGF',productBsv:'BSV',
+    productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
     productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
@@ -104,6 +104,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
+    if(family==='BSI')return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
@@ -341,7 +342,7 @@
         });
         const group=groups.get(key);
         const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
-        group.searchText.push([row.model,row.family,codes?.[row.key],[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
+        group.searchText.push([row.model,row.family,row.family==='BSI'?'B.G.Reich':row.brand,codes?.[row.key],[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
         if(group.seen.has(config?.id??index))continue;
         group.seen.add(config?.id??index);
         for(const [column,field] of quantityFields.entries()){

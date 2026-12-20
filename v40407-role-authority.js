@@ -5,8 +5,8 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BFI','BGF','BSV','BSW','ES','HSC','ISO','SO'];
-  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
+  const FAMILIES=['CHC','CR','KV','BFI','BSI','BGF','BSV','BSW','ES','HSC','ISO','SO'];
+  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBsi:'BSI',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
     productBaseplate:'BASEPLATE',

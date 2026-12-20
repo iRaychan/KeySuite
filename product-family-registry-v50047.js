@@ -5,7 +5,7 @@
   const families = Object.freeze([
     { code: 'BASEPLATE', label: 'Baseplate' }, { code: 'BFI', label: 'BFI' },
     { code: 'B', label: 'B' }, { code: 'BCP', label: 'BCP' },
-    { code: 'BGF', label: 'BGF' }, { code: 'BGJ', label: 'BGJ' }, { code: 'G', label: 'G' }, { code: 'BSV', label: 'BSV' },
+    { code: 'BGF', label: 'BGF' }, { code: 'BGJ', label: 'BGJ' }, { code: 'BSI', label: 'BSI' }, { code: 'G', label: 'G' }, { code: 'BSV', label: 'BSV' },
     { code: 'BSW', label: 'BSW' },
     { code: 'CHC_G1', label: 'CHC G1', baseFamily: 'CHC', generation: 'G1' },
     { code: 'CHC_G2', label: 'CHC G2', baseFamily: 'CHC', generation: 'G2', legacyCodes: ['CHC'] },

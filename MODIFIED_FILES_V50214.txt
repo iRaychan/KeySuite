@@ -1,0 +1,46 @@
+KeySuite V5.02.14 Phase 02 upgrade from the approved V5.02.13 FULL application.
+
+Replace
+
+RELEASE.json
+VERSION.txt
+app.js
+auth.js
+catalogue-order-v50120.js
+categories.js
+costing-audit-v50032.js
+index.html
+phase01-stock.js
+pricing.js
+product-family-registry-v50047.js
+release-version.js
+stock-source-v50088.js
+sw.js
+v40001-customer-brand-settings.js
+v40001-multibrand.js
+v40407-role-authority.js
+
+Add
+
+BSI_MODEL_CONFIGURATION_RECONCILIATION_V50214.md
+KeySuite_V5.02.14_ACCEPTANCE.md
+KeySuite_V5.02.14_CHANGELOG.md
+MIGRATION_ROLLBACK_V50214_PHASE02.md
+MODIFIED_FILES_V50214.txt
+PHASE02_CORRECTIVE_VERIFICATION_V50214.md
+README_UPGRADE_V50214.md
+TESTING_BRANCH_V50214.md
+bsi-v50214.css
+bsi-v50214.js
+supabase/migrations/20261220190000_v50214_bsi_option_a.sql
+supabase/rollback_v50214_bsi_before_use.sql
+
+Remove from V5.02.13
+
+None.
+
+If Phase 01 was overlaid locally, remove its superseded BSI migration before overlaying Phase 02.
+An environment that already applied Phase 01 needs a reviewed migration.
+
+The Stock Code migration 20261219064253 is carried unchanged in FULL and omitted from UPGRADE.
+Existing production users must not execute the Stock Code migration again.

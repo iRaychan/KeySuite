@@ -25,7 +25,12 @@
     const codes = ranks[scope]?.codes || (scope === 'ISO'||scope==='SO' ? isoOrder :
       scope === 'ES' ? window.KeySuiteESConfigurationOrder?.codes : null) || defaults[scope];
     if (!codes?.length) return [...rows];
-    const rank = new Map(codes.map((code, index) => [code, index]));
+    const orderedCodes = [...codes];
+    if (scope===seriesScope && !orderedCodes.includes('BSI')) {
+      const after = Math.max(orderedCodes.indexOf('BGJ'),orderedCodes.indexOf('BGF'));
+      if (after>=0) orderedCodes.splice(after+1,0,'BSI');
+    }
+    const rank = new Map(orderedCodes.map((code, index) => [code, index]));
     return [...rows].sort((a, b) => (rank.get(identity(a)) ?? codes.length) -
       (rank.get(identity(b)) ?? codes.length));
   }

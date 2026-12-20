@@ -1,14 +1,14 @@
 {
-  "version": "5.02.13",
-  "baseline": "5.02.12",
-  "upgrade_supported_from": "5.02.12",
-  "release_status": "final_corrective_candidate_pending_acceptance",
-  "package_revision": "final-corrective-assembly-nav",
+  "version": "5.02.14",
+  "baseline": "5.02.13",
+  "upgrade_supported_from": "5.02.13",
+  "release_status": "local_candidate_pending_acceptance",
+  "package_revision": "phase-02-bsi-option-a",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": false,
-  "production_migration_applied": true,
+  "new_database_migration_required": true,
+  "production_migration_applied": false,
   "staff_pricing_inheritance_available": false,
-  "supabase_data_seed_required": false,
+  "supabase_data_seed_required": true,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
@@ -22,6 +22,8 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "Phase 02 enforces exact BSI stock configurations, existing staff and customer authority, and restricted BSI quotation and costing access.",
+    "BSI and BSIN commercial catalogue, Price List, Product, Quotations and KeyStock.",
     "The 500 ms Assembly navigation follows only the completed action and its populated System, and respects subsequent navigation.",
     "Final V5.02.13 corrective build exposes bare-pump audit stages and bounds Stock Code rendering to one series and one page.",
     "V5.02.13 classifies combined Quick Selection warnings and applies approved MOTOR margin, Fixed MYR, Stock source, RM10 rounding and document discount handling.",
@@ -42,6 +44,7 @@
     "Dynamic Seal pricing uses the exact ES configuration without separate seal, elastomer, or component surcharge. Searchable registered KeyStock locations."
   ],
   "known_issues": [
+    "Phase 02 requires authenticated staging acceptance before managed release approval.",
     "Unverified Quick Selection paths retain V5.02.12 behavior pending authoritative curve-point mappings.",
     "Fixed MYR bare quotes require a valid independent complete-pump cost. Authenticated release acceptance remains outstanding.",
     "Stock History offers guarded component removal and retained-spare replacement corrections, independent spare receipts and existing V5.02.02 edits. Linked spare issue, adjustment and repair permit reason and remark corrections. General inventory reassignment and full staging acceptance remain outstanding.",
@@ -54,11 +57,15 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50213",
-  "new_database_migrations": [],
-  "carried_forward_database_migrations": ["20261219064253_v50212_stock_codes.sql"],
+  "asset_revision": "50214-p02",
+  "new_database_migrations": [
+    "20261220190000_v50214_bsi_option_a.sql"
+  ],
+  "carried_forward_database_migrations": [
+    "20261219064253_v50212_stock_codes.sql"
+  ],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.13_ACCEPTANCE.md"
+    "report": "KeySuite_V5.02.14_ACCEPTANCE.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

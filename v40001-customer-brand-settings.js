@@ -54,7 +54,7 @@
   const isMaster=b=>!!b&&(low(b.brand_type)==='master'||low(b.brand_key)==='b.g.reich'||low(b.brand_name)==='b.g.reich');
   const mappings=()=>((api()?.state?.mappings)||[]).filter(m=>m&&m.active!==false);
   const HYDRAULIC_FAMILIES=['CHC','CR','KV','BFI','BGF','BSW','ES','HSC','ISO'];
-  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSV','BSW','ES','HSC','ISO','MOTOR','ENGINE','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
+  const PRICE_GROUPS=['CHC_G1','CHC_G2','CR','KV','BFI','BGF','BGJ','BSI','BSV','BSW','ES','HSC','ISO','MOTOR','ENGINE','BASEPLATE','COUPLING','KEYPLC','MANIFOLD','GWS'];
   const priceGroups=()=>{const found=new Set(PRICE_GROUPS);document.querySelectorAll('[data-category-product]').forEach(button=>found.add(normalizeGroup(button.dataset.categoryProduct)));(window.KEYSUITE_SECURE_DATA?.categories||[]).forEach(category=>Object.keys(category?.productRules||{}).forEach(group=>found.add(normalizeGroup(group))));found.delete('GENERAL');found.delete('KEYLAB');return [...found].filter(Boolean)};
   const FAMILIES=HYDRAULIC_FAMILIES;
   const normalizeGroup=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,'_');
@@ -63,7 +63,7 @@
     if(g==='CHC'||g==='CHC_G1'||g==='CHC_G2')return 'CHC';
     if(g==='CR')return 'CR';
     if(g==='KV')return 'KV';
-    if(g==='BFI')return 'BFI';
+    if(g==='BFI'||g==='BSI')return g;
     if(['BGF','BSW','ES','HSC','ISO'].includes(g))return g;
     return '';
   };
@@ -99,6 +99,7 @@
         out.push({brand:b,family:'CR',productGroup:'CR',key:keyOf(b.id,'CR')});
         out.push({brand:b,family:'KV',productGroup:'KV',key:keyOf(b.id,'KV')});
         out.push({brand:b,family:'BFI',productGroup:'BFI',key:keyOf(b.id,'BFI')});
+        out.push({brand:b,family:'BSI',productGroup:'BSI',key:keyOf(b.id,'BSI')});
         ['BGF','BSW','ES','HSC'].forEach(f=>out.push({brand:b,family:f,productGroup:f,key:keyOf(b.id,f)}));
         out.push({brand:b,family:'ISO',productGroup:'ISO',key:keyOf(b.id,'ISO')});
         return;
@@ -135,6 +136,7 @@
         out.push({brand:b,priceGroup:'BSW',family:'BSW',selectionKey:keyOf(b.id,'BSW'),key:priceKeyOf(b.id,'BSW')});
         out.push({brand:b,priceGroup:'BGF',family:'BGF',selectionKey:keyOf(b.id,'BGF'),key:priceKeyOf(b.id,'BGF')});
         out.push({brand:b,priceGroup:'BGJ',family:'BGJ',selectionKey:'',key:priceKeyOf(b.id,'BGJ')});
+        out.push({brand:b,priceGroup:'BSI',family:'BSI',selectionKey:keyOf(b.id,'BSI'),key:priceKeyOf(b.id,'BSI')});
         out.push({brand:b,priceGroup:'ES',family:'ES',selectionKey:keyOf(b.id,'ES'),key:priceKeyOf(b.id,'ES')});
         out.push({brand:b,priceGroup:'HSC',family:'HSC',selectionKey:keyOf(b.id,'HSC'),key:priceKeyOf(b.id,'HSC')});
         out.push({brand:b,priceGroup:'ISO',family:'ISO',selectionKey:keyOf(b.id,'ISO'),key:priceKeyOf(b.id,'ISO')});
@@ -722,7 +724,7 @@
     if(!rawEntries().some(e=>String(e.brand.id)===String(brandId)&&normalizedPriceGroup(e.productGroup||e.family)===group))return false;
     if(isPriceAllowed(brandId,group,cid)!==true)return false;
     const pref=cache.get(String(cid));if(!pref)return false;
-    const selectionKey=group==='CHC_G1'?keyOf(brandId,'CHC_G1'):group==='CHC_G2'?keyOf(brandId,'CHC'):group==='CR'?keyOf(brandId,'CR'):group==='KV'?keyOf(brandId,'KV'):group==='BFI'?keyOf(brandId,'BFI'):keyOf(brandId,group);
+    const selectionKey=group==='CHC_G1'?keyOf(brandId,'CHC_G1'):group==='CHC_G2'?keyOf(brandId,'CHC'):group==='CR'?keyOf(brandId,'CR'):group==='KV'?keyOf(brandId,'KV'):['BFI','BSI'].includes(group)?keyOf(brandId,group):keyOf(brandId,group);
     return new Set(pref.keys||[]).has(selectionKey);
   }
   function isTeskMeteringEnabled(cid=currentPreferenceCustomerId()){
@@ -748,7 +750,7 @@
       else if(family==='ES')group='ES';
       else if(family==='ISO')group='ISO';
       else if(window.KeySuiteProductFamilies?.get(family)&&!['CHC','GWS','BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(family))group=family;
-      else if(family==='BGJ')group='BGJ';
+      else if(family==='BGJ'||family==='BSI')group=family;
       else if(family==='CR')group='CR';
       else if(family==='CHC')group=String(source.generation_code||pump.keysuite_generation_code||'G2').toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
       else if(family==='MOTOR')group='MOTOR';

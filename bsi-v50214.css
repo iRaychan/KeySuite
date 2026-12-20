@@ -1,0 +1,77 @@
+.bsi-toolbar {
+  grid-template-columns: 1.2fr .9fr .7fr 1fr .8fr;
+}
+
+.bsi-toolbar label,
+.bsi-price-tools label,
+#bsiAdjustments label {
+  display: grid;
+  gap: .4rem;
+}
+
+.bsi-price-tools,
+#bsiRates,
+#bsiAdjustments {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .8rem;
+}
+
+#bsiPriceList details + details,
+#bsiPriceList details form,
+#bsiPriceList details > .bsi-price-tools {
+  margin-top: .8rem;
+}
+
+.bsi-table-scroll {
+  overflow-x: auto;
+}
+
+#bsiPriceList table {
+  width: 100%;
+  min-width: 640px;
+  table-layout: fixed;
+}
+
+#bsiPriceList th:nth-child(1) { width: 17%; }
+#bsiPriceList th:nth-child(2),
+#bsiPriceList th:nth-child(4) { width: 24%; }
+#bsiPriceList th:nth-child(3),
+#bsiPriceList th:nth-child(5) { width: 13%; }
+#bsiPriceList th:nth-child(6) { width: 9%; }
+
+#bsiPriceList td:last-child,
+#bsiPriceList thead th:last-child {
+  text-align: right;
+}
+
+.bsi-amount {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-left: .6rem;
+  border: 1px solid #c9d4e4;
+  border-radius: 8px;
+  color: #516277;
+}
+
+.bsi-amount input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: right;
+}
+
+.bsi-price-saved {
+  background: #c5efce;
+}
+
+#productBsi [data-product-action-slot="curve"] { grid-column: 3; }
+#productBsi [data-product-action-slot="assembly"] { grid-column: 4; }
+#productBsi .action-quote { grid-column: 5; }
+
+@media (max-width: 850px) {
+  .bsi-toolbar { grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); }
+}

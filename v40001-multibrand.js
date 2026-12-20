@@ -73,6 +73,7 @@
     return priceGroupFor(group||family);
   };
   const customerAllowsProduct=(brandId,productGroup='',family='',cid=navigationCustomerId())=>{
+    if(customerPriceGroup(productGroup,family)==='BSI')return true;
     cid=String(cid||'');
     if(!cid)return true;
     const api=customerPreferenceApi();if(!api)return false;
@@ -166,7 +167,7 @@
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
   function sourceFamily(source,row=null){return String(source?.product_family||source?.family||source?.productFamily||row?.dataset?.productFamily||'').toUpperCase()}
   function inferFamilyFromPage(page=''){
-    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
+    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productBsi:'BSI',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
     return map[page]||'';
   }
   function inferSeries(model,source={}){
@@ -556,7 +557,7 @@
   }
   function applyBrandMargin(row,{resetBase=false}={}){
     if(!row||state.applyingMargin||row.dataset.restoredQuotationItem==='true'||window.KeySuiteApp?.isQuotationSealed?.())return;const price=row.querySelector('.item-price');if(!price)return;
-    const bid=rowBrandId(row);if(!bid)return;const source=sourceOfRow(row);if(source.manual_override===true||source.quotation_manual_unit_price!=null)return;const cid=quoteCustomerId(),margin=customerBrandMargin(cid,bid);
+    const bid=rowBrandId(row);if(!bid)return;const source=sourceOfRow(row);if(source.manual_override===true||source.quotation_manual_unit_price!=null||source.bsi_audit_ref)return;const cid=quoteCustomerId(),margin=customerBrandMargin(cid,bid);
     if(source.carried_final_price===true||String(source.product_family).toUpperCase()==='ASSEMBLY')return;
     const invalidMessage='Cannot quote: Brand Margin must be a valid percentage from 0% to below 100%.';
     if(!Number.isFinite(margin)||margin<0||margin>=1){row.dataset.pricingValidationError=invalidMessage;return;}
@@ -924,6 +925,7 @@
       {label:'BFI',family:'BFI',productGroup:'BFI',page:'productBfi'},
       {label:'BGF',family:'BGF',productGroup:'BGF',page:'productBgf'},
       {label:'BGJ',family:'BGJ',productGroup:'BGJ',page:'productBGJ'},
+      {label:'BSI',family:'BSI',productGroup:'BSI',page:'productBsi'},
       {label:'BSV',family:'BSV',productGroup:'BSV',page:'productBsv'},
       {label:'BSW',family:'BSW',productGroup:'BSW',page:'productBsw'},
       {label:'ES',family:'ES',page:'productEs'},
@@ -943,7 +945,7 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSI:'productBsi',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
     if(built)return built.map(f=>{

@@ -73,6 +73,7 @@
   function multipliers(family='CHC_G2'){
     const raw=normalizedFamily(family),code=raw==='CHC'?'CHC_G2':raw;
     const book=secureData.productMultipliers||{};
+    if(code==='BSI'&&window.KeySuiteBSI)return window.KeySuiteBSI.rates();
     const rates=book[code]||(code==='CHC_G2'?book.CHC:null)||{};
     return {USD:Number(rates.USD??(code==='HSC'?window.KeySuiteHscData?.usdMultiplier:null)??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
   }
@@ -304,7 +305,7 @@
       const row=window.KeySuiteStockCost?.lookup(stockFamily,variant,options,pricingBrandId);
       stockCheck={family:stockFamily,variant,brandId:pricingBrandId,stockProductId:options.stockProductId,stockModel:options.stockModel,stockVariant:options.stockVariant,stockConfigurationId:options.stockConfigurationId,observed:row?.cost??null};
       if(row){
-        allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,rarity:resolveModelRarity(priceBook,options.rarityBook,variant)});
+        allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,rarity:options.stockRarity||resolveModelRarity(priceBook,options.rarityBook,variant)});
         stockAvailable=Number(row.available);
         if(Number(options.qty??options.quantity??1)>stockAvailable)stockWarning='Insufficient stock. Available quantity: '+row.available;
       }else stockWarning='STOCK unavailable for this exact product and configuration.';
@@ -394,7 +395,7 @@
   function pricingSourceBlockReason(source={}){
     if(source.manual_override===true)return '';
     const family=String(source.product_family||source.family||'CHC').toUpperCase();
-    if(family==='MANUAL'||source.manual_override===true)return '';
+    if(family==='MANUAL'||source.manual_override===true||(family==='BSI'&&source.bsi_audit_ref))return '';
     if(family==='ASSEMBLY'){
       if(source.carried_final_price===true||String(source.pricing_mode||'').toLowerCase()==='carried_final')return '';
       for(const entry of source.assembly_items||[]){
@@ -1024,6 +1025,7 @@
     if(family==='BGF')return findBgfPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='B'||family==='BCP')return findCloseCoupledPrice(family,source.product_id||source.model,{...options,customer,category:cat,pricingMode});
+    if(family==='BSI')return window.KeySuiteBSI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BFI')return findBfiPrice(source.product_id||source.model,source.motor_phase||source.variant||'3Ph',{...options,customer,category:cat,pricingMode,material:source.pump_material||source.material_variant||source.material,bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
     if(family==='GWS')return findGwsPrice(source.product_id||source.model,null,{...options,customer,category:cat,pricingMode});
     if(family==='ES')return findEsPrice(source.product_id,source.variant||source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
@@ -1284,7 +1286,7 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
     const customer=quotationCustomer(),cat=categoryForCustomer(customer);if(!customer||!cat)return;
     for(const row of [...document.querySelectorAll('.quote-item[data-pricing-source]')]){
       let source={};try{source=JSON.parse(row.dataset.pricingSource||'{}')}catch(_){ }
-      if(source.manual_override===true||source.quotation_manual_unit_price!=null||row.dataset.restoredQuotationItem==='true')continue;
+      if(source.manual_override===true||source.quotation_manual_unit_price!=null||row.dataset.restoredQuotationItem==='true'||source.bsi_audit_ref)continue;
       if(String(source.product_family||'').toUpperCase()==='ASSEMBLY'){
         // V4.28.71 Assembly/System quotations carry the already-final assembly
         // unit price. Customer/category refresh must not re-run leaf pricing or Fuel.
