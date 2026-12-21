@@ -228,6 +228,7 @@
       configurations=configurations.filter(c=>configurationMatches(c,reference,tracked));
     }
     if(!configurations.length||(!configurationId&&!variant&&configurations.length!==1))return null;
+    if(['BSI','BHI'].includes(family)&&new Set(configurations.map(c=>c.id)).size>1)return null;
     const seen=new Set();
     let quantity=0;
     for(const {id,on_hand:raw} of configurations){
@@ -336,7 +337,8 @@
       const configs=row.configurations?.length?row.configurations:[null];
       for(const [index,config] of configs.entries()){
         const variant=String(config?.variant??'').trim();
-        const key=JSON.stringify([row.key||[row.family,row.model],variant||config?.id||index]);
+        const preferred=['BSI','BHI'].includes(row.family)?config?.id:variant;
+        const key=JSON.stringify([row.key||[row.family,row.model],preferred||config?.id||index]);
         if(!groups.has(key))groups.set(key,{
           model:row.model,variant,quantities:quantityFields.map(()=>0),seen:new Set(),searchText:[]
         });

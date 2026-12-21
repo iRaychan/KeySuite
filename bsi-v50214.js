@@ -70,7 +70,7 @@
       models.sort((a,b)=>a.source_row-b.source_row);
       const byModel = new Map(models.map(model=>[model.id,model]));
       for (const sku of skus) sku.base = byModel.get(sku.model_id);
-      return current = {data,models,skus,seals,
+      return current = {data,models,skus,seals:seals.map(seal=>({...seal,label:seal.label.replaceAll('Â·','·')})),
         prices:new Map(prices.map(row=>[priceKey(row.sku_id,row.currency),row])),
         rates:new Map(rates.map(row=>[row.currency,Number(row.multiplier)])),
         adjustments:new Map(adjustments.map(row=>[row.seal_code,Number(row.amount)]))

@@ -558,10 +558,11 @@
       .sort(([a],[b])=>a.localeCompare(b)).flatMap(([id,values])=>[values].flat().sort().map(v=>state.options.find(o=>o.id===v)?.prefix||'')).filter(Boolean).join(' / ');
   }
   function compactConfiguration(config){
-    const variant=inventoryVariantLabel(config?.item_key?.startsWith('BFI:')?item(config.item_key):null,config?.variant)||'Unconfigured',prefix=configurationPrefix(config);
+    const variant=inventoryVariantLabel(/^(BFI|BSI|BHI):/.test(config?.item_key||'')?item(config.item_key):null,config?.variant)||'Unconfigured',prefix=configurationPrefix(config);
     return variant+(prefix?' — '+prefix:'');
   }
   function inventoryVariantLabel(model,variant){
+    if(hasSkuPricelistLink(model?.family))return model.choices?.find(choice=>choice.code===variant)?.label?.replaceAll('Â·','·')||variant;
     const phase=model?.family==='BFI'&&String(variant||'').match(/^(BFIN?):([13])Ph$/i);
     if(!phase)return variant;
     const name=String(model.model).replace(/^BFIN?\b/i,phase[1].toUpperCase()).replace(/[TE]+$/i,'');
@@ -956,7 +957,7 @@
       &&(state.parts||[]).some(p=>p.series_key===model.family&&!p.retired);
     const batchRows=new Map(batches.map(b=>{
       const config=configs.get(b.configuration_id);
-      const group=config.variant?'variant:'+config.variant:'configuration:'+config.id;
+      const group=config.variant&&!hasSkuPricelistLink(model.family)?'variant:'+config.variant:'configuration:'+config.id;
       if(!buckets.has(group))buckets.set(group,[]);
       buckets.get(group).push(b);
       const qty=summarize([b]);
@@ -1711,6 +1712,72 @@
   }
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
+  const hasSkuPricelistLink=family=>family==='BHI'||family==='BSI';
+  function skuPricelistConfigurations(family,members){
+    const prefixes=family==='BHI'?['BHI']:['BSI','BSIN'];
+    const configs=new Map(prefixes.flatMap(prefix=>[1,3].map(phase=>{
+      const id=prefix+':'+phase+'Ph';
+      const material=prefix==='BHI'?'SS304 (Cast Iron Connection)':prefix==='BSIN'?'SS316':'SS304';
+      return [id,{id,label:id,material,phase:phase+' Phase',models:[]}];
+    })));
+    for(const model of members){
+      const sku=String(model.key).match(/^(BHI|BSI):(bhi|bsin?)-[0-9][a-z0-9-]*$/i);
+      if(!sku||sku[1].toUpperCase()!==family)continue;
+      const prefix=sku[2].toUpperCase();
+      configs.get(prefix+':'+(/t$/i.test(model.key)?'3Ph':'1Ph'))?.models.push(model);
+    }
+    return configs;
+  }
+  function skuPricelistDetails(option,members){
+    if(!option)return '<p>No Pricelist configurations for this series.</p>';
+    return `<h3>${esc(option.label)}</h3><p><strong>Mapped</strong> · Valid for ${option.models.length} of ${members.length} catalogue SKUs.</p>
+      <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
+      <h4>Automatic mapping</h4><div class="stock-link-record"><strong>Mapped</strong>
+      <p>Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}</p></div>
+      <p class="stock-browser-note">The selected SKU sets material and phase. Choose Mechanical Seal and Elastomer separately when receiving stock.</p>`;
+  }
+  function sealComponents(label){
+    const match=String(label||'').replaceAll('Â·','·').match(/^(.+?)\s*·\s*(Viton|EPDM|NBR)$/);
+    return match?{face:match[1],elastomer:match[2]}:null;
+  }
+  function splitReceiptSealSelect(control,mappings,key,enabled){
+    const anchor=control.parentElement.tagName==='LABEL'?control.parentElement:control;
+    if(anchor.nextElementSibling?.hasAttribute('data-split-receipt-seal'))anchor.nextElementSibling.remove();
+    const rows=mappings.map(m=>({...sealComponents(m.label),key:key(m)}));
+    const pairs=new Set(rows.map(row=>JSON.stringify([row.face,row.elastomer])));
+    const split=enabled&&rows.length>0&&rows.every(row=>row.face&&row.elastomer)&&pairs.size===rows.length;
+    control.hidden=split;
+    if(anchor!==control)anchor.hidden=split;
+    if(control.name==='configuration')control.required=!split;
+    if(!split)return;
+    const container=document.createElement('div');
+    container.dataset.splitReceiptSeal='';
+    const makeSelect=(label,values,current)=>{
+      const wrapper=document.createElement('label'), select=document.createElement('select');
+      wrapper.append(label,select);container.append(wrapper);
+      select.replaceChildren(new Option('Select',''),...[...new Set(values)].map(value=>new Option(value,value)));
+      select.value=current||'';
+      return select;
+    };
+    const current=rows.find(row=>row.key===control.value);
+    const face=makeSelect('Mechanical Seal',rows.map(row=>row.face),current?.face);
+    const elastomer=makeSelect('Elastomer',[],current?.elastomer);
+    const faceRows=()=>rows.filter(row=>row.face===face.value);
+    const updateElastomers=value=>{
+      elastomer.replaceChildren(new Option('Select',''),...[...new Set(faceRows().map(row=>row.elastomer))].map(value=>new Option(value,value)));
+      elastomer.value=value||'';
+      if(elastomer.selectedIndex<0)elastomer.value='';
+      elastomer.disabled=!face.value;
+    };
+    const commit=()=>{
+      control.value=faceRows().find(row=>row.elastomer===elastomer.value)?.key||'';
+      control.dispatchEvent(new Event('change'));
+    };
+    face.onchange=()=>{updateElastomers(elastomer.value);commit();};
+    elastomer.onchange=commit;
+    updateElastomers(current?.elastomer);
+    anchor.after(container);
+  }
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);
   const seriesMappings=()=> (state.series_mappings||[]).filter(m=>m.series_key===dropdownSeries&&!m.retired);
@@ -1948,20 +2015,22 @@
     if(!series.includes(dropdownSeries)){dropdownSeries=series[0]||'';dropdownOption='';optionDraft=null;}
     const members=catalog.filter(i=>i.family===dropdownSeries), label=seriesLabel(dropdownSeries);
     const group=state.groups.find(g=>g.series_key===dropdownSeries&&g.kind===dropdownKind&&!g.retired);
-    const configurations=new Map();
+    const skuLinked=hasSkuPricelistLink(dropdownSeries);
+    const physicalConfigurations=new Map();
     for(const model of members)for(const choice of model.choices||[]){
-      if(!configurations.has(choice.code))configurations.set(choice.code,{id:choice.code,label:choice.label,models:[]});
-      configurations.get(choice.code).models.push(model);
+      if(!physicalConfigurations.has(choice.code))physicalConfigurations.set(choice.code,{id:choice.code,label:skuLinked?choice.label.replaceAll('Â·','·'):choice.label,models:[]});
+      physicalConfigurations.get(choice.code).models.push(model);
     }
+    const configurations=skuLinked?skuPricelistConfigurations(dropdownSeries,members):physicalConfigurations;
     const seriesParts=()=> (state.parts||[]).filter(p=>p.series_key===dropdownSeries&&!p.retired);
-    const configurationOrder=orderConfigurations([...configurations.values()],dropdownSeries,x=>x.id);
+    const configurationOrder=skuLinked?[...configurations.values()]:orderConfigurations([...configurations.values()],dropdownSeries,x=>x.id);
     const list=dropdownKind==='linked'?configurationOrder:dropdownKind==='parts'?seriesParts():group?options(group):[];
     if(!list.some(o=>o.id===dropdownOption))dropdownOption=list[0]?.id||'';
     const option=list.find(o=>o.id===dropdownOption), editable=editMode&&canDropdowns();
     const row=(attribute,id,text,active,sub='')=>`<button type="button" class="stock-browser-row" ${attribute}="${esc(id)}" aria-pressed="${active}"><span>${esc(text)}${sub?`<small>${esc(sub)}</small>`:''}</span><span aria-hidden="true">›</span></button>`;
     let details='';
     if(dropdownKind==='linked'){
-      details=pricelistDetails(option,members,configurations,editable);
+      details=skuLinked?skuPricelistDetails(option,members):pricelistDetails(option,members,configurations,editable);
     }else if(dropdownKind==='parts'){
       const active=state.groups.filter(g=>g.series_key===dropdownSeries&&!g.retired&&['linked','critical','normal'].includes(g.kind)).sort(sort);
       details=optionDraft&&editable?`<form id="stockSeriesOptionForm"><h3>${optionDraft.id?'Edit Part':'Add Part'}</h3>
@@ -1990,12 +2059,12 @@
         ${editable?'':'<p class="stock-browser-note">Hold the “Hold 3s to Edit” button to make changes.</p>'}`;
     }
     return `<div class="stock-browser-heading"><div><h2>Dropdown Management</h2><p>Configure once for every model in a series</p></div><span>${editable?'Editing enabled':'View mode'}</span></div>
-      ${catalogueSorting(series,configurationOrder,editable)}
+      ${catalogueSorting(series,skuLinked?orderConfigurations([...physicalConfigurations.values()],dropdownSeries,x=>x.id):configurationOrder,editable)}
       <div class="stock-browser-scroll" tabindex="0" aria-label="Four-column dropdown configuration"><div class="stock-browser">
         <section aria-labelledby="stockSeriesTitle"><h3 id="stockSeriesTitle">1. Series</h3>${series.map(s=>row('data-series',s,seriesLabel(s),s===dropdownSeries)).join('')}</section>
         <section aria-labelledby="stockGroupingTitle"><h3 id="stockGroupingTitle">2. Grouping</h3>${Object.entries(groupingLabels).filter(([k])=>k!=='parts'||stockV105()).map(([k,v])=>row('data-grouping',k,v,k===dropdownKind)).join('')}</section>
         <section aria-labelledby="stockOptionsTitle"><h3 id="stockOptionsTitle">3. ${dropdownKind==='linked'?'Configurations':dropdownKind==='parts'?'Parts':dropdownKind==='critical'?'Critical Options':'Normal Options'}</h3>
-        ${list.map(o=>row('data-series-option',o.id,o.label,o.id===dropdownOption,dropdownKind==='linked'?(seriesMappings().some(m=>m.variant===o.id&&mappingStatus(m,configurations)==='Mapped')?'Mapped':'Unmapped'):'')).join('')||'<p class="stock-browser-note">No options configured.</p>'}
+        ${list.map(o=>row('data-series-option',o.id,o.label,o.id===dropdownOption,dropdownKind==='linked'?((skuLinked||seriesMappings().some(m=>m.variant===o.id&&mappingStatus(m,configurations)==='Mapped'))?'Mapped':'Unmapped'):'')).join('')||'<p class="stock-browser-note">No options configured.</p>'}
         ${dropdownKind==='linked'?'':`<button type="button" class="btn secondary stock-option-add" id="stockOptionAdd" ${editable?'':'disabled'}>＋ Add Option</button>`}</section>
         <section aria-labelledby="stockDetailsTitle"><h3 id="stockDetailsTitle">4. Option Details</h3><p>${esc(label)} — ${groupingLabels[dropdownKind]}</p>${details}</section>
       </div></div><p class="stock-browser-note">Series settings are shared automatically. Scroll horizontally on narrower screens.</p>`;
@@ -2776,7 +2845,7 @@
       if(!linked.length)return choices.length?choices.map(v=>({variant:v.code,label:v.label,selections:{}})):[{variant:'',label:'Unmapped',selections:{}}];
       const mappings=[...(state.series_mappings||[]).filter(m=>m.series_key===model.family),...state.mappings.filter(m=>m.item_key===model.key)];
       const available=mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id])));
-      return [...new Map(available.map(m=>[key(m),{...m,label:m.variant}])).values()];
+      return [...new Map(available.map(m=>[key(m),{...m,label:hasSkuPricelistLink(model.family)?choices.find(v=>v.code===m.variant).label:m.variant}])).values()];
     }
     const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
     const normalKey=s=>JSON.stringify(Object.entries(s).sort()),normalValue=v=>Object.fromEntries(JSON.parse(v||'[]'));
@@ -2805,6 +2874,7 @@
       ls.onfocus=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=o.title?(o.title==='No Normal Group'?'—':(prefix(normalValue(o.value))?prefix(normalValue(o.value))+' — ':'')+o.title):'—';};
       ls.onblur=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=prefix(normalValue(o.value))||'—';};
       cs.onchange=()=>{d.variant=cs.value;d.configured=true;};
+      splitReceiptSealSelect(cs,ms,key,hasSkuPricelistLink(series.value));
       ls.onchange=()=>{if(ls.value==='custom'){
         const dialog=document.createElement('dialog');dialog.className='stock-normal-dialog';dialog.innerHTML=`<h3>Normal Group options</h3>${ns.map(g=>`<label>${esc(g.label)}<select data-group="${g.id}" ${g.series_key?'multiple size="4"':''}><option value="">None</option>${options(g).map(o=>`<option value="${o.id}" ${[d.normal[g.id]].flat().includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')}<div class="stock-actions"><button type="button" class="btn" data-apply>Apply</button><button type="button" class="btn secondary" data-cancel>Cancel</button></div>`;form.append(dialog);dialog.showModal();dialog.querySelector('[data-apply]').onclick=()=>{d.normal=Object.fromEntries([...dialog.querySelectorAll('select')].flatMap(s=>{const v=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return v.length?[[s.dataset.group,v]]:[];}));d.labelled=true;dialog.close();};dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>{dialog.remove();drawRow(row);};
       }else if(ls.value!=='invalid'){d.normal=normalValue(ls.value);d.labelled=true;ls.blur();}};
@@ -2818,6 +2888,7 @@
       offered=orderConfigurations([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
       variant.replaceChildren(new Option('Select configuration',''),...offered.map(m=>new Option(m.variant||m.label,key(m))));
       if(offered.length===1)variant.selectedIndex=1;
+      splitReceiptSealSelect(variant,offered,key,hasSkuPricelistLink(series.value));
       normalGroups=state.groups.filter(g=>!g.retired&&g.kind==='normal'&&(g.series_key===series.value||models.some(({model})=>g.item_key===model.key))).sort(sort);
       config.innerHTML=normalGroups.map(g=>`<label>${esc(g.label)}<select data-receive-group="${g.id}" ${g.series_key?'multiple size="3"':''}><option value="">Select option</option>${options(g).map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('')}</select></label>`).join('')||'<p>No Normal Group configured.</p>';
       $('receiptCompatibility').textContent=series.value&&!offered.length?'No applicable configurations are configured for this series.':'';
@@ -2831,6 +2902,7 @@
     changeSeries();
     if(receiptDefaults?.context===authContext){
       if([...variant.options].some(o=>o.value===receiptDefaults.variant))variant.value=receiptDefaults.variant;
+      splitReceiptSealSelect(variant,offered,key,hasSkuPricelistLink(series.value));
       for(const control of config.querySelectorAll('select')){
         const saved=[receiptDefaults.normal[control.dataset.receiveGroup]].flat();
         for(const option of control.options)option.selected=saved.includes(option.value);
