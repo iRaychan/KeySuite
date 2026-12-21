@@ -74,6 +74,7 @@
     const raw=normalizedFamily(family),code=raw==='CHC'?'CHC_G2':raw;
     const book=secureData.productMultipliers||{};
     if(code==='BSI'&&window.KeySuiteBSI)return window.KeySuiteBSI.rates();
+    if(code==='BHI'&&window.KeySuiteBHI)return window.KeySuiteBHI.rates();
     const rates=book[code]||(code==='CHC_G2'?book.CHC:null)||{};
     return {USD:Number(rates.USD??(code==='HSC'?window.KeySuiteHscData?.usdMultiplier:null)??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
   }
@@ -395,7 +396,7 @@
   function pricingSourceBlockReason(source={}){
     if(source.manual_override===true)return '';
     const family=String(source.product_family||source.family||'CHC').toUpperCase();
-    if(family==='MANUAL'||source.manual_override===true||(family==='BSI'&&source.bsi_audit_ref))return '';
+    if(family==='MANUAL'||source.manual_override===true||(family==='BSI'&&source.bsi_audit_ref)||(family==='BHI'&&source.bhi_audit_ref))return '';
     if(family==='ASSEMBLY'){
       if(source.carried_final_price===true||String(source.pricing_mode||'').toLowerCase()==='carried_final')return '';
       for(const entry of source.assembly_items||[]){
@@ -1026,6 +1027,7 @@
     if(family==='G')return findGPrice(source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='B'||family==='BCP')return findCloseCoupledPrice(family,source.product_id||source.model,{...options,customer,category:cat,pricingMode});
     if(family==='BSI')return window.KeySuiteBSI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
+    if(family==='BHI')return window.KeySuiteBHI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BFI')return findBfiPrice(source.product_id||source.model,source.motor_phase||source.variant||'3Ph',{...options,customer,category:cat,pricingMode,material:source.pump_material||source.material_variant||source.material,bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
     if(family==='GWS')return findGwsPrice(source.product_id||source.model,null,{...options,customer,category:cat,pricingMode});
     if(family==='ES')return findEsPrice(source.product_id,source.variant||source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});

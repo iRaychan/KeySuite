@@ -2,7 +2,7 @@
   'use strict';
 
   const FAMILY = {
-    productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBgf:'BGF',productBsv:'BSV',
+    productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
     productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
@@ -104,7 +104,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(family==='BSI')return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
+    if(['BSI','BHI'].includes(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){

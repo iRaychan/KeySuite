@@ -25,7 +25,7 @@
   const locationLabel=id=>state.locations.find(l=>l.id===id)?.label||'Not Assigned';
   let stockFilter=emptyStockFilter();
   let historyFilter=emptyHistoryFilter();
-  let movementFilter={period:'30',from:'',to:'',open:false};
+  let movementFilter={period:'1',from:'',to:'',open:false};
   let dropdownFilter=['','','',''];
   let dropdownSeries='', dropdownKind='critical', dropdownOption='', optionDraft=null, criticalDraft=null;
   let missingFilter={model:'',series:'',component:''};
@@ -54,7 +54,7 @@
     return '';
   }
 
-  const timeFrameDays={stockMovementTime:[7,30,90],stockHistoryTime:[7,30,90,365]};
+  const timeFrameDays={stockMovementTime:[1,7,30,90],stockHistoryTime:[1,7,30,90,365]};
   let restoredPreferenceKey='';
   let sidebarCollapsed=false;
   const sidebarTabHeights=new Map();
@@ -80,7 +80,7 @@
   function timeFramePreference(id,filter,read=false){
     const key=statusPreferenceKey();
     if(!key)return;
-    const storageKey=key.replace(':stock-status:',':stock-period:')+':'+id;
+    const storageKey=key.replace(':stock-status:',':stock-period:')+':'+id+':today-default';
     try{
       if(!read){
         const next=JSON.stringify({period:filter.period,from:filter.from,to:filter.to});
@@ -355,6 +355,13 @@
   async function rpc(action,payload={}){
     const client=window.KeySuiteAuth?.getClient?.();
     if(!client)throw Error('Sign in to connect KeyStock.');
+    if(action==='void_movement'){
+      const {data,error}=await client.rpc('keysuite_void_stock_movement_v50215',{
+        p_event_id:payload.event_id,p_revision:payload.revision,p_request_id:payload.request_id
+      });
+      if(error)throw error;
+      return data;
+    }
     const p={...payload,config_client:'v104',stock_client:'v105',...(action==='state'?{ledger_client:'v102'}:{})};
     const {data,error}=await client.rpc('keysuite_stock_v100',{p_action:action,p_payload:p});
     if(error)throw error;
@@ -408,6 +415,8 @@
       if(action==='copy'||action==='copy_mappings'){
         const unmapped=result.unmapped?` (${result.unmapped} Unmapped)`:'';
         message(`Copy completed. ${result.copied} copied, ${result.skipped} skipped, ${result.failed} failed${unmapped}.`);
+      }else if(action==='void_movement'){
+        message(result?.already_voided?'This movement is already voided.':'Movement voided and stock reconciled.');
       }else message('Saved successfully.');
     }catch(e){
       if(context===authContext)message(e.message,true);
@@ -1470,7 +1479,7 @@
       <div id="stockMissingResults">${missingResults()}</div>`;
   }
   function timeFrame(id,filter,days){
-    const choices=[...(id==='stockHistoryTime'?[['1','Today']]:[]),...days.map(n=>[String(n),'Last '+n+' Days']),['all','All Time'],['custom','Custom Date Range']];
+    const choices=[...days.map(n=>[String(n),n===1?'Today':'Last '+n+' Days']),['all','All Time'],['custom','Custom Date Range']];
     const label=choices.find(([value])=>value===filter.period)[1];
     return `<details id="${id}" ${filter.open?'open':''}><summary>Time Frame · ${label}</summary>
       <div class="stock-inline-fields"><label>Period<select data-period>${choices.map(([value,label])=>
@@ -1537,10 +1546,11 @@
       if(!textMatch(modelName,historyFilter.model)
         ||(historyFilter.serial.trim()&&!e.serials.some(s=>textMatch(s,historyFilter.serial))))continue;
       const components=partRows().filter(m=>m.removed_event===e.id||m.restored_event===e.id);
-      const note=components.length?[...new Set(components.map(x=>x.part_label+' · '+partPurpose[x.purpose]))].join(', '):'Recorded';
+      const note=e.voided_at?`Voided · Original quantity ${formatQty(Number(e.quantity))} · ${displayTimestamp(e.voided_at)} · Reversal ${e.void_reversal_id}`:
+        e.reverses_void_id?'Void reversal':components.length?[...new Set(components.map(x=>x.part_label+' · '+partPurpose[x.purpose]))].join(', '):'Recorded';
       rows.push({date:e.effective_on,at:e.recorded_at,html:historyRow({date:e.effective_on,model:modelName,customer:stockCustomerName(e),
-        movement:actionLabels[e.kind]||e.kind,kind:e.kind,quantity:Number(e.quantity),status:esc(note),remark:e.remark,
-        action:ledgerCap(editPermission(e))?`<button type="button" class="btn secondary" data-edit-movement="${esc(e.id)}">Edit</button>`:''})});
+        movement:actionLabels[e.kind]||e.kind,kind:e.kind,quantity:e.voided_at||e.reverses_void_id?0:Number(e.quantity),status:esc(note),remark:e.remark,
+        action:!e.voided_at&&!e.reverses_void_id&&ledgerCap(editPermission(e))?`<button type="button" class="btn secondary" data-edit-movement="${esc(e.id)}">Edit</button>`:''})});
     }
     if(!historyFilter.serial.trim())for(const e of state.spare_movements||[]){
       const model=models.get(e.item_key);if(!model||!textMatch(model.model,historyFilter.model))continue;
@@ -1565,7 +1575,8 @@
       .sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at)).map(e=>e.html);
     const current=currentBatches().reduce((sum,b)=>sum+(!b.voided_at
       &&configs.get(b.configuration_id)?.item_key===historyFilter.selected?(b.total??Number(b.quantity)):0),0);
-    const lifetime=kind=>formatQty(events.reduce((n,e)=>n+(e.kind===kind&&e.item_key===historyFilter.selected?Number(e.quantity):0),0));
+    const lifetime=kind=>formatQty(events.reduce((n,e)=>n+(!e.voided_at&&!e.reverses_void_id
+      &&e.kind===kind&&e.item_key===historyFilter.selected?Number(e.quantity):0),0));
     return `${historyFilter.selected?`<div class="stock-detail-metrics stock-history-metrics">
       <div><b>Total Purchased</b><strong>${ledger()?lifetime('receive'):'—'}</strong></div>
       <div><b>Total Delivered</b><strong>${ledger()?lifetime('issue'):'—'}</strong></div>
@@ -2217,7 +2228,7 @@
     const modelKey=b=>configs.get(b.configuration_id)?.item_key;
     const sourceLoc=b=>b.location_id||'unassigned';
     const unique=(rows,key,label)=>[...new Map(rows.map(r=>[key(r),label(r)])).entries()];
-    const returns=ledger().events.filter(e=>e.kind==='issue'&&(e.quantity>e.returned||e.id===editing?.return_of));
+    const returns=ledger().events.filter(e=>e.kind==='issue'&&!e.voided_at&&(e.quantity>e.returned||e.id===editing?.return_of));
     const candidates=()=>sources.filter(b=>b.configuration_id===draft.configuration&&sourceLoc(b)===draft.source_location);
     const chosen=()=>draft.batch_method==='manual'?candidates().filter(b=>b.id===draft.position_id):candidates();
     const replacementUnits=()=> (state.incomplete_units||[]).filter(u=>u.position_id===draft.position_id&&!u.closed_at);
@@ -2484,7 +2495,7 @@
       <p>${esc(e.reason)} · ${esc(e.remark)}</p><p>Recorded ${esc(displayTimestamp(e.recorded_at))} · ${esc(operatorName(e))} · ${esc(e.actor)}</p></details>`;
   }
   function movementResults(){
-    const events=ledger().events.filter(e=>matchesPeriod(e.effective_on,movementFilter)).sort((a,b)=>b.effective_on.localeCompare(a.effective_on)||b.recorded_at.localeCompare(a.recorded_at));
+    const events=ledger().events.filter(e=>!e.voided_at&&!e.reverses_void_id&&matchesPeriod(e.effective_on,movementFilter)).sort((a,b)=>b.effective_on.localeCompare(a.effective_on)||b.recorded_at.localeCompare(a.recorded_at));
     const rows=events.map(e=>{
       const cfg=eventConfiguration(e);
       const edit=ledgerCap(movementEditPermission[e.kind])?`<button class="btn secondary" type="button" data-edit-movement="${esc(e.id)}">Edit</button>`:'';
@@ -2550,7 +2561,7 @@
     panel.scrollIntoView({block:'start'});
   }
   function openMovementEdit(e){
-    if(tab!=='history'||!e||!ledgerCap(editPermission(e)))return;
+    if(tab!=='history'||!e||e.voided_at||e.reverses_void_id||!ledgerCap(editPermission(e)))return;
     const panel=$('stockMovementEditPanel');
     const pos=ledger().positions.find(p=>p.id===e.destination_id);
     const destinationEditable=['receive','return','transfer'].includes(e.kind)&&pos;
@@ -2626,7 +2637,35 @@
   }
   function bindMovementEditSubmit(form,e,destinationEditable,quantityEditable,pos){
     const panel=$('stockMovementEditPanel');
-    panel.querySelector('[data-cancel]').onclick=()=>{panel.hidden=true;panel.replaceChildren();};
+    const cancel=panel.querySelector('[data-cancel]');
+    cancel.onclick=()=>{panel.hidden=true;panel.replaceChildren();};
+    if(['receive','issue','transfer','reserve'].includes(e.kind)&&
+      window.KeySuitePermissions?.level('delete_stock_movement')==='full'){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='btn stock-danger';
+      button.textContent='Hold 3s to Delete';
+      cancel.after(button);
+      hold(button,3,()=>{
+        if(!button.isConnected||tab!=='history'||busy)return;
+        const cfg=eventConfiguration(e);
+        const details=[
+          'Void this stock movement and reverse its stock effect?',
+          actionLabels[e.kind]||e.kind,
+          'Model: '+e.model,
+          'Configuration: '+([cfg.variant,cfg.label].filter(Boolean).join(' — ')||'—'),
+          'Quantity: '+formatQty(Number(e.quantity)),
+          'Customer: '+(stockCustomerName(e)||'—'),
+          'Date: '+displayDate(e.effective_on)
+        ];
+        if(window.confirm(details.join('\n'))){
+          submitRequest(form,'void_movement',{event_id:e.id,revision:e.edit_revision||0},()=>{
+            panel.hidden=true;
+            panel.replaceChildren();
+          });
+        }
+      });
+    }
     form.onsubmit=event=>{
       event.preventDefault();
       const values=Object.fromEntries(new FormData(form));
@@ -3100,7 +3139,7 @@
     else if(tab==='serial')body=serialSearch();
     else if(tab==='receive')body=receiveView();
     else if(tab==='reservations')body=ledger()?reservationsView():'<h2>Reservations</h2><p>The current database has no reservation ledger. Reservation balances and stock-out actions are unavailable.</p>';
-    else if(tab==='movement')body=ledger()?movementView():`<h2>Stock Movement</h2>${timeFrame('stockMovementTime',movementFilter,[7,30,90])}
+    else if(tab==='movement')body=ledger()?movementView():`<h2>Stock Movement</h2>${timeFrame('stockMovementTime',movementFilter,timeFrameDays.stockMovementTime)}
       <p>The current database has no stock movement ledger.</p>`;
     else if(tab==='location')body=stockTool('check','Back to Stock Check')+filters()+`<label>Location<select id="stockLocation"><option value="">Not Assigned</option>${refOptions('location',location,true)}</select></label>
         <div id="stockTable">${table()}</div>`;
@@ -3207,7 +3246,7 @@
       expanded.clear();expandedConfigurations.clear();editMode=false;editKey='';correction=null;entryId=uid();
       stockFilter=emptyStockFilter();
       historyFilter=emptyHistoryFilter();
-      movementFilter={period:'30',from:'',to:'',open:false};
+      movementFilter={period:'1',from:'',to:'',open:false};
       restoredPreferenceKey='';
       sidebarTabHeights.clear();
       const sidebarKey=statusPreferenceKey();

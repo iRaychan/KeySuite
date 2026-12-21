@@ -15,7 +15,7 @@
     for(const key of stockKeys)permissions[key]=['owner','admin'].includes(role)?'full':'none';
     permissions.view_stock='full';
     permissions.view_stock_summary=role==='owner'?'full':'none';
-    for(const key of ['view_stock_cost','delete_stock_batch','edit_stock_batch'])permissions[key]=role==='owner'?'full':'none';
+    for(const key of ['view_stock_cost','delete_stock_batch','edit_stock_batch','delete_stock_movement'])permissions[key]=role==='owner'?'full':'none';
     for(const key of ['receive_stock','manage_stock_dropdowns','reserve_stock','confirm_stock_out','adjust_stock','move_stock']){
       permissions[key]=['owner','admin'].includes(role)?'full':'none';
     }

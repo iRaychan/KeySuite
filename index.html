@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.14</title>
-  <script src="release-version.js?v=50214"></script>
+  <title>KeySuite V5.02.15</title>
+  <script src="release-version.js?v=50215-p01"></script>
   <script src="velocity-envelope.js?v=50203"></script>
   <link rel="manifest" href="manifest.json">
   <style>
@@ -724,7 +724,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.14</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.15</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -740,7 +740,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.14</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.15</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -766,7 +766,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.14</div>
+    <div class="suite-version">KeySuite V5.02.15</div>
   </aside>
 
   <main>
@@ -1077,6 +1077,20 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <p id="bsiProductStatus" role="status"></p>
       <div class="product-layout"><div class="card"><h2>BSI Series</h2><div id="bsiSeries" class="product-series-list"></div></div>
         <div class="card"><h2>BSI Models</h2><div id="bsiCount" class="muted"></div><div id="bsiProductGrid" class="product-model-grid"></div></div></div>
+    </section>
+
+    <section id="productBhi" class="page">
+      <div class="page-title-row"><h1>Product · BHI</h1></div>
+      <div class="card product-toolbar bsi-toolbar">
+        <label>Model Search<input id="bhiModelSearch" type="search" placeholder="Example: BHI 20-2"></label>
+        <label>Pump Material<select id="bhiMaterial"><option value="SS304">SS304 (Cast Iron Connection)</option></select></label>
+        <label>Supply<select id="bhiPhase"><option value="3Ph">3 Phase</option><option value="1Ph">1 Phase</option></select></label>
+        <label>Mechanical Seal<select id="bhiSeal"></select></label>
+        <label>Elastomer<select id="bhiElastomer"></select></label>
+      </div>
+      <p id="bhiProductStatus" role="status"></p>
+      <div class="product-layout"><div class="card"><h2>BHI Series</h2><div id="bhiSeries" class="product-series-list"></div></div>
+        <div class="card"><h2>BHI Models</h2><div id="bhiCount" class="muted"></div><div id="bhiProductGrid" class="product-model-grid"></div></div></div>
     </section>
 
     <section id="productGws" class="page">
@@ -1760,6 +1774,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
           <span class="module-icon">BGJ</span><h2>BGJ Series</h2><p>Maintain independent BGJ source prices and rarity by material and currency.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
         <button type="button" class="key-module-card" data-go="bsiPriceList"><span class="module-icon">BSI</span><h2>BSI / BSIN</h2><p>Maintain BSI source prices and rarity.</p><span class="module-order">OPEN PRICE LIST</span></button>
+        <button type="button" class="key-module-card" data-go="bhiPriceList"><span class="module-icon">BHI</span><h2>BHI</h2><p>Maintain BHI source prices and rarity.</p><span class="module-order">OPEN PRICE LIST</span></button>
         <button type="button" class="key-module-card" data-go="gPriceList">
           <span class="module-icon">G</span><h2>G</h2><p>Manage separate M and T prices for the G close-coupled pumps.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -2098,6 +2113,24 @@ Where specified, delivery shall be as stated in the respective item descriptions
           <div class="bsi-price-tools"><label>Material<select id="bsiPriceMaterial"><option>SS304</option><option>SS316</option></select></label><label>Search Model<input id="bsiPriceSearch" type="search"></label></div>
         </div>
         <div class="bsi-table-scroll"><table class="pricelist-table"><thead><tr><th>Model</th><th>1 Phase Price</th><th>Rarity</th><th>3 Phase Price</th><th>Rarity</th><th>Save</th></tr></thead><tbody id="bsiPriceRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="bhiPriceList" class="page">
+      <div class="page-title-row"><h1>BHI Price List</h1><button type="button" class="btn secondary" data-go="priceListDashboard">← Price List</button></div>
+      <details class="card"><summary>Currency &amp; Multipliers</summary>
+        <div class="bsi-price-tools">
+          <label>Currency<select id="bhiCurrency"><option>MYR</option><option>USD</option><option>RMB</option></select></label>
+          <form id="bhiRates"><label>USD to MYR<input name="USD" type="number" min="0.000001" step="0.000001"></label><label>RMB to MYR<input name="RMB" type="number" min="0.000001" step="0.000001"></label><button class="btn">Save rates</button></form>
+        </div>
+      </details>
+      <details class="card"><summary>Seal and Elastomer Adjustments</summary><form id="bhiAdjustments"></form></details>
+      <p id="bhiPriceStatus" role="status"></p>
+      <div class="card bsi-price-card">
+        <div class="page-title-row"><h2 id="bhiPriceHeading">BHI Models</h2>
+          <div class="bsi-price-tools"><label>Material<select id="bhiPriceMaterial"><option value="SS304">SS304 (Cast Iron Connection)</option></select></label><label>Search Model<input id="bhiPriceSearch" type="search"></label></div>
+        </div>
+        <div class="bsi-table-scroll"><table class="pricelist-table"><thead><tr><th>Model</th><th>1 Phase Price</th><th>Rarity</th><th>3 Phase Price</th><th>Rarity</th><th>Save</th></tr></thead><tbody id="bhiPriceRows"></tbody></table></div>
       </div>
     </section>
 
@@ -2644,8 +2677,8 @@ Where specified, delivery shall be as stated in the respective item descriptions
 </div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="permissions.js?v=50206"></script>
-<script src="v40407-role-authority.js?v=50214"></script>
+<script src="permissions.js?v=50215-p01"></script>
+<script src="v40407-role-authority.js?v=50215-p01"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
 <script src="assembly.js?v=50213-assembly-nav"></script>
@@ -2662,22 +2695,23 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="quotation-history-v50087.js?v=50087"></script>
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50209"></script>
-<script src="phase01-delivery.js?v=50210"></script>
-<script src="phase01-stock.js?v=50214"></script>
-<script src="app.js?v=50214-p02"></script>
-<script src="catalogue-order-v50120.js?v=50214"></script>
+<script src="phase01-delivery.js?v=50215-p01"></script>
+<script src="phase01-stock.js?v=50215-p01"></script>
+<script src="app.js?v=50215-p01"></script>
+<script src="catalogue-order-v50120.js?v=50215-p01"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50201"></script>
 <script src="selector-es/es-data.js?v=50201-v22"></script>
 <script src="component-prices-v50011.js?v=50201-v22"></script>
 <script src="manual-price-v50011.js?v=50206"></script>
-<script src="product-family-registry-v50047.js?v=50214"></script>
-<script src="pricing.js?v=50214-p02"></script>
-<link rel="stylesheet" href="bsi-v50214.css?v=50214">
-<script src="bsi-v50214.js?v=50214-p02"></script>
+<script src="product-family-registry-v50047.js?v=50215-p01"></script>
+<script src="pricing.js?v=50215-p01"></script>
+<link rel="stylesheet" href="bsi-v50214.css?v=50215-p01">
+<script src="bsi-v50214.js?v=50215-p01"></script>
+<script src="bhi-v50215.js?v=50215-p01"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50214"></script>
+<script src="categories.js?v=50215-p01"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
 <script src="configuration-price-grid.js?v=50201-v22"></script>
 <script src="pricelist.js?v=50210"></script>
@@ -2708,7 +2742,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script defer src="price-list-tables-v50100.js"></script>
 <script src="bsw-v50027.js?v=50085"></script>
 <script src="manifold.js?v=50119"></script>
-<script src="roles.js?v=50206"></script>
+<script src="roles.js?v=50215-p01"></script>
 <script src="staff-v50095.js?v=50119"></script>
 <script src="staff-customer-pricing-v50100.js?v=50119"></script>
 <script src="motor.js?v=50119"></script>
@@ -2800,8 +2834,8 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="company-settings.js?v=50119"></script>
 <script src="keyai.js?v=50119"></script>
 <script src="keylab.js?v=50119"></script>
-<script src="stock-source-v50088.js?v=50214"></script>
-<script src="auth.js?v=50214"></script>
+<script src="stock-source-v50088.js?v=50215-p01"></script>
+<script src="auth.js?v=50215-p01"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -2850,7 +2884,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50211">
 <script src="v50051-version-lock.js?v=50071"></script>
 <link rel="stylesheet" href="keystock-v100.css?v=50213-final">
-<script src="keystock-v100.js?v=50213-final"></script>
+<script src="keystock-v100.js?v=50215-p01"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{
@@ -2996,6 +3030,6 @@ document.addEventListener('click',event=>{
 })();
 </script>
 
-<script src="costing-audit-v50032.js?v=50214-p02"></script>
+<script src="costing-audit-v50032.js?v=50215-p01"></script>
 <script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50119"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50037"></script></body>
 </html>

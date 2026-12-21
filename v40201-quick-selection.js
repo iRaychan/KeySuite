@@ -45,7 +45,7 @@ function brandSeriesFor(brand,family,productGroup=''){const group=normalizeGroup
 function visibleSeriesLabel(entry,peers=[]){const label=entry?.label||brandSeriesFor(entry?.brand,entry?.family,entry?.productGroup),sameBrandChc=(Array.isArray(peers)?peers:[]).filter(x=>String(x?.brand?.id)===String(entry?.brand?.id)&&x?.family==='CHC');return entry?.family==='CHC'&&sameBrandChc.length===1?label.replace(/\s+C(?:4|6)$/i,'').trim():label}
 const keyOf=(brandId,family)=>`${brandId}|${upper(family)}`;
 function entries(){
-  if(window.KeySuiteHydraulicRegistry)return brands().flatMap(b=>window.KeySuiteHydraulicRegistry.forBrand(b).map(r=>({brand:b,label:r.label,family:r.family,productGroup:r.group,key:keyOf(b.id,r.group)}))).filter(e=>accountScopeReady()&&accountAllows(e.brand.id,e.family,e.productGroup));
+  if(window.KeySuiteHydraulicRegistry)return brands().flatMap(b=>window.KeySuiteHydraulicRegistry.forBrand(b).map(r=>({brand:b,label:r.label,family:r.family,productGroup:r.group,key:keyOf(b.id,r.group)}))).filter(e=>e.productGroup!=='BHI'&&accountScopeReady()&&accountAllows(e.brand.id,e.family,e.productGroup));
   const out=[];
   brands().forEach(b=>{
     if(isMaster(b)){

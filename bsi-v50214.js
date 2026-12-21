@@ -8,6 +8,7 @@
   const phases = ['1Ph','3Ph'];
   const materials = {SS304:'Stainless Steel 304', SS316:'Stainless Steel 316'};
   const faces = {'Car/Cer':'Carbon / Ceramic', 'Car/SiC':'Carbon / SiC', 'SiC/SiC':'SiC / SiC', 'TC/TC':'TC / TC'};
+  const elastomers = ['Viton','EPDM','NBR'];
   const rarityLabels = {many:'Many',common:'Common',rare:'Rare',fixed:'Fixed'};
   const priceKey = (id,currency) => id+':'+currency;
   const prefix = material => material==='SS316'?'BSIN':'BSI';
@@ -178,7 +179,8 @@
     const faceValues = [...new Set(data.seals.map(row=>row.face))].sort((a,b)=>
       (a==='Car/Cer'?-1:b==='Car/Cer'?1:a.localeCompare(b)));
     setOptions(facesControl,faceValues.map(face=>[face,faces[face]||face]));
-    const seals = data.seals.filter(row=>row.face===facesControl.value);
+    const seals = data.seals.filter(row=>row.face===facesControl.value)
+      .sort((a,b)=>elastomers.indexOf(a.elastomer)-elastomers.indexOf(b.elastomer));
     setOptions(elastomerControl,seals.map(row=>[row.elastomer,row.elastomer]));
     const seal = seals.find(row=>row.elastomer===elastomerControl.value);
     const titles = ['ALL',...new Set(data.models.map(row=>String(row.series)))];

@@ -4,23 +4,23 @@
 
 .bsi-toolbar label,
 .bsi-price-tools label,
-#bsiAdjustments label {
+:is(#bsiAdjustments,#bhiAdjustments) label {
   display: grid;
   gap: .4rem;
 }
 
 .bsi-price-tools,
-#bsiRates,
-#bsiAdjustments {
+:is(#bsiRates,#bhiRates),
+:is(#bsiAdjustments,#bhiAdjustments) {
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: .8rem;
 }
 
-#bsiPriceList details + details,
-#bsiPriceList details form,
-#bsiPriceList details > .bsi-price-tools {
+:is(#bsiPriceList,#bhiPriceList) details + details,
+:is(#bsiPriceList,#bhiPriceList) details form,
+:is(#bsiPriceList,#bhiPriceList) details > .bsi-price-tools {
   margin-top: .8rem;
 }
 
@@ -28,21 +28,21 @@
   overflow-x: auto;
 }
 
-#bsiPriceList table {
+:is(#bsiPriceList,#bhiPriceList) table {
   width: 100%;
   min-width: 640px;
   table-layout: fixed;
 }
 
-#bsiPriceList th:nth-child(1) { width: 17%; }
-#bsiPriceList th:nth-child(2),
-#bsiPriceList th:nth-child(4) { width: 24%; }
-#bsiPriceList th:nth-child(3),
-#bsiPriceList th:nth-child(5) { width: 13%; }
-#bsiPriceList th:nth-child(6) { width: 9%; }
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(1) { width: 17%; }
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(2),
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(4) { width: 24%; }
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(3),
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(5) { width: 13%; }
+:is(#bsiPriceList,#bhiPriceList) th:nth-child(6) { width: 9%; }
 
-#bsiPriceList td:last-child,
-#bsiPriceList thead th:last-child {
+:is(#bsiPriceList,#bhiPriceList) td:last-child,
+:is(#bsiPriceList,#bhiPriceList) thead th:last-child {
   text-align: right;
 }
 
@@ -68,9 +68,9 @@
   background: #c5efce;
 }
 
-#productBsi [data-product-action-slot="curve"] { grid-column: 3; }
-#productBsi [data-product-action-slot="assembly"] { grid-column: 4; }
-#productBsi .action-quote { grid-column: 5; }
+:is(#productBsi,#productBhi) [data-product-action-slot="curve"] { grid-column: 3; }
+:is(#productBsi,#productBhi) [data-product-action-slot="assembly"] { grid-column: 4; }
+:is(#productBsi,#productBhi) .action-quote { grid-column: 5; }
 
 @media (max-width: 850px) {
   .bsi-toolbar { grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); }

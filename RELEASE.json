@@ -1,9 +1,9 @@
 {
-  "version": "5.02.14",
-  "baseline": "5.02.13",
-  "upgrade_supported_from": "5.02.13",
+  "version": "5.02.15",
+  "baseline": "5.02.14",
+  "upgrade_supported_from": "5.02.14",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "phase-02-bsi-option-a",
+  "package_revision": "phase-01-bhi-and-stock-corrections",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -22,6 +22,10 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "BHI Product, Pricelist, costing, quotation and KeyStock support for 41 SS304 models and 76 SKUs.",
+    "BHI, BSI and BSIN support the nine approved seal and elastomer combinations. The existing BSI Carbon/SiC EPDM option remains valid.",
+    "Quotation fabrication accepts single durations and ranges. Stock Movement opens with Today in Malaysia time.",
+    "Authorized Stock History users can void supported incorrect movements with linked stock reversal and audit history.",
     "Phase 02 enforces exact BSI stock configurations, existing staff and customer authority, and restricted BSI quotation and costing access.",
     "BSI and BSIN commercial catalogue, Price List, Product, Quotations and KeyStock.",
     "The 500 ms Assembly navigation follows only the completed action and its populated System, and respects subsequent navigation.",
@@ -44,7 +48,8 @@
     "Dynamic Seal pricing uses the exact ES configuration without separate seal, elastomer, or component surcharge. Searchable registered KeyStock locations."
   ],
   "known_issues": [
-    "Phase 02 requires authenticated staging acceptance before managed release approval.",
+    "V5.02.15 is a local review candidate. Authenticated hosted acceptance remains pending.",
+    "Stock movement voiding refuses grouped or dependent transactions and movement types without a verified complete reversal.",
     "Unverified Quick Selection paths retain V5.02.12 behavior pending authoritative curve-point mappings.",
     "Fixed MYR bare quotes require a valid independent complete-pump cost. Authenticated release acceptance remains outstanding.",
     "Stock History offers guarded component removal and retained-spare replacement corrections, independent spare receipts and existing V5.02.02 edits. Linked spare issue, adjustment and repair permit reason and remark corrections. General inventory reassignment and full staging acceptance remain outstanding.",
@@ -57,15 +62,20 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50214-p02",
+  "asset_revision": "50215-p01",
   "new_database_migrations": [
-    "20261220190000_v50214_bsi_option_a.sql"
+    "20261221170000_v50215_bsi_seal_matrix.sql",
+    "20261221173000_v50215_bhi_catalogue.sql",
+    "20261221174000_v50215_bhi_commercial.sql",
+    "20261221175000_v50215_stock_movement_void.sql"
   ],
   "carried_forward_database_migrations": [
-    "20261219064253_v50212_stock_codes.sql"
+    "20261219064253_v50212_stock_codes.sql",
+    "20261220190000_v50214_bsi_option_a.sql"
   ],
+  "installed_baseline_migrations": ["20261219064253","20261220184047"],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.14_ACCEPTANCE.md"
+    "report": "KeySuite_V5.02.15_ACCEPTANCE.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

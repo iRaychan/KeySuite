@@ -13,7 +13,14 @@
   const defaultDelivery='Ex-stock subject to prior sales.\nWhere specified, delivery shall be as stated in the respective item descriptions.';
   const field=(parent,name)=>parent.querySelector(`[data-delivery-field="${name}"]`);
   const now=()=>{const date=new Date();return {year:date.getFullYear(),month:date.getMonth()+1}};
-  const positive=value=>Number.isFinite(Number(value))&&Number(value)>0;
+  function fabricationDuration(value){
+    const match=/^(\d+(?:\.\d+)?|\.\d+)(?:\s*[-–]\s*(\d+(?:\.\d+)?|\.\d+))?$/.exec(String(value??'').trim());
+    if(!match)return null;
+    const start=Number(match[1]);
+    const end=match[2]===undefined?null:Number(match[2]);
+    if(!Number.isFinite(start)||start<=0||end!==null&&(!Number.isFinite(end)||end<start))return null;
+    return {text:end===null?match[1]:`${match[1]} - ${match[2]}`,singular:end===null&&start===1};
+  }
   const round=value=>Number(Number(value).toFixed(8));
   const period=(month,year)=>month>=1&&month<=12&&Number.isInteger(year)&&year>=1000;
   const past=(month,year,today=now())=>year<today.year||year===today.year&&month<today.month;
@@ -58,10 +65,11 @@
     }else if(s.show){
       delivery=lead(s.option,s.month,s.year,s.custom);
     }
-    const fabricationUnit=s.durationUnit==='months'?'month':'week';
+    const duration=fabricationDuration(s.duration);
+    const fabricationUnit=s.durationUnit==='months'?'Month':'Week';
     return [
       delivery&&'Delivery: '+finish(delivery),
-      s.fabrication&&positive(s.duration)&&`Fabrication: Additional ${Number(s.duration)} ${fabricationUnit}${Number(s.duration)===1?'':'s'}.`
+      s.fabrication&&duration&&`Fabrication: ${duration.text} ${fabricationUnit}${duration.singular?'':'s'}`
     ].filter(Boolean);
   }
   function appendDescription(base,item) {
@@ -165,7 +173,7 @@
       </div>
       <div class="phase-delivery-row">
         <label class="phase-check"><input type="checkbox" data-delivery-field="fabrication"> Fabrication</label>
-        <input type="number" min="0" step="any" aria-label="Fabrication duration" data-delivery-field="duration">
+        <input type="text" aria-label="Fabrication duration" placeholder="e.g. 2 - 3" data-delivery-field="duration">
         <select aria-label="Fabrication unit" data-delivery-field="durationUnit"><option value="weeks">Weeks</option><option value="months">Months</option></select>
       </div>`;
     const headerRow=header.closest('.quote-header-row')||header;
@@ -175,6 +183,9 @@
     description.after(preview);
     const entry={panel,preview,stock:null,frozen:restored,settings:{...initial(),show:!restored,...item.deliverySettings},
       legacy:restored&&!item.deliverySettings};
+    if(entry.settings.fabrication){
+      entry.settings.duration=fabricationDuration(entry.settings.duration)?.text??entry.settings.duration;
+    }
     states.set(row,entry);
     panel.addEventListener('change',event=>{
       const control=event.target,name=control.dataset.deliveryField;
@@ -187,7 +198,7 @@
         s.partialManual=true;
         s.partialQuantity=Math.max(0,Math.min(qty,Number(control.value)||0));
       }else if(name==='duration'){
-        s.duration=positive(control.value)?control.value:'';
+        s.duration=fabricationDuration(control.value)?.text??control.value;
       }else if(['month','year','balanceMonth','balanceYear'].includes(name)){
         s[name]=Number(control.value);
       }else{
@@ -242,7 +253,7 @@
   function validation(item){
     const s=item.deliverySettings;
     if(!s)return '';
-    if(s.fabrication&&!positive(s.duration))return 'Enter a positive fabrication duration.';
+    if(s.fabrication&&!fabricationDuration(s.duration))return 'Enter a positive fabrication duration or an ascending range (for example, 2 - 3).';
     if(!s.show)return '';
     if(s.option==='custom'&&!customText(s.custom))return 'Enter custom delivery wording.';
     if(s.option==='tentative'&&!period(s.month,s.year))return 'Select a tentative month and year.';

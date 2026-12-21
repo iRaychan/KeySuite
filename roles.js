@@ -23,6 +23,7 @@
     {key:'view_stock_summary',label:'View Stock Summary',options:['none','full']},
     {key:'edit_stock_batch',label:'Edit Stock Batch',options:['none','full']},
     {key:'delete_stock_batch',label:'Delete Stock Batch',options:['none','full']},
+    {key:'delete_stock_movement',label:'Delete Stock Movement',options:['none','full']},
     {key:'view_stock',label:'View Stock',options:['none','full']},
     {key:'receive_stock',label:'Add Stock (Receiving)',options:['none','full']},
     {key:'manage_stock_dropdowns',label:'Manage Stock Dropdowns',options:['none','full']},
