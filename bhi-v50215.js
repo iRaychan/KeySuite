@@ -184,7 +184,7 @@
     setOptions(elastomerControl,seals.map(row=>[row.elastomer,row.elastomer]));
     const seal = seals.find(row=>row.elastomer===elastomerControl.value);
     const titles = ['ALL',...new Set(data.models.map(row=>String(row.series)))];
-    $('bhiSeries').innerHTML = titles.map(value=>'<button type="button" class="'+(series===value?'active':'')+
+    $('bhiSeries').innerHTML = titles.map(value=>'<button type="button" class="product-series-button'+(series===value?' active':'')+
       '" data-bhi-series="'+value+'">'+(value==='ALL'?'All BHI':'BHI '+value)+'</button>').join('');
     const query = $('bhiModelSearch').value;
     const skus = data.skus.filter(sku=>sku.material===material && sku.phase===phase &&

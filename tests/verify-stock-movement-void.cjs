@@ -6,6 +6,8 @@ const {PGlite}=require(process.env.BHI_PGLITE||'@electric-sql/pglite');
 const read=file=>fs.readFileSync(path.join(__dirname,'../supabase',file),'utf8');
 const migration=read('migrations/20261221175000_v50215_stock_movement_void.sql');
 const rollback=read('rollback_v50215_stock_movement_void_before_use.sql');
+const correction=read('migrations/20261221220000_v50215_independent_stock_out_void.sql');
+const correctionRollback=read('rollback_v50215_independent_stock_out_void.sql');
 const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
 
 async function run(){
@@ -38,6 +40,7 @@ async function run(){
      company_id text,id uuid default gen_random_uuid(),request_id uuid,kind text,effective_on date,
      recorded_at timestamptz default now(),item_key text default 'BFI:example',source_id uuid,destination_id uuid,
      reservation_id uuid,return_of uuid,quantity numeric,serials text[] not null default '{}',customer text default '',
+     reference text not null default '',
      edit_revision integer default 0,primary key(company_id,id)
    );
    create table keystock.serial_units(company_id text,lot_id uuid,position_id uuid,issued_by_event uuid,serial text,serial_key text);
@@ -73,6 +76,9 @@ async function run(){
   await exec(migration);
   await exec(rollback);
   await exec(migration);
+  await exec(correction);
+  await exec(correctionRollback);
+  await exec(correction);
   async function position(pos,lot,quantity,serialised=false){
    await rows('insert into keystock.lots values($1,$2,$3,450)',['one',id(lot),serialised]);
    await rows('insert into keystock.positions values($1,$2,$3,$4,$5,$6)',['one',id(pos),id(lot),id(99),id(pos+50),quantity]);
@@ -89,7 +95,11 @@ async function run(){
 
   await position(10,11,22,true);
   await event(101,'issue',10,null,1,['SN-001']);
+  await event(108,'issue',10,null,1,['SN-002']);
   await rows('insert into keystock.serial_units values ($1,$2,null,$3,$4,$5)',['one',id(11),id(101),'SN-001','sn-001']);
+  await rows('insert into keystock.serial_units values ($1,$2,null,$3,$4,$5)',['one',id(11),id(108),'SN-002','sn-002']);
+  const snapshot = async n => (await rows('select to_jsonb(e) as doc from keystock.stock_events e where id=$1',[id(n)]))[0].doc;
+  const independent=await snapshot(108);
   await exec("set test.role='staff'; set role authenticated");
   await assert.rejects(voidEvent(101),/Delete Stock Movement permission/);
   await exec("reset role; insert into public.ks_role_permissions values ('one','staff',jsonb_build_object('delete_stock_movement','full')); set role authenticated");
@@ -98,6 +108,10 @@ async function run(){
   assert.equal((await voidEvent(101,0,991)).already_voided,true);
   await exec('reset role');
   assert.equal(await qty(10),23);
+  assert.deepEqual(await snapshot(108),independent);
+  assert.equal((await rows("select issued_by_event from keystock.serial_units where serial='SN-002'"))[0].issued_by_event,id(108));
+  assert.deepEqual((await rows('select lot_id,configuration_id,location_id from keystock.positions where id=$1',[id(10)]))[0],
+    {lot_id:id(11),configuration_id:id(99),location_id:id(60)});
   assert.equal((await archived(101)).voided_by,id(1));
   assert.equal((await archived(101)).void_reversal_id,out.reversal_id);
   assert.equal((await rows("select position_id from keystock.serial_units where serial='SN-001'"))[0].position_id,id(10));
@@ -140,9 +154,26 @@ async function run(){
   await assert.rejects(voidEvent(106),/later movement/);
   await assert.rejects(voidEvent(107),/no verified complete reversal/);
   assert.equal(await qty(60),2);
+  await position(70,71,22);
+  await event(109,'issue',70,null,1);
+  await event(110,'issue',70,null,1);
+  await rows('update keystock.stock_events set reference=$1 where id=$2',[id(109),id(110)]);
+  await assert.rejects(voidEvent(109),/later movement/);
+  await rows("update keystock.stock_events set reference='',serials=array['test-sn'] where id=$1",[id(110)]);
+  await rows("update keystock.stock_events set serials=array['TEST-SN'] where id=$1",[id(109)]);
+  await assert.rejects(voidEvent(109),/later movement/);
+  await rows("update keystock.stock_events set serials='{}' where id in ($1,$2)",[id(109),id(110)]);
+  await rows("insert into keystock.allocations values ('one',$1,$2,1)",[id(70),id(73)]);
+  await assert.rejects(voidEvent(109),/reservation/);
+  await rows('delete from keystock.allocations where position_id=$1',[id(70)]);
+  await voidEvent(109);
+  assert.equal(await qty(70),23);
   await exec("set test.company='another'; set test.role='owner'");
   await assert.rejects(voidEvent(106),/unavailable/);
-  assert.equal((await rows("select * from keystock.audit where action='stock_movement_voided'")).length,4);
+  assert.equal((await rows("select * from keystock.audit where action='stock_movement_voided'")).length,5);
+  // Reverting the function rule preserves existing voids and their audit records.
+  await exec(correctionRollback);
+  assert.equal((await rows("select * from keystock.audit where action='stock_movement_voided'")).length,5);
   await assert.rejects(exec(rollback),/Stock voids exist/);
   await exec('rollback');
   console.log('PASS: permission, tenant, revision, serialized Stock Out/receipt/transfer, reservation release, valuation, duplicate protection, conflicts, audit and before-use rollback.');

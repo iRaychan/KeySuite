@@ -1,0 +1,21 @@
+KeySuite V5.02.15 Phase 02 overlay
+Phase 01 baseline: 9f5fdc2d640043223be7a8ba5c75f5e9b47470f8
+
+Added  KeySuite_V5.02.15_Phase02_ACCEPTANCE.md
+Added  KeySuite_V5.02.15_Phase02_CHANGELOG.md
+Added  MIGRATION_ROLLBACK_V50215_PHASE02.md
+Added  MODIFIED_FILES_V50215_PHASE02.txt
+Added  README_UPGRADE_V50215_PHASE02.md
+Updated  RELEASE.json
+Updated  bhi-v50215.js
+Updated  bsi-v50214.js
+Updated  index.html
+Updated  phase01-stock.js
+Updated  phase01-v50210.css
+Updated  product-audit-v50036.js
+Added  supabase/migrations/20261221220000_v50215_independent_stock_out_void.sql
+Added  supabase/rollback_v50215_independent_stock_out_void.sql
+Updated  sw.js
+Updated  tests/verify-stock-movement-void.cjs
+Added  tests/verify-v50215-phase02-layout.cjs
+Added  tools/package_v50215_phase02.py

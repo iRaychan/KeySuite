@@ -1,10 +1,10 @@
 /* KeySuite V5.02.15 Service Worker. */
-const CACHE='keysuite-v50215-bhi-phase01';
+const CACHE='keysuite-v50215-phase02';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50213"></script>';
 const SHELL=[
- './bsi-v50214.js?v=50215-p01','./bhi-v50215.js?v=50215-p01','./bsi-v50214.css?v=50215-p01',
+ './bsi-v50214.js?v=50215-p02','./bhi-v50215.js?v=50215-p02','./bsi-v50214.css?v=50215-p01',
  './quick-curve-window.js?v=50213',
- './phase01-v50210.css?v=50211','./phase01-stock.js?v=50215-p01','./phase01-delivery.js?v=50215-p01',
+ './phase01-v50210.css?v=50215-p02','./phase01-stock.js?v=50215-p02','./phase01-delivery.js?v=50215-p01',
  './bgf-v50006.js?v=50211','./v50033-actions.css?v=50211','./v50063-focused-fixes.css?v=50211',
  './v41200-bootstrap.js?v=50213','./v40201-quick-selection.js?v=50215-p01',
  './auth.js?v=50215-p01','./quotation-templates.js?v=50210','./bfi-v42302.js?v=50210',
@@ -29,7 +29,7 @@ const SHELL=[
   './keyhq-messenger.js?v=50099','./keyhq/campus/chat.js?v=50099','./release-v50089.css?v=50099',
  './stock-source-v50088.js?v=50215-p01','./quotation-history-v50087.js','./payment-terms.js',
  './keystock-v100.js','./keystock-v100.css','./v50051-version-lock.js',
- './bsw-variants-v50036.js','./bsw-pricing-v50036.js','./customer-remarks-v50036.js','./product-audit-v50036.js','./v50037-version-lock.js',
+ './bsw-variants-v50036.js','./bsw-pricing-v50036.js','./customer-remarks-v50036.js','./product-audit-v50036.js?v=50215-p02','./v50037-version-lock.js',
  './iso-products-v50011.js','./iso-v50011.js','./component-prices-v50011.js','./manual-price-v50011.js?v=50206','./selector-iso/index.html','./selector-iso/index.html?product=1&v=50209','./selector-iso/iso-data.js','./selector-iso/es-core.js','./selector-iso/motor-data.js','./selector-iso/favicon.svg','./selector-iso/bgreich-logo.png','./keyhq/avatar/assets/keyhq-hybrid.glb',
   './','./index.html','./manifest.json','./keylargo-logo.png','./pdf-optimization.js','./power-curve.js','./keyhq-launcher.js','./keyhq-social.js','./keyhq-messenger.js','./keyhq/avatar-sync.js','./keyhq/index.html','./keyhq/campus/campus.css','./keyhq/campus/main.js','./keyhq/campus/capsule.js','./keyhq/campus/activity-dialog.js','./keyhq/campus/basketball.js','./keyhq/campus/basketball-core.js','./keyhq/campus/basketball-arena.js','./keyhq/campus/diving.js','./keyhq/campus/carry.js','./keyhq/campus/control-state.js','./keyhq/campus/remote-state.js','./keyhq/campus/games.js','./keyhq/campus/game-core.js','./keyhq/campus/camera-safety.js','./keyhq/campus/seating.js','./keyhq/campus/vehicle-collision.js','./keyhq/campus/stairs.js','./keyhq/campus/scene.js','./keyhq/campus/navigation.js','./keyhq/campus/movement.js','./keyhq/campus/controls.js','./keyhq/campus/elevator.js','./keyhq/campus/vehicles.js','./keyhq/campus/leisure.js','./keyhq/campus/chat.js','./keyhq/campus/state.js','./keyhq/campus/monitor.js',
   './bfi-data-v42302.js','./bfi-v42302.js?v=50206','./bgf-curve-v50019.js','./bgf-v50006.js','./cr-price-data-v42854.js','./cr-pricelist-v42854.js','./cr-product.js','./kv-price-data-v50017.js','./kv-pricelist-v50017.js','./kv-product-v50017.js','./chc-g1-price-map-v41409.js','./chc-g1-product-data-v41411.js','./permissions.js?v=50215-p01','./applications.js','./app.js?v=50215-p01','./keylab.js','./pricing.js?v=50215-p01','./quotation-references.js','./categories.js?v=50215-p01','./pricelist.js','./product.js','./manifold.js','./roles.js?v=50215-p01','./assembly.js','./motor.js','./coupling.js','./baseplate.js','./quotation-templates.js','./company-settings.js','./keyai.js','./auth.js?v=50215-p01','./v388-dashboard-keycore.js','./universe.js',

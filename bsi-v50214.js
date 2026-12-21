@@ -184,7 +184,7 @@
     setOptions(elastomerControl,seals.map(row=>[row.elastomer,row.elastomer]));
     const seal = seals.find(row=>row.elastomer===elastomerControl.value);
     const titles = ['ALL',...new Set(data.models.map(row=>String(row.series)))];
-    $('bsiSeries').innerHTML = titles.map(value=>'<button type="button" class="'+(series===value?'active':'')+
+    $('bsiSeries').innerHTML = titles.map(value=>'<button type="button" class="product-series-button'+(series===value?' active':'')+
       '" data-bsi-series="'+value+'">'+(value==='ALL'?'All BSI':'BSI '+value)+'</button>').join('');
     const query = $('bsiModelSearch').value;
     const skus = data.skus.filter(sku=>sku.material===material && sku.phase===phase &&

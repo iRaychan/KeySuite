@@ -58,6 +58,27 @@
 .page .product-action-slots > button[data-product-action-slot="assembly"] {grid-column: 4 !important;}
 .page .product-action-slots > button[data-product-action-slot="quote"] {grid-column: 5 !important;}
 .page .product-action-slots > button:is([hidden],[data-product-action-slot="unavailable"]) {display: none !important;}
+.page .product-model-row.selected-component-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+}
+.selected-component-details {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.selected-component-details small {
+  display: block;
+  color: #64748b;
+}
+.selected-component-row > .actions {margin-block: 0;}
+@media(max-width: 1120px){
+  .page .product-model-row.selected-component-row {grid-template-columns: minmax(0, 1fr);}
+}
+@media(max-width: 460px){
+  .selected-component-details {grid-template-columns: minmax(0, 1fr);}
+}
 @media(max-width: 840px){
   .page .product-model-row:has(> .product-action-slots) {grid-template-columns: minmax(0, 1fr);}
   .page .product-action-slots {gap: 5px !important;}

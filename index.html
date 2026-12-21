@@ -719,7 +719,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <link rel="stylesheet" href="release-v50089.css?v=50099">
 <style id="v50116-assembly-spacing">.assembly-item-option.engine-tank-option{margin-bottom:12px!important}.assembly-description-preview{font-weight:400;tab-size:4}</style>
 <link rel="stylesheet" href="phase002-v50116.css?v=50209">
-<link rel="stylesheet" href="phase01-v50210.css?v=50211">
+<link rel="stylesheet" href="phase01-v50210.css?v=50215-p02">
 </head>
 <body>
 <div id="loginView" class="auth-shell">
@@ -1357,10 +1357,14 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <div><label for="motorProductEfficiency">Efficiency</label><select id="motorProductEfficiency"><option value="IE1">IE1</option><option value="IE2">IE2</option><option value="IE3" selected>IE3</option><option value="IE4">IE4</option><option value="IE5">IE5</option></select></div>
         </div>
       </div>
-      <div class="card motor-selected-card" style="margin-top:16px">
-        <div class="motor-selected-value"><small>Model</small><strong id="motorSelectedModel">—</strong></div>
-        <div class="motor-selected-value"><small>Description</small><strong id="motorSelectedDescription">—</strong></div>
-        <div class="actions" style="margin:0;justify-content:flex-end"><button class="btn action-assembly" id="motorSelectedAssembly" type="button">Assembly</button><button class="btn green" id="motorSelectedQuote" type="button">Quote</button></div>
+      <div class="card" style="margin-top:16px">
+        <div class="product-model-row selected-component-row">
+          <div class="selected-component-details">
+            <div><small>Model</small><h3 id="motorSelectedModel">—</h3></div>
+            <div><small>Description</small><strong id="motorSelectedDescription">—</strong></div>
+          </div>
+          <div class="actions product-action-slots selected-component-actions"><button class="btn action-assembly" id="motorSelectedAssembly" data-product-action-slot="assembly" type="button">Assembly</button><button class="btn action-quote" id="motorSelectedQuote" data-product-action-slot="quote" type="button">Quote</button></div>
+        </div>
       </div>
       
     </section>
@@ -1378,13 +1382,17 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
           <div><label for="engineProductModel">Model</label><select id="engineProductModel"></select></div>
         </div>
       </div>
-      <div class="card motor-selected-card" style="margin-top:16px">
-        <div class="motor-selected-value"><small>Model</small><strong id="engineSelectedModel">—</strong></div>
-        <div class="motor-selected-value"><small>Description</small><strong id="engineSelectedDescription">—</strong><small id="engineSpecs"></small></div>
-        <div class="actions ks-unified-actions" style="margin:0;justify-content:flex-end">
-          <button class="btn keysuite-cost-button" id="engineCost" type="button">Cost</button>
-          <button class="btn action-assembly" id="engineAssembly" type="button">Assembly</button>
-          <button class="btn green action-quote" id="engineQuote" type="button">Quote</button>
+      <div class="card" style="margin-top:16px">
+        <div class="product-model-row selected-component-row">
+          <div class="selected-component-details">
+            <div><small>Model</small><h3 id="engineSelectedModel">—</h3></div>
+            <div><small>Description</small><strong id="engineSelectedDescription">—</strong><small id="engineSpecs"></small></div>
+          </div>
+          <div class="actions product-action-slots">
+            <button class="btn keysuite-cost-button" id="engineCost" data-product-action-slot="cost" type="button">Cost</button>
+            <button class="btn action-assembly" id="engineAssembly" data-product-action-slot="assembly" type="button">Assembly</button>
+            <button class="btn action-quote" id="engineQuote" data-product-action-slot="quote" type="button">Quote</button>
+          </div>
         </div>
       </div>
     </section>
@@ -2696,7 +2704,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50209"></script>
 <script src="phase01-delivery.js?v=50215-p01"></script>
-<script src="phase01-stock.js?v=50215-p01"></script>
+<script src="phase01-stock.js?v=50215-p02"></script>
 <script src="app.js?v=50215-p01"></script>
 <script src="catalogue-order-v50120.js?v=50215-p01"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
@@ -2707,8 +2715,8 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="product-family-registry-v50047.js?v=50215-p01"></script>
 <script src="pricing.js?v=50215-p01"></script>
 <link rel="stylesheet" href="bsi-v50214.css?v=50215-p01">
-<script src="bsi-v50214.js?v=50215-p01"></script>
-<script src="bhi-v50215.js?v=50215-p01"></script>
+<script src="bsi-v50214.js?v=50215-p02"></script>
+<script src="bhi-v50215.js?v=50215-p02"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
 <script src="categories.js?v=50215-p01"></script>
@@ -3031,5 +3039,5 @@ document.addEventListener('click',event=>{
 </script>
 
 <script src="costing-audit-v50032.js?v=50215-p01"></script>
-<script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50119"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50037"></script></body>
+<script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50119"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50215-p02"></script></body>
 </html>

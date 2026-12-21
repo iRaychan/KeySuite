@@ -1,14 +1,14 @@
 {
   "version": "5.02.15",
-  "baseline": "5.02.14",
-  "upgrade_supported_from": "5.02.14",
+  "baseline": "5.02.15 Phase 01",
+  "upgrade_supported_from": "5.02.15 Phase 01",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "phase-01-bhi-and-stock-corrections",
+  "package_revision": "phase-02-targeted-corrections",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
   "staff_pricing_inheritance_available": false,
-  "supabase_data_seed_required": true,
+  "supabase_data_seed_required": false,
   "production_deployed": false,
   "github_pushed": false,
   "frozen_quotation_pdf_version": "1.09",
@@ -22,6 +22,8 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
+    "Phase 02 allows voiding an earlier Stock Out when later same-position Stock Outs are independent.",
+    "Phase 02 reuses BFI series controls for BSI and BHI and aligns Motor and Engine model actions with BGJ.",
     "BHI Product, Pricelist, costing, quotation and KeyStock support for 41 SS304 models and 76 SKUs.",
     "BHI, BSI and BSIN support the nine approved seal and elastomer combinations. The existing BSI Carbon/SiC EPDM option remains valid.",
     "Quotation fabrication accepts single durations and ranges. Stock Movement opens with Today in Malaysia time.",
@@ -48,7 +50,7 @@
     "Dynamic Seal pricing uses the exact ES configuration without separate seal, elastomer, or component surcharge. Searchable registered KeyStock locations."
   ],
   "known_issues": [
-    "V5.02.15 is a local review candidate. Authenticated hosted acceptance remains pending.",
+    "V5.02.15 Phase 02 is a local review candidate. Authenticated hosted Phase 02 acceptance remains pending.",
     "Stock movement voiding refuses grouped or dependent transactions and movement types without a verified complete reversal.",
     "Unverified Quick Selection paths retain V5.02.12 behavior pending authoritative curve-point mappings.",
     "Fixed MYR bare quotes require a valid independent complete-pump cost. Authenticated release acceptance remains outstanding.",
@@ -62,20 +64,21 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50215-p01",
+  "asset_revision": "50215-p02",
   "new_database_migrations": [
+    "20261221220000_v50215_independent_stock_out_void.sql"
+  ],
+  "carried_forward_database_migrations": [
+    "20261219064253_v50212_stock_codes.sql",
+    "20261220190000_v50214_bsi_option_a.sql",
     "20261221170000_v50215_bsi_seal_matrix.sql",
     "20261221173000_v50215_bhi_catalogue.sql",
     "20261221174000_v50215_bhi_commercial.sql",
     "20261221175000_v50215_stock_movement_void.sql"
   ],
-  "carried_forward_database_migrations": [
-    "20261219064253_v50212_stock_codes.sql",
-    "20261220190000_v50214_bsi_option_a.sql"
-  ],
-  "installed_baseline_migrations": ["20261219064253","20261220184047"],
+  "installed_baseline_migrations": ["20261219064253","20261220184047","20261221135957","20261221140005","20261221140606","20261221140634"],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.15_ACCEPTANCE.md"
+    "report": "KeySuite_V5.02.15_Phase02_ACCEPTANCE.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

@@ -261,7 +261,7 @@
     for(const actions of actionGroups){
       const row=actions.closest('.product-model-row,tr');
       if(!row&&actions!==selectedActions)continue;
-      const reference=row?productReference(row,actions,family):{
+      const reference=actions!==selectedActions?productReference(row,actions,family):{
         family,model:id(selected[1])?.textContent?.trim(),
         productId:selected[2]?value(selected[2]):null,
         variant:family==='COUPLING'?null:'SKU'

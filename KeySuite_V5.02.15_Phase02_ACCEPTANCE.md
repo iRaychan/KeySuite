@@ -1,0 +1,12 @@
+# KeySuite V5.02.15 Phase 02 acceptance
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Deployed Phase 01 baseline | PASS | GitHub main commit 9f5fdc2d640043223be7a8ba5c75f5e9b47470f8. Live index SHA-256 matched the checkout. Read-only production check confirmed the four Phase 01 ledger entries and the exact Stock Movement Void function source. |
+| Bug 001 · independent Stock Out | PASS | Isolated PostgreSQL fixture restored 22 → 23 for serialized and unserialized stock. The later valid serialized event matched its original row and its serial remained issued. Original batch, configuration, location and acquisition cost were preserved. The original movement was marked voided and linked to its reversal and audit record. |
+| Bug 001 · conflict and authority checks | PASS | The isolated database blocked explicit dependencies, overlapping serials, reservation conflicts, unauthorized or cross-tenant attempts, stale revisions and insufficient stock. A repeated void returned the original result without posting another reversal. The function rollback restored the previous definition while retaining all completed voids and audit records. |
+| Bug 001 · hold and confirmation | PASS | Local WebKit fixture checked a short hold, three-second hold, canceled confirmation, one accepted RPC and the resulting history presentation. |
+| Bug 002 · BSI/BHI series controls | PASS | Local WebKit computed styles matched BFI for selected, unselected and hovered buttons. Every series filter returned exactly its expected model set. All BSI and All BHI returned 53 and 41 three-phase models respectively. BFI source files are unchanged. |
+| Bug 003 · Motor/Engine product rows | PASS | Local WebKit at 1280, 1440 and 1680 pixels matched actual BGJ action slot dimensions, spacing and colours. Assembly text fit. Existing Stock, Cost, Assembly and Quote handlers ran with synthetic stock and pricing fixtures. Both Assembly actions reached Pumpset → Motor. Engine dimensions and weight display and the full motor description were preserved. BGJ source is unchanged. |
+| FULL and UPGRADE archives | PASS | ZIP CRC checks passed. Overlaying the UPGRADE on the verified Phase 01 checkout reproduced every FULL file by SHA-256. The UPGRADE contains one new migration. |
+| Native Safari and authenticated production workflows | NOT TESTED | The browser tests used local WebKit and synthetic data. The Phase 02 migration and app deployment are pending separate approval. |
