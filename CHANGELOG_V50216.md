@@ -1,6 +1,6 @@
-# Phase 003 changelog
+# KeySuite V5.02.17 package — Phase 003 Bugs 002 and 003
 
-- KeyStock derives BHI and BSI/BSIN Pricelist Links from the existing catalogue SKU. BHI shows BHI:1Ph and BHI:3Ph. BSI shows BSI:1Ph, BSI:3Ph, BSIN:1Ph and BSIN:3Ph in that order.
-- Receiving resolves Mechanical Seal and Elastomer separately to the existing exact seal code. The SKU continues to define material and phase.
-- BSI label rendering corrects malformed middle dots. Existing historical descriptions retain their stored text.
-- BHI and BSI stock listings keep separate configuration IDs distinct. Product stock uses the exact SKU and seal or displays an unavailable result when the configuration is ambiguous.
+- BHI and BSI receiving use one material-and-phase configuration dropdown in the upper form and in each row, following BFI's defaults and inheritance.
+- The database validates one stock variant per existing SKU. Mechanical Seal and Elastomer remain commercial selections. Valuation uses the original acquisition cost.
+- Product, Quotation and stock-based pricing resolve the physical SKU regardless of the selected seal and elastomer. Quotation descriptions and Costing Audit retain the commercial selections and their adjustments.
+- The separate non-serialised Stock Out void correction is carried in the optional directory with its original SQL intact.

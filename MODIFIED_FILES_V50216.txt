@@ -1,15 +1,20 @@
-KeySuite V5.02.16 package, application version V5.02.15
-Baseline: e96787cea1e0afc926c3bb9fc6a8aff756c42d6f
+KeySuite V5.02.17 package, Phase 003 Bugs 002 and 003
+Baseline: V5.02.16 package (ff882d12de774728f094503c783bb123d75e1547)
 
 Updated  RELEASE.json
+Updated  bhi-v50215.js
 Updated  bsi-v50214.js
 Updated  index.html
 Updated  keystock-v100.js
 Updated  phase01-stock.js
 Updated  sw.js
-Added    CHANGELOG_V50216.md
-Added    MODIFIED_FILES_V50216.txt
-Added    README_UPGRADE_V50216.md
-Added    VERIFY_V50216.md
-Added    tests/verify-v50216-pricelist-links.cjs
-Added    tools/package_v50216_phase03.py
+Updated  CHANGELOG_V50216.md
+Updated  MODIFIED_FILES_V50216.txt
+Updated  README_UPGRADE_V50216.md
+Updated  VERIFY_V50216.md
+Updated  tests/verify-bhi-browser.cjs
+Updated  tests/verify-v50216-pricelist-links.cjs
+Updated  tools/package_v50216_phase03.py
+Added    tests/verify-bhi-bsi-pump-stock.cjs
+Added    supabase/migrations/20261221230000_v50215_bhi_bsi_pump_stock_identity.sql
+Added    supabase/optional/20261221223000_v50215_nonserialised_stock_out_void.sql

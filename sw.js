@@ -1,10 +1,10 @@
 /* KeySuite V5.02.15 Service Worker. */
-const CACHE='keysuite-v50215-phase03';
+const CACHE='keysuite-v50215-phase03-stock';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50213"></script>';
 const SHELL=[
- './bsi-v50214.js?v=50215-p03','./bhi-v50215.js?v=50215-p02','./bsi-v50214.css?v=50215-p01',
+ './bsi-v50214.js?v=50215-p03-stock','./bhi-v50215.js?v=50215-p03-stock','./bsi-v50214.css?v=50215-p01',
  './quick-curve-window.js?v=50213',
- './phase01-v50210.css?v=50215-p02','./phase01-stock.js?v=50215-p03','./phase01-delivery.js?v=50215-p01',
+ './phase01-v50210.css?v=50215-p02','./phase01-stock.js?v=50215-p03-stock','./phase01-delivery.js?v=50215-p01',
  './bgf-v50006.js?v=50211','./v50033-actions.css?v=50211','./v50063-focused-fixes.css?v=50211',
  './v41200-bootstrap.js?v=50213','./v40201-quick-selection.js?v=50215-p01',
  './auth.js?v=50215-p01','./quotation-templates.js?v=50210','./bfi-v42302.js?v=50210',
@@ -16,7 +16,7 @@ const SHELL=[
  './component-prices-v50011.js?v=50201-v22','./es-configuration-order.js?v=50210','./configuration-price-grid.js?v=50201-v22',
  './velocity-envelope.js?v=50203','./velocity-envelope.css?v=50203',
  './selector-es/es-core.js?v=50201','./selector-iso/es-core.js?v=50209','./selector-es/es-data.js?v=50201',
- './catalogue-order-v50120.js?v=50215-p01','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50215-p03','./keystock-v100.css?v=50213-final','./pricelist.js?v=50210','./bgj-v50100.js?v=50120',
+ './catalogue-order-v50120.js?v=50215-p01','./catalogue-order-views-v50120.js','./selector-phase-order-v50120.js','./iso-v50011.js?v=50201','./keystock-v100.js?v=50215-p03-stock','./keystock-v100.css?v=50213-final','./pricelist.js?v=50210','./bgj-v50100.js?v=50120',
  './es-configuration-order.js?v=50201','./configuration-price-grid.js?v=50120','./commercial-duty-v50116.js?v=50119','./phase002-v50116.css?v=50119','./selector-layout-v50116.css?v=50119',
  './customer-selection.js?v=50119','./quotation-description.js?v=50209',
  './engine-catalogue.js?v=50119','./engine.js?v=50119','./engine-selector.js?v=50206','./selector-result-v50206.css',

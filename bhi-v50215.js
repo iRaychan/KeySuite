@@ -86,6 +86,7 @@
     return {MYR:1, USD:stored?.get('USD')??Number(data.usd_multiplier??5.8), RMB:stored?.get('RMB')??Number(data.rmb_multiplier??.65)};
   }
 
+  const stockVariant = sku => 'BHI:'+sku.phase;
   function findPrice(id,options={}) {
     if (!current || current.data!==secure()) return null;
     const product = current.skus.find(sku=>sku.id===id);
@@ -104,14 +105,14 @@
     const stockRarity=currencies.map(currency=>rarityBook[currency][seal.code]).find(value=>value!=='fixed'&&value!=='many')||'many';
     const pricing = window.KeySuitePricing;
     const settings = {
-      ...options,customer,rarityBook,stockRarity,perCurrencyRarity:true,stockProductId:id,stockVariant:seal.code,
+      ...options,customer,rarityBook,stockRarity,perCurrencyRarity:true,stockProductId:id,stockVariant:stockVariant(product),
       useSelectedBrand:false,v391_brand_id:brandId
     };
     const base = pricing.calculatePrice(book,seal.code,category,'BHI',settings);
-    const calc = amount>0 && base && !base.fixedPrice && base.sourceCurrency!=='STOCK'
+    const calc = amount>0 && base && !base.fixedPrice
       ? pricing.calculatePrice(book,seal.code,category,'BHI',{...settings,sourceAccessory:{amount,label:seal.label}}) : base;
     if (!calc) return null;
-    if (amount==null && !calc.fixedPrice && calc.sourceCurrency!=='STOCK') {
+    if (amount==null && !calc.fixedPrice) {
       calc.componentPricingError = 'Enter the BHI seal adjustment before quoting this configuration.';
       calc.finalPrice = null;
     }
@@ -193,7 +194,7 @@
     $('bhiCount').textContent = skus.length+' models';
     $('bhiProductStatus').textContent = canQuote() ? '' : quoteRestriction;
     $('bhiProductGrid').innerHTML = skus.map(sku=>'<div class="product-model-row" data-stock-product-id="'+escape(sku.id)+
-      '" data-stock-model="'+escape(sku.model)+'" data-stock-variant="'+escape(seal?.code)+'"><h3>'+escape(sku.model)+
+      '" data-stock-model="'+escape(sku.model)+'" data-stock-variant="'+escape(stockVariant(sku))+'"><h3>'+escape(sku.model)+
       '</h3><div class="product-model-actions product-action-slots"><button class="keysuite-cost-button btn" data-product-action-slot="cost" data-bhi-action="cost" type="button" '+
       (can('view_costing_breakdown')?'':'disabled')+'>Cost</button><span data-product-action-slot="curve" aria-hidden="true"></span>'+
       '<span data-product-action-slot="assembly" aria-hidden="true"></span>'+

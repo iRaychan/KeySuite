@@ -154,12 +154,20 @@
       return null;
     }
     const phase=source.motor_phase||pump.motor_phase;
+    const productId=source.stock_check?.stockProductId||source.product_id||pump.es_product_id||pump.iso_product_id;
+    if(['BSI','BHI'].includes(family)){
+      // Historical quotations retain their commercial variant. Derive the physical
+      // reference from the immutable SKU without rewriting the quotation snapshot.
+      const sku=String(productId||'').replace(/^(BSI|BHI):/i,'').match(/^(bhi|bsin?)-[0-9][a-z0-9-]*$/i);
+      if(!sku||(family==='BHI')!==(sku[1].toUpperCase()==='BHI'))return null;
+      return {family,productId,model:source.model||item.model,variant:sku[1].toUpperCase()+':'+(/t$/i.test(productId)?'3Ph':'1Ph')};
+    }
     let variant=source.stock_check?.stockVariant||source.material_variant||source.variant||source.material||pump.keysuite_material;
     if(family==='BFI'&&!String(variant||'').includes(':'))variant=variantFor(family,source.pump_material||variant,phase);
     const type=source.seal_type||pump.keysuite_seal_type;
     if(['ES','ISO','SO','HSC'].includes(family))variant=esKey(variant,type);
     return {
-      family,productId:source.stock_check?.stockProductId||source.product_id||pump.es_product_id||pump.iso_product_id,
+      family,productId,
       configurationId:source.stock_check?.stockConfigurationId||source.stock_configuration_id||source.configuration?.stock_configuration_id,
       model:source.stock_check?.stockModel||source.technical_model||source.price_model||pump.base_model||pump.model||source.model||item.model,
       variant,material:source.pump_material||source.material||pump.keysuite_material,
@@ -214,7 +222,7 @@
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
-        if(exact.length||configurations.some(c=>c.variant))configurations=exact;
+        if(['BSI','BHI'].includes(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
       const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
       // A caller with no selection for a tracked dimension cannot choose between

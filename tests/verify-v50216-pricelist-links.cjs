@@ -16,12 +16,9 @@ async function catalogue(){
     ]){
       const prefix='public.ks_'+family.toLowerCase(),sql=read('supabase/migrations/'+file);
       await db.exec(sql.slice(sql.indexOf('create table '+prefix+'_models'),sql.indexOf('create table '+prefix+'_prices')));
-      const choices=(await db.query('select code,label from '+prefix+'_seals order by code')).rows;
-      const expanded=family==='BSI'?[...new Map([...choices,...choices.filter(c=>!c.code.startsWith('CAR-SIC')).flatMap(c=>
-        ['Viton','EPDM','NBR'].map(e=>({code:c.code.replace(/[^-]+$/,e.toUpperCase()),label:c.label.replace(/[^ ]+$/,e)})))
-      ].map(c=>[c.code,{...c,label:c.label.replace('·','Â·')}])).values()]:choices;
       for(const sku of (await db.query('select * from '+prefix+'_skus')).rows){
-        result.push({...sku,key:family+':'+sku.id,family,brand:'B.G.Reich',choices:expanded});
+        const code=(sku.material==='SS316'?'BSIN':family)+':'+sku.phase;
+        result.push({...sku,key:family+':'+sku.id,family,brand:'B.G.Reich',choices:[{code,label:code}]});
       }
     }
     return result;
@@ -83,37 +80,42 @@ async function run(){
 
     for(const [family,prefix] of [['BHI','bhi'],['BSI','bsin']]){
       const sku=models.find(m=>m.family===family&&m.id.startsWith(prefix+'-')&&m.phase==='3Ph');
+      const code=sku.choices[0].code;
       await page.evaluate(family=>phase03Fixture.receive(family),family);
       const row=page.locator('[data-receipt-row]').first();
+      const upper=page.locator('#receiptVariant');
+      assert.deepEqual((await upper.locator('option').allTextContents()).slice(1),
+        family==='BHI'?['BHI:1Ph','BHI:3Ph']:['BSI:1Ph','BSI:3Ph','BSIN:1Ph','BSIN:3Ph']);
+      await upper.selectOption({label:code});
       const input=row.locator('[name=model]');
       await input.fill(sku.model);
       await input.dispatchEvent('change');
-      await row.getByLabel('Mechanical Seal').selectOption('SiC / SiC');
-      await row.getByLabel('Elastomer').selectOption('NBR');
       const encoded=await row.locator('[name=configuration]').inputValue();
-      assert.equal(JSON.parse(encoded)[0],'SIC-SIC-NBR');
-      assert.doesNotMatch(await row.textContent(),/Â·/);
+      assert.equal(JSON.parse(encoded)[0],code);
+      assert.equal(await page.locator('#stockReceiveForm').getByLabel(/Mechanical Seal|Elastomer/).count(),0);
+      assert.deepEqual((await row.locator('[name=configuration] option').allTextContents()).slice(1),[code]);
       const stockRows=await page.evaluate(({sku,variant})=>{
         fixture.configurations=[{id:'n',item_key:sku.key,variant,selections:{}},
-          {id:'v',item_key:sku.key,variant:'SIC-SIC-VITON',selections:{}}];
+          {id:'v',item_key:sku.key,variant,selections:{normal:['second']}}];
         fixture.ledger.lots=[{id:'lot'}];
         fixture.ledger.positions=[{id:'nb',lot_id:'lot',configuration_id:'n',quantity:7},
           {id:'vb',lot_id:'lot',configuration_id:'v',quantity:99}];
         return KeyStock.stockRows().filter(r=>r.item.key===sku.key).map(r=>[r.config.variant,r.quantity]);
-      },{sku,variant:'SIC-SIC-NBR'});
-      assert.deepEqual(stockRows,[['SIC-SIC-NBR',7],['SIC-SIC-VITON',99]]);
-      const [exact,ambiguous]=await page.evaluate(({family,sku,variant})=>{
+      },{sku,variant:code});
+      assert.deepEqual(stockRows,[[code,7],[code,99]]);
+      const quantities=await page.evaluate(({family,sku,variant})=>{
         const rows=[{family,key:sku.key,model:sku.model,configurations:[
-          {id:'n',variant,on_hand:7},{id:'v',variant:'SIC-SIC-VITON',on_hand:99}]}];
-        const ref={family,productId:sku.id,variant};
-        const exact=KeySuitePhaseStock.findQuantity(rows,ref);
-        rows[0].configurations.push({id:'another',variant,on_hand:14});
-        return [exact,KeySuitePhaseStock.findQuantity(rows,ref)];
-      },{family,sku,variant:'SIC-SIC-NBR'});
-      assert.equal(exact,7);
-      assert.equal(ambiguous,null);
+          {id:'n',variant,on_hand:10}]}];
+        const variants=['CAR-CER-VITON','SIC-SIC-VITON','TC-TC-VITON','CAR-SIC-EPDM'];
+        const refs=variants.map(commercialVariant=>KeySuitePhaseStock.quotationReference({model:sku.model,
+          pricingSource:{product_family:family,product_id:sku.id,variant:commercialVariant}}));
+        const before=refs.map(ref=>KeySuitePhaseStock.findQuantity(rows,ref));
+        rows[0].configurations[0].on_hand=9;
+        return [before,refs.map(ref=>KeySuitePhaseStock.findQuantity(rows,ref))];
+      },{family,sku,variant:code});
+      assert.deepEqual(quantities,[[10,10,10,10],[9,9,9,9]]);
     }
-    console.log('PASS WebKit: BHI and BSI link order, material and phase counts, BFI mapping, independent seal and elastomer controls, separate Stock Check counts, and exact Product stock lookup.');
+    console.log('PASS WebKit: exact Dropdown Management, BFI layout pattern and inheritance, separate Normal stock rows, and one stock identity across commercial picks (10 → 9).');
   }finally{await browser.close();}
 }
 run().catch(error=>{console.error(error.stack);process.exitCode=1;});

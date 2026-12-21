@@ -1,11 +1,12 @@
 {
   "version": "5.02.15",
-  "baseline": "5.02.15 Phase 02 (e96787c)",
-  "upgrade_supported_from": "5.02.15 Phase 02 (e96787c)",
+  "package_version": "5.02.17",
+  "baseline": "5.02.16 package, Phase 003 Bug 001 (ff882d1)",
+  "upgrade_supported_from": "5.02.16 package, Phase 003 Bug 001 (ff882d1)",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "phase-03-pricelist-links",
+  "package_revision": "phase-03-stock-configuration",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": false,
+  "new_database_migration_required": true,
   "production_migration_applied": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
@@ -22,7 +23,7 @@
     "BGJ": "261201-V1.0"
   },
   "changes": [
-    "Phase 03 derives BHI and BSI/BSIN Pricelist Links from the catalogue SKU and keeps physical seal and elastomer selections separate.",
+    "Phase 003 uses exact BHI and BSI/BSIN material and phase SKUs for stock. Seal and elastomer remain commercial price add-ons.",
     "Phase 02 allows voiding an earlier Stock Out when later same-position Stock Outs are independent.",
     "Phase 02 reuses BFI series controls for BSI and BHI and aligns Motor and Engine model actions with BGJ.",
     "BHI Product, Pricelist, costing, quotation and KeyStock support for 41 SS304 models and 76 SKUs.",
@@ -65,8 +66,8 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50215-p03",
-  "new_database_migrations": [],
+  "asset_revision": "50215-p03-stock",
+  "new_database_migrations": ["20261221230000_v50215_bhi_bsi_pump_stock_identity.sql"],
   "carried_forward_database_migrations": [
     "20261221220000_v50215_independent_stock_out_void.sql",
     "20261219064253_v50212_stock_codes.sql",

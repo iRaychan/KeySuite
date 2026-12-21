@@ -1734,49 +1734,7 @@
       <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
       <h4>Automatic mapping</h4><div class="stock-link-record"><strong>Mapped</strong>
       <p>Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}</p></div>
-      <p class="stock-browser-note">The selected SKU sets material and phase. Choose Mechanical Seal and Elastomer separately when receiving stock.</p>`;
-  }
-  function sealComponents(label){
-    const match=String(label||'').replaceAll('Â·','·').match(/^(.+?)\s*·\s*(Viton|EPDM|NBR)$/);
-    return match?{face:match[1],elastomer:match[2]}:null;
-  }
-  function splitReceiptSealSelect(control,mappings,key,enabled){
-    const anchor=control.parentElement.tagName==='LABEL'?control.parentElement:control;
-    if(anchor.nextElementSibling?.hasAttribute('data-split-receipt-seal'))anchor.nextElementSibling.remove();
-    const rows=mappings.map(m=>({...sealComponents(m.label),key:key(m)}));
-    const pairs=new Set(rows.map(row=>JSON.stringify([row.face,row.elastomer])));
-    const split=enabled&&rows.length>0&&rows.every(row=>row.face&&row.elastomer)&&pairs.size===rows.length;
-    control.hidden=split;
-    if(anchor!==control)anchor.hidden=split;
-    if(control.name==='configuration')control.required=!split;
-    if(!split)return;
-    const container=document.createElement('div');
-    container.dataset.splitReceiptSeal='';
-    const makeSelect=(label,values,current)=>{
-      const wrapper=document.createElement('label'), select=document.createElement('select');
-      wrapper.append(label,select);container.append(wrapper);
-      select.replaceChildren(new Option('Select',''),...[...new Set(values)].map(value=>new Option(value,value)));
-      select.value=current||'';
-      return select;
-    };
-    const current=rows.find(row=>row.key===control.value);
-    const face=makeSelect('Mechanical Seal',rows.map(row=>row.face),current?.face);
-    const elastomer=makeSelect('Elastomer',[],current?.elastomer);
-    const faceRows=()=>rows.filter(row=>row.face===face.value);
-    const updateElastomers=value=>{
-      elastomer.replaceChildren(new Option('Select',''),...[...new Set(faceRows().map(row=>row.elastomer))].map(value=>new Option(value,value)));
-      elastomer.value=value||'';
-      if(elastomer.selectedIndex<0)elastomer.value='';
-      elastomer.disabled=!face.value;
-    };
-    const commit=()=>{
-      control.value=faceRows().find(row=>row.elastomer===elastomer.value)?.key||'';
-      control.dispatchEvent(new Event('change'));
-    };
-    face.onchange=()=>{updateElastomers(elastomer.value);commit();};
-    elastomer.onchange=commit;
-    updateElastomers(current?.elastomer);
-    anchor.after(container);
+      <p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>`;
   }
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);
@@ -2842,10 +2800,15 @@
     function configurations(model){
       const linked=state.groups.filter(g=>belongs(g,model.key)&&!g.retired&&g.kind==='linked');
       const choices=model.choices||[];
+      if(hasSkuPricelistLink(model.family)){
+        const [entry]=[...skuPricelistConfigurations(model.family,[model]).values()].filter(v=>v.models.length);
+        return entry&&choices.some(choice=>choice.code===entry.id)&&!linked.length
+          ?[{variant:entry.id,label:entry.label,selections:{}}]:[];
+      }
       if(!linked.length)return choices.length?choices.map(v=>({variant:v.code,label:v.label,selections:{}})):[{variant:'',label:'Unmapped',selections:{}}];
       const mappings=[...(state.series_mappings||[]).filter(m=>m.series_key===model.family),...state.mappings.filter(m=>m.item_key===model.key)];
       const available=mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id])));
-      return [...new Map(available.map(m=>[key(m),{...m,label:hasSkuPricelistLink(model.family)?choices.find(v=>v.code===m.variant).label:m.variant}])).values()];
+      return [...new Map(available.map(m=>[key(m),{...m,label:m.variant}])).values()];
     }
     const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
     const normalKey=s=>JSON.stringify(Object.entries(s).sort()),normalValue=v=>Object.fromEntries(JSON.parse(v||'[]'));
@@ -2874,7 +2837,6 @@
       ls.onfocus=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=o.title?(o.title==='No Normal Group'?'—':(prefix(normalValue(o.value))?prefix(normalValue(o.value))+' — ':'')+o.title):'—';};
       ls.onblur=()=>{for(const o of ls.options)if(!['custom','invalid'].includes(o.value))o.textContent=prefix(normalValue(o.value))||'—';};
       cs.onchange=()=>{d.variant=cs.value;d.configured=true;};
-      splitReceiptSealSelect(cs,ms,key,hasSkuPricelistLink(series.value));
       ls.onchange=()=>{if(ls.value==='custom'){
         const dialog=document.createElement('dialog');dialog.className='stock-normal-dialog';dialog.innerHTML=`<h3>Normal Group options</h3>${ns.map(g=>`<label>${esc(g.label)}<select data-group="${g.id}" ${g.series_key?'multiple size="4"':''}><option value="">None</option>${options(g).map(o=>`<option value="${o.id}" ${[d.normal[g.id]].flat().includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')}<div class="stock-actions"><button type="button" class="btn" data-apply>Apply</button><button type="button" class="btn secondary" data-cancel>Cancel</button></div>`;form.append(dialog);dialog.showModal();dialog.querySelector('[data-apply]').onclick=()=>{d.normal=Object.fromEntries([...dialog.querySelectorAll('select')].flatMap(s=>{const v=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return v.length?[[s.dataset.group,v]]:[];}));d.labelled=true;dialog.close();};dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>{dialog.remove();drawRow(row);};
       }else if(ls.value!=='invalid'){d.normal=normalValue(ls.value);d.labelled=true;ls.blur();}};
@@ -2888,7 +2850,6 @@
       offered=orderConfigurations([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
       variant.replaceChildren(new Option('Select configuration',''),...offered.map(m=>new Option(m.variant||m.label,key(m))));
       if(offered.length===1)variant.selectedIndex=1;
-      splitReceiptSealSelect(variant,offered,key,hasSkuPricelistLink(series.value));
       normalGroups=state.groups.filter(g=>!g.retired&&g.kind==='normal'&&(g.series_key===series.value||models.some(({model})=>g.item_key===model.key))).sort(sort);
       config.innerHTML=normalGroups.map(g=>`<label>${esc(g.label)}<select data-receive-group="${g.id}" ${g.series_key?'multiple size="3"':''}><option value="">Select option</option>${options(g).map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('')}</select></label>`).join('')||'<p>No Normal Group configured.</p>';
       $('receiptCompatibility').textContent=series.value&&!offered.length?'No applicable configurations are configured for this series.':'';
@@ -2902,7 +2863,6 @@
     changeSeries();
     if(receiptDefaults?.context===authContext){
       if([...variant.options].some(o=>o.value===receiptDefaults.variant))variant.value=receiptDefaults.variant;
-      splitReceiptSealSelect(variant,offered,key,hasSkuPricelistLink(series.value));
       for(const control of config.querySelectorAll('select')){
         const saved=[receiptDefaults.normal[control.dataset.receiveGroup]].flat();
         for(const option of control.options)option.selected=saved.includes(option.value);
