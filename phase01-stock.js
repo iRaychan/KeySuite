@@ -340,39 +340,69 @@
   }
 
   function stockSummary(rows,codes) {
+    const phaseDisplay=window.KeyStockPhaseDisplay;
+    const bfiCatalogue=new Map((window.KeySuiteBFIProductData?.models||
+      window.KEYSUITE_SECURE_DATA?.bfiProducts||[]).map(model=>[
+      phaseDisplay.searchKey(phaseDisplay.bfiBase(model.model)),model.phases
+    ]));
     const groups=new Map();
     const quantityFields=['total','reserve','incomplete','on_hand'];
     for(const row of rows){
-      const configs=row.configurations?.length?row.configurations:[null];
+      const bfi=['BFI','BFIN'].includes(row.family);
+      const recorded=row.configurations||[];
+      const phases=bfi?bfiCatalogue.get(phaseDisplay.searchKey(phaseDisplay.bfiBase(row.model))):null;
+      const configs=bfi?recorded.filter(config=>phaseDisplay.configuration(config.variant)||Number(config.total)>0):
+        recorded.length?recorded:[null];
+      if(phases){
+        const variants=new Set(configs.map(config=>String(config.variant).trim().toUpperCase()));
+        for(const series of ['BFI','BFIN'])for(const phase of phases){
+          const variant=series+':'+phase;
+          if(!variants.has(variant.toUpperCase()))configs.push({variant,placeholder:true});
+        }
+      }
       for(const [index,config] of configs.entries()){
         const variant=String(config?.variant??'').trim();
-        const preferred=['BSI','BHI'].includes(row.family)?config?.id:variant;
+        const phase=bfi?phaseDisplay.configuration(variant):null;
+        const model=phase?phaseDisplay.bfiName(row.model,phase.phase,phase.series):
+          bfi?row.model+' (historical phase review)':row.model;
+        const preferred=phase?phase.series+':'+phase.phase:['BSI','BHI'].includes(row.family)?config?.id:variant;
         const key=JSON.stringify([row.key||[row.family,row.model],preferred||config?.id||index]);
         if(!groups.has(key))groups.set(key,{
-          model:row.model,variant,quantities:quantityFields.map(()=>0),seen:new Set(),searchText:[]
+          model,variant:config?.placeholder?'':variant,
+          quantities:quantityFields.map(()=>null),seen:new Set(),searchText:[],
+          modelKey:phaseDisplay.searchKey(model),stockCode:codes?.[row.key]
         });
         const group=groups.get(key);
         const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
-        group.searchText.push([row.model,row.family,row.family==='BSI'?'B.G.Reich':row.brand,codes?.[row.key],[variant,...dimensions].filter(Boolean).join(' · ')||'—'].join(' ').toLowerCase());
+        const material=phase?.series==='BFI'?'SS304':phase?.series==='BFIN'?'SS316':'';
+        group.searchText.push([model,row.model,row.family,row.family==='BSI'?'B.G.Reich':row.brand,codes?.[row.key],variant,material,...dimensions].join(' ').toLowerCase());
+        if(config?.placeholder)continue;
+        group.variant=variant;
         if(group.seen.has(config?.id??index))continue;
         group.seen.add(config?.id??index);
         for(const [column,field] of quantityFields.entries()){
           const raw=config?.[field];
           const count=raw==null||raw===''?NaN:Number(raw);
-          group.quantities[column]=group.quantities[column]!=null&&Number.isFinite(count)?group.quantities[column]+count:null;
+          if(group.seen.size===1)group.quantities[column]=Number.isFinite(count)?count:null;
+          else if(group.quantities[column]!=null)group.quantities[column]=Number.isFinite(count)?group.quantities[column]+count:null;
         }
       }
     }
-    return [...groups.values()];
+    return [...groups.values()].sort((a,b)=>phaseDisplay.compare(a.model,b.model)||phaseDisplay.compare(a.variant,b.variant));
   }
 
-  function paintDialog(rows,search='',codes) {
+  function paintDialog(rows,search='',hasStockData=true) {
     const query=search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const phaseModel=search.trim().match(/^(BFIN?|BHIN?|BSIN?|BRH)\s*\d+(?:-\d+)+[A-Z]*$/i);
+    const exactModel=phaseModel&&window.KeyStockPhaseDisplay.searchKey(phaseModel[0]);
     const fragment=document.createDocumentFragment();
     const limit=150;
     let matches=0;
-    for(const row of stockSummary(rows,codes)){
-        if(!row.searchText.some(searchable=>query.every(term=>searchable.includes(term))))continue;
+    for(const row of rows){
+        if(exactModel){
+          if(row.modelKey!==exactModel&&row.modelKey!==exactModel+'T'&&
+             String(row.stockCode??'').trim().toUpperCase()!==search.trim().toUpperCase())continue;
+        }else if(!row.searchText.some(searchable=>query.every(term=>searchable.includes(term))))continue;
         if(++matches>limit)continue;
         const element=document.createElement('tr');
         for(const [index,text] of [row.model,row.variant||'—',...row.quantities].entries()){
@@ -383,7 +413,7 @@
         fragment.append(element);
     }
     id('quickStockRows').replaceChildren(fragment);
-    id('quickStockStatus').textContent=!rows.length?'Stock information is unavailable.':
+    id('quickStockStatus').textContent=!hasStockData?'Stock information is unavailable.':
       !matches?'No stock matches this search.':matches>limit?'Showing '+limit+' of '+matches+' configurations. Refine the search.':'';
 
   }
@@ -397,9 +427,9 @@
     const [rows,codes]=await Promise.all([stockData(),window.KeyStock?.fetchStockCodes?.().catch(()=>null)]);
     if(!dialog.open||gen!==generation)return;
     id('quickStockStatus').textContent=rows.length?'':'Stock information is unavailable.';
-    const search=id('quickStockSearch');
-    search.oninput=()=>paintDialog(rows,search.value,codes);
-    paintDialog(rows,search.value,codes);
+    const search=id('quickStockSearch'), summary=stockSummary(rows,codes);
+    search.oninput=()=>paintDialog(summary,search.value,rows.length>0);
+    search.oninput();
   }
   function openDialog(){
     const dialog=id('quickStockDialog');

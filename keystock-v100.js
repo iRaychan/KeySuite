@@ -728,8 +728,18 @@
       &&(!stockFilter.serial.trim()||b.serials?.some(serial=>textMatch(serial,stockFilter.serial))));
   }
   function stockCheckResults(){
-    const configs=configById(), bfiKeys=new Set(state.catalog.filter(i=>i.family==='BFI').map(i=>i.key));
-    const metricKey=config=>bfiKeys.has(config.item_key)?config.item_key+':'+(bfiPhase(config.variant)||'historical'):config.item_key;
+    const configs=configById(), catalogue=new Set(state.catalog.map(i=>i.key));
+    const visibleItems=items().filter(i=>!family||i.family===family);
+    const projections=new Map(visibleItems.map(i=>[i.key,
+      isBfiStock(i)?bfiPhaseModels(i):window.KeyStockPhaseDisplay.isPhaseFamily(i.family)&&!catalogue.has(i.key)?[]:[i]]));
+    const metricKey=config=>{
+      const rows=projections.get(config.item_key);
+      if(!rows)return config.item_key;
+      if(!rows.length)return config.item_key+':historical';
+      if(!rows[0].stockPhase)return config.item_key;
+      const phase=bfiPhase(config.variant);
+      return config.item_key+':'+(rows.some(row=>row.stockPhase===phase)?phase:'historical');
+    };
     const totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set(state.configurations.map(metricKey));
     for(const b of batchesForCheck(configs)){
       const key=metricKey(configs.get(b.configuration_id));
@@ -738,19 +748,17 @@
       incomplete.set(key,(incomplete.get(key)||0)+Number(b.incomplete||0));
     }
     const requireBatch=Boolean(stockFilter.location.trim()||stockFilter.supplier.trim()||stockFilter.serial.trim());
-    const models=items().filter(i=>!family||i.family===family).flatMap(i=>{
-      if(!bfiKeys.has(i.key))return [i];
-      const rows=bfiPhaseModels(i);
-      if(configured.has(i.key+':historical'))rows.push({...i,stockPhase:'historical',model:i.model+' (phase unrecorded)'});
-      return rows;
-    }).filter(i=>{
+    const matches=i=>{
       if(query&&![i.brand,i.family,i.model,stockCodes?.[i.key]].join(' ').toLowerCase().includes(query.toLowerCase()))return false;
       const key=i.stockPhase?i.key+':'+i.stockPhase:i.key;
       const total=totals.get(key)||0;
       return (!requireBatch||totals.has(key))&&(status!=='positive'||total>0)
         &&(status!=='zero'||total===0)&&(status!=='unconfigured'||!configured.has(key));
-    });
-    const rows=models.map(i=>{
+    };
+    const models=visibleItems.flatMap(i=>projections.get(i.key)).sort(modelCompare).filter(matches);
+    const historical=visibleItems.filter(i=>totals.has(i.key+':historical'))
+      .map(i=>({...i,stockPhase:'historical'})).filter(matches);
+    const renderRows=list=>list.map(i=>{
       const key=i.stockPhase?i.key+':'+i.stockPhase:i.key;
       const total=totals.get(key)||0, reserve=reserves.get(key)||0, missing=incomplete.get(key)||0;
       return `<tr><td><button class="stock-link" data-stock-detail="${esc(i.key)}" data-stock-phase="${esc(i.stockPhase)}">${esc(i.model)}</button>
@@ -758,7 +766,9 @@
         <td>${stockV105()?formatQty(missing):'—'}</td><td>${formatQty(total-(stockV105()?reserve+missing:0))}</td></tr>`;
     });
     return `<p class="stock-summary">${formatQty(models.length)} ${models.length===1?'model':'models'} shown</p>
-      ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],rows,'No stock matches these filters.','aria-label="Stock Check results"')}`;
+      ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],renderRows(models),'No stock matches these filters.','aria-label="Stock Check results"')}
+      ${historical.length?`<details><summary>Historical stock requiring phase review (${historical.length})</summary>
+        ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],renderRows(historical),'','aria-label="Historical stock requiring phase review"')}</details>`:''}`;
   }
   function customerPicker(id,name,value='',identity='',required=false){
     return `<div class="stock-picker" data-customer-picker><div class="stock-dispatch-input"><input id="${id}" name="${name}" value="${esc(value)}" autocomplete="off" placeholder="Search or enter customer" data-entry-color="shared" ${required?'required':''}><button type="button" aria-label="Clear customer">×</button></div><input type="hidden" name="customer_id" value="${esc(identity)}"><div class="stock-dispatch-results" hidden></div></div>`;
@@ -928,8 +938,9 @@
   function stockDetail(){
     const model=item();
     if(!model)return '<p>This model is unavailable.</p>';
+    const phases=isBfiStock(model)?bfiPhaseModels(model).map(row=>row.stockPhase):[];
     const configs=new Map(state.configurations.filter(c=>c.item_key===selected&&
-      (!detailPhase||(bfiPhase(c.variant)||'historical')===detailPhase)).map(c=>[c.id,c]));
+      (!detailPhase||(detailPhase==='historical'?!phases.includes(bfiPhase(c.variant)):bfiPhase(c.variant)===detailPhase))).map(c=>[c.id,c]));
     const allBatches=batchesForCheck(configs).sort((a,b)=>(newestFirst?-1:1)*(
       (a.received_on||localDate(a.created_at)).localeCompare(b.received_on||localDate(b.created_at))
       ||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)));
@@ -1008,7 +1019,8 @@
       ${rows.join('')||'<tbody><tr><td colspan="9">No stock matches these filters.</td></tr></tbody>'}
       </table></div>`;
     const code=stockCodes?.[model.key];
-    const detailModel=model.model+(detailPhase==='3Ph'?'T':detailPhase==='historical'?' (phase unrecorded)':'');
+    const detailModel=detailPhase==='historical'?model.model+' (historical phase review)':
+      detailPhase?window.KeyStockPhaseDisplay.bfiName(model.model,detailPhase,model.family):model.model;
     return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(detailModel)}${code?` (${esc(code)})`:''}</h2></div>
       <div class="stock-detail-metrics">${[['Total',formatQty(modelStock.total)],['Reserve',ledger()?formatQty(modelStock.reserved):'—'],['Not Complete',stockV105()?formatQty(modelStock.incomplete):'—'],['On Hand',formatQty(modelStock.available)]].map(([label,value],i)=>
         `<div><b>${label}</b>${i===1||i===2?`<button class="stock-link" data-stock-metric="${i}">${value}<span class="stock-sr"> View ${label} details</span></button>`:`<strong>${value}</strong>`}</div>`).join('')}</div>
@@ -1726,11 +1738,12 @@
   }
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
-  const bfiPhase=code=>String(code||'').match(/^BFIN?:(1Ph|3Ph)$/)?.[1]||'';
+  const isBfiStock=model=>['BFI','BFIN'].includes(model.family);
+  const bfiPhase=code=>window.KeyStockPhaseDisplay.configuration(code)?.phase||'';
   function bfiPhaseModels(model){
     return ['1Ph','3Ph'].flatMap(phase=>{
       const choices=(model.choices||[]).filter(choice=>bfiPhase(choice.code)===phase);
-      return choices.length?[{...model,choices,stockPhase:phase,model:model.model+(phase==='3Ph'?'T':'')}]:[];
+      return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
   const hasSkuPricelistLink=family=>['BHI','BSI','BRH'].includes(family);

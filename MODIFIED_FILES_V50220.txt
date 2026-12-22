@@ -1,0 +1,20 @@
+KeySuite V5.02.20 changes against the authoritative V5.02.19 FULL ZIP.
+
+Added KeySuite_V5.02.20_ACCEPTANCE.md
+Added KeySuite_V5.02.20_CHANGELOG.md
+Added MODIFIED_FILES_V50220.txt
+Added README_UPGRADE_V50220.md
+Updated RELEASE.json
+Updated VERSION.txt
+Updated index.html
+Updated keystock-v100.js
+Updated manifest.json
+Updated phase01-stock.js
+Updated release-version.js
+Updated selector-es/index.html
+Updated selector-iso/index.html
+Added stock-phase-display.js
+Updated sw.js
+Updated tests/verify-v50219-receive.cjs
+Added tests/verify-v50220-quick-stock.cjs
+Added tools/package_v50220.py

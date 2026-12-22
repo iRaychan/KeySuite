@@ -1,12 +1,12 @@
 {
-  "version": "5.02.19",
-  "package_version": "5.02.19",
-  "baseline": "5.02.18 FULL package",
-  "upgrade_supported_from": "5.02.18 FULL package",
+  "version": "5.02.20",
+  "package_version": "5.02.20",
+  "baseline": "5.02.19 FULL package",
+  "upgrade_supported_from": "5.02.19 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50219",
+  "package_revision": "v50220",
   "technical_pdf_service_required": false,
-  "new_database_migration_required": true,
+  "new_database_migration_required": false,
   "production_migration_applied": false,
   "staff_pricing_inheritance_available": false,
   "supabase_data_seed_required": false,
@@ -24,6 +24,8 @@
     "BRH": "261222-V1.0 catalogue"
   },
   "changes": [
+    "V5.02.20 keeps only catalogue phase rows in Stock Check and provides a separate historical stock review.",
+    "V5.02.20 shows phase-specific BFI and BFIN names in Quick Stock Check with natural model sorting.",
     "V5.02.19 lists valid BFI phases as separate choices and presents BFI, BHI and BSI stock in flat rows.",
     "V5.02.19 prepares receiving configuration per series with loading, retry and cached switches.",
     "V5.02.19 distinguishes recorded pricing stages and adds BRH catalogue, price list, stock and quotation workflows.",
@@ -59,7 +61,7 @@
     "Dynamic Seal pricing uses the exact ES configuration without separate seal, elastomer, or component surcharge. Searchable registered KeyStock locations."
   ],
   "known_issues": [
-    "V5.02.19 is a local candidate. Native Safari and Windows, hosted permissions, and BRH end-to-end acceptance remain pending.",
+    "V5.02.20 is a local candidate. See its acceptance report for browser and workflow coverage.",
     "Stock movement voiding refuses grouped or dependent transactions and movement types without a verified complete reversal.",
     "Unverified Quick Selection paths retain V5.02.12 behavior pending authoritative curve-point mappings.",
     "Fixed MYR bare quotes require a valid independent complete-pump cost. Authenticated release acceptance remains outstanding.",
@@ -73,9 +75,10 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50219",
-  "new_database_migrations": ["20261222121626_v50219_brh_catalogue.sql"],
+  "asset_revision": "50220",
+  "new_database_migrations": [],
   "carried_forward_database_migrations": [
+    "20261222121626_v50219_brh_catalogue.sql",
     "20261222090425_v50218_saved_quotation_cost.sql",
     "20261221230000_v50215_bhi_bsi_pump_stock_identity.sql",
     "20261221220000_v50215_independent_stock_out_void.sql",
@@ -88,7 +91,7 @@
   ],
   "installed_baseline_migrations": ["20261219064253","20261220184047","20261221135957","20261221140005","20261221140606","20261221140634"],
   "local_acceptance": {
-    "report": "KeySuite_V5.02.19_ACCEPTANCE.md"
+    "report": "KeySuite_V5.02.20_ACCEPTANCE.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

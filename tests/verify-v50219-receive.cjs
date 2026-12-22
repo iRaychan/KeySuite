@@ -11,8 +11,10 @@ const models=[
   {family:'BHI',model:'BHI 2-2',key:'BHI:bhi-2-2',choices:['BHI:1Ph']},
   {family:'BHI',model:'BHI 2-2T',key:'BHI:bhi-2-2t',choices:['BHI:3Ph']},
   {family:'BSI',model:'BSIN 1-2T',key:'BSI:bsin-1-2t',choices:['BSIN:3Ph']},
+  {family:'BSI',model:'BSI 1-2',key:'BSI:bsi-1-2',choices:['BSI:1Ph']},
+  {family:'BHIN',model:'BHIN 2-2T',key:'BHIN:bhin-2-2t',choices:['BHIN:3Ph']},
   {family:'BRH',model:'BRH 4-3',key:'BRH:brh-4-3',choices:['BRH:1Ph']},
-  ...Array.from({length:3269},(_,i)=>({family:i<100?'BHI':i<300?'BSI':i<450?'ES':'OTHER',model:'Pump '+i,key:'fixture-'+i,choices:['SKU']}))
+  ...Array.from({length:3267},(_,i)=>({family:i<100?'BHI':i<300?'BSI':i<450?'ES':'OTHER',model:'Pump '+i,key:'fixture-'+i,choices:['SKU']}))
 ].map(m=>({...m,brand:'B.G.Reich',choices:m.choices.map(code=>({code,label:code}))}));
 const groups=Array.from({length:12},(_,i)=>({id:'option-'+i,series_key:'ES',kind:'normal',label:'Option '+i}));
 const method=process.argv.includes('--webkit')?'WebKit':'Chrome';
@@ -33,11 +35,14 @@ async function exercise(browser,root,verify){
       configurations:[],opening_balances:[],critical_quantities:[],ledger:{events:[],positions:[],lots:[],reservations:[]}};
   },{models,groups});
   const source=fs.readFileSync(path.join(root,'keystock-v100.js'),'utf8');
+  const phaseScript=path.join(root,'stock-phase-display.js');
+  if(fs.existsSync(phaseScript))await page.addScriptTag({path:phaseScript});
   const entry="  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();";
   assert.ok(source.includes(entry));
   await page.addScriptTag({content:source.replace(entry,`  window.fixtureUI={
     start(){state=window.fixture;$('stockContent').innerHTML=receiveView();bindReceive();},
-    check(term){state=window.fixture;tab='check';query=term;return stockCheckResults();}
+    check(term){state=window.fixture;tab='check';query=term;return stockCheckResults();},
+    codes(){codeSeries='BFI';codeQuery='PART-013';stockCodes={'BFI:bfi-1-3':'PART-013'};return stockCodePage();}
   };`)});
   const timing=await page.evaluate(async ()=>{
     const output=[];
@@ -66,7 +71,7 @@ async function exercise(browser,root,verify){
       series.value='BSI';series.dispatchEvent(new Event('change'));
     });
     await page.waitForFunction(()=>document.querySelector('#receiptCompatibility').textContent!=='Loading configuration…');
-    assert.deepEqual((await page.locator('#receiptVariant option').allTextContents()).slice(1),['BSIN:3Ph']);
+    assert.deepEqual((await page.locator('#receiptVariant option').allTextContents()).slice(1),['BSI:1Ph','BSIN:3Ph']);
     await page.evaluate(()=>{
       fixture.options.push(null);
       fixtureUI.start();
@@ -98,12 +103,30 @@ async function exercise(browser,root,verify){
         {id:'p3',configuration_id:'c3',lot_id:'lot',quantity:3}];
       document.querySelector('main').innerHTML=fixtureUI.check('BFI 1-3');
     });
-    const quantities=await page.locator('tbody tr').evaluateAll(rows=>rows.map(row=>
+    const quantities=await page.locator('table[aria-label="Stock Check results"] tbody tr').evaluateAll(rows=>rows.map(row=>
       [row.querySelector('button').textContent,...[...row.cells].slice(1).map(cell=>cell.textContent)]));
-    assert.deepEqual(quantities,[['BFI 1-3','8','1','1','6'],['BFI 1-3T','4','2','0','2'],['BFI 1-3 (phase unrecorded)','3','0','0','3']]);
+    assert.deepEqual(quantities,[['BFI 1-3','8','1','1','6'],['BFI 1-3T','4','2','0','2']]);
+    assert.match(await page.locator('main').textContent(),/2 models shown/);
+    const historical=page.getByRole('table',{name:'Historical stock requiring phase review',includeHidden:true});
+    assert.deepEqual(await historical.locator('tbody td').allTextContents().then(cells=>cells.slice(1)),['3','0','0','3']);
+    await page.evaluate(()=>{
+      fixture.ledger.positions.pop();
+      document.querySelector('main').innerHTML=fixtureUI.check('BFI 1-3');
+    });
+    assert.equal(await historical.count(),0,'an empty configuration must not create a review row');
     await page.evaluate(()=>document.querySelector('main').innerHTML=fixtureUI.check('BHI 2-2'));
     assert.equal(await page.locator('tbody button').count(),2);
     assert.equal(await page.locator('tbody details').count(),0);
+    for(const [search,expected] of [
+      ['BFI 20-3',['BFI 20-3T']],['BHIN 2-2',['BHIN 2-2T']],
+      ['BSI 1-2',['BSI 1-2']],['BSIN 1-2',['BSIN 1-2T']],['BRH',['BRH 4-3']]
+    ]){
+      await page.evaluate(term=>document.querySelector('main').innerHTML=fixtureUI.check(term),search);
+      assert.deepEqual(await page.locator('tbody button').allTextContents(),expected);
+    }
+    await page.evaluate(()=>document.querySelector('main').innerHTML=fixtureUI.codes());
+    assert.deepEqual(await page.locator('.stock-code-table tbody th').allTextContents(),['BFI 1-3']);
+    assert.deepEqual(await page.locator('.stock-code-value').allTextContents(),['PART-013']);
   }
   await page.close();
   return timing;
