@@ -58,7 +58,7 @@ async function run(){
     await page.addScriptTag({content:stock});
     await page.addScriptTag({content:read('phase01-stock.js')});
 
-    for(const [family,count] of [['BFI',1],['BHI',41],['BSI',53]]){
+    for(const [family,count] of [['BFI',1],['BHI',76],['BSI',198]]){
       await page.evaluate(family=>{document.body.innerHTML=phase03Fixture.check(family,family)},family);
       assert.equal(await page.locator('tbody tr').count(),count);
     }
@@ -71,11 +71,12 @@ async function run(){
         configuration_id:'group-'+i,quantity:i+1,reserved:i===0?1:0,incomplete:i===1?2:0}));
       document.body.innerHTML=phase03Fixture.check('BSI','BSI');
     },group);
-    const grouped=page.locator('tr').filter({has:page.getByText('BSI 1-2',{exact:true}).first()});
-    assert.deepEqual((await grouped.locator('td').allTextContents()).slice(1),['12','1','2','9']);
-    await grouped.locator('summary').click();
-    assert.deepEqual((await grouped.locator('[data-stock-detail]').evaluateAll(nodes=>nodes.map(n=>n.dataset.stockDetail))).sort(),
-      group.map(sku=>sku.key).sort());
+    const rows=await page.locator('tbody tr').evaluateAll((nodes,keys)=>nodes.flatMap(node=>{
+      const button=node.querySelector('[data-stock-detail]');
+      return keys.includes(button?.dataset.stockDetail)?[[button.dataset.stockDetail,...[...node.cells].slice(1).map(cell=>Number(cell.textContent))]]:[];
+    }),group.map(sku=>sku.key));
+    assert.equal(rows.length,4);
+    assert.deepEqual(rows.map(row=>row.slice(1)).reduce((sum,row)=>sum.map((total,i)=>total+row[i]),[0,0,0,0]),[12,1,2,9]);
     await page.evaluate(()=>{
       document.body.innerHTML=phase03Fixture.check('BSI','BSIN 1-2T');
       fixture.configurations=[];fixture.ledger.positions=[];fixture.ledger.lots=[];
@@ -108,6 +109,7 @@ async function run(){
       const sku=models.find(m=>m.family===family&&m.id.startsWith(prefix+'-')&&m.phase==='3Ph');
       const code=sku.choices[0].code;
       await page.evaluate(family=>phase03Fixture.receive(family),family);
+      await page.waitForFunction(()=>document.querySelector('#receiptCompatibility').textContent!=='Loading configuration…');
       const row=page.locator('[data-receipt-row]').first();
       const upper=page.locator('#receiptVariant');
       assert.deepEqual((await upper.locator('option').allTextContents()).slice(1),

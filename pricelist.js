@@ -37,7 +37,7 @@
   const validRarity=value=>['common','many','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
   const currencyStorageKey=prefix=>prefix==='chc'?`ks_chc_${selectedChcGeneration.toLowerCase()}_price_currency`:`ks_${prefix}_price_currency`;
   const currentCurrency=prefix=>validCurrency(el(`${prefix}PriceCurrency`)?.value||localStorage.getItem(currencyStorageKey(prefix))||(prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'')||'USD');
-  const familyCode=prefix=>{const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BFI','BGF','BGJ','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
+  const familyCode=prefix=>{const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BFI','BGF','BGJ','BRH','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
   const multiplierFamilyCode=prefix=>prefix==='chc'?(selectedChcGeneration==='G1'?'CHC_G1':'CHC_G2'):familyCode(prefix);
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
@@ -114,6 +114,7 @@
   }
 
   function ratesFor(prefix){
+    if(prefix==='brh')return window.KeySuiteBRH?.rates()||{MYR:1};
     const family=multiplierFamilyCode(prefix),book=secureData.productMultipliers||{};
     const rates=book[family]||((family==='CHC_G1'||family==='CHC_G2')?book.CHC:null)||{};
     return {USD:Number(rates.USD??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
@@ -170,8 +171,9 @@
   function renderMultiplierInputs(prefix){
     const rates=ratesFor(prefix);
     const usd=el(`${prefix}UsdMultiplier`),rmb=el(`${prefix}RmbMultiplier`);
-    if(usd&&document.activeElement!==usd&&!unlockedMultipliers.has(multiplierStateKey(prefix,'USD')))usd.value=Number(rates.USD).toFixed(4);
-    if(rmb&&document.activeElement!==rmb&&!unlockedMultipliers.has(multiplierStateKey(prefix,'RMB')))rmb.value=Number(rates.RMB).toFixed(4);
+    const formatted=rate=>rate==null?'':Number(rate).toFixed(prefix==='brh'?6:4);
+    if(usd&&document.activeElement!==usd&&!unlockedMultipliers.has(multiplierStateKey(prefix,'USD')))usd.value=formatted(rates.USD);
+    if(rmb&&document.activeElement!==rmb&&!unlockedMultipliers.has(multiplierStateKey(prefix,'RMB')))rmb.value=formatted(rates.RMB);
     ['USD','RMB'].forEach(currency=>setMultiplierUnlocked(prefix,currency,unlockedMultipliers.has(multiplierStateKey(prefix,currency))));
   }
 
@@ -293,7 +295,7 @@
 
   function renderSettings(prefix){
     const select=el(`${prefix}PriceCurrency`);
-    if(select){const fallback=prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'';const saved=validCurrency(localStorage.getItem(currencyStorageKey(prefix))||fallback||(managedRates(prefix)?'MYR':prefix==='bsw'?'RMB':'USD'));select.value=saved}
+    if(select){const fallback=prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'';const saved=validCurrency(localStorage.getItem(currencyStorageKey(prefix))||fallback||(managedRates(prefix)||prefix==='brh'?'MYR':prefix==='bsw'?'RMB':'USD'));select.value=saved}
     renderMultiplierInputs(prefix);
   }
 
@@ -313,6 +315,13 @@
     const family=multiplierFamilyCode(prefix),familyLabel=multiplierFamilyLabel(prefix);
     message(prefix,`Saving ${familyLabel} ${currency} rate…`,'info');
     try{
+      if(family==='BRH'){
+        await window.KeySuiteBRH.saveRate(currency,value);
+        originalMultiplierValues.delete(key);setMultiplierUnlocked(prefix,currency,false);
+        el(multiplierInputId(prefix,currency)).value=value.toFixed(6);
+        message(prefix,`BRH ${currency} rate saved.`,'info');
+        return;
+      }
       const result=family==='BFI'
         ? await client.rpc('keysuite_save_bfi_multiplier_v42302',{p_currency:currency,p_multiplier:value})
         : (family==='CHC_G1'||family==='CHC_G2')
@@ -335,7 +344,7 @@
   function cancelMultiplier(prefix,currency){
     const key=multiplierStateKey(prefix,currency);
     const input=el(multiplierInputId(prefix,currency));
-    if(input)input.value=String(originalMultiplierValues.get(key)??ratesFor(prefix)[currency]).replace(/,/g,'');
+    if(input)input.value=String(originalMultiplierValues.get(key)??ratesFor(prefix)[currency]??'').replace(/,/g,'');
     originalMultiplierValues.delete(key);setMultiplierUnlocked(prefix,currency,false);renderMultiplierInputs(prefix);
     message(prefix,`${multiplierFamilyLabel(prefix)} ${currency} change cancelled.`,'info');
   }
@@ -525,6 +534,7 @@
     bindCurrency('chc',renderChcRows);bindCurrency('es',renderEsRows);bindCurrency('bsv',()=>window.KeySuiteBSV?.renderPrices());bindCurrency('bsw',()=>window.KeySuiteBSWPricing?.render());bindCurrency('iso',()=>window.KeySuiteISO?.renderPrices?.());bindCurrency('gws',renderGwsRows);bindCurrency('keyplc',renderKeyplcRows);
     bindCurrency('bgf',()=>window.KeySuiteBGF?.render());
     bindCurrency('bgj',()=>window.KeySuiteBGJ?.renderPrices());
+    bindCurrency('brh',()=>window.KeySuiteBRH?.renderPrices());
     bindCurrency('g',()=>window.KeySuiteG?.renderPrices());
     document.querySelectorAll('.pricelist-multiplier-lock').forEach(bindMultiplierGroup);
     window.addEventListener('keysuite-price-list-rendered',applyAuthorityMode);
@@ -532,7 +542,7 @@
   }
 
   function applyAuthorityMode(visiblePage){
-    for(const prefix of ['b','bcp','bgf','bgj','g']){
+    for(const prefix of ['b','bcp','bgf','bgj','brh','g']){
       document.querySelectorAll(`#${prefix}PriceList .multiplier-hold-input`).forEach(input=>input.disabled=!canEditMultiplier(prefix));
     }
     const editable=isOwner();
@@ -596,5 +606,13 @@
   }
   function pageShown(id){if(id==='priceListDashboard'||pageRenderers[id])render(id)}
 
-  window.KeySuitePriceList={init,pageShown,render};
+  window.KeySuitePriceList={init,pageShown,render,renderBrhSettings(){
+    for(const currency of ['USD','RMB']){
+      const key=multiplierStateKey('brh',currency);
+      originalMultiplierValues.delete(key);setMultiplierUnlocked('brh',currency,false);
+    }
+    renderSettings('brh');
+    applyAuthorityMode('brhPriceList');
+    window.KeySuiteBRH?.renderPrices();
+  }};
 })();

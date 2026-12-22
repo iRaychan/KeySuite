@@ -57,8 +57,9 @@ async function main(){
       'quotation-description.js','commercial-duty-v50116.js','app.js','quotation-templates.js','costing-audit-v50032.js']){
       await page.addScriptTag({url:'/'+file});
     }
-    assert.equal(await page.evaluate(()=>window.KEYSUITE_BUILD),baseline?'V5.02.15':'V5.02.18');
-    assert.match(await page.locator('.suite-version').textContent(),baseline?/V5\.02\.15/:/V5\.02\.18/);
+    const expected=baseline?'V5.02.15':'V'+fs.readFileSync(path.join(root,'VERSION.txt'),'utf8').trim();
+    assert.equal(await page.evaluate(()=>window.KEYSUITE_BUILD),expected);
+    assert.ok((await page.locator('.suite-version').textContent()).includes(expected));
     await page.emulateMedia({media:'print'});
     await page.evaluate(async()=>{
       await KeySuiteTemplates.init(KEYSUITE_ACCESS);
@@ -98,7 +99,9 @@ async function main(){
       window.KeySuitePermissions.can=permission=>permission==='view_costing_breakdown'&&window.allowed;
       window.KeySuiteAuth={getClient:()=>window.costFixture};
       const leaf={id:'pump1',model:'ES 50-26',qty:1,pricingSource:{product_family:'ES',source_currency:'MYR',
-        source_price:640,currency_multiplier:1,base_myr:640,calculated_price:900}};
+        pricing_mode:'quotation',source_price:640,currency_multiplier:1,base_myr:640,
+        after_set_discount:800,before_fuel:864,fuel_charge:27,unrounded_price:891,
+        fixed_addon_myr:0,calculated_price:900}};
       const details=[{model:leaf.model,qty:1,unitBeforeFuel:860,fuelSharePerUnit:20,unitPrice:880,lineTotal:880,fullFuelPerUnit:20,fullLineTotal:880}];
       window.costFixture={rpc:async(name,args)=>{
         if(name==='keysuite_can_view_costing_breakdown_v50031')return {data:window.allowed};
@@ -125,6 +128,14 @@ async function main(){
       await dialog.waitFor({state:'visible'});
       const body=await dialog.locator('#costingAuditBody').textContent();
       assert.match(body,[/640\.00/,/880\.00/,/No historical costing evidence/][i]);
+      if(i===0){
+        const cells=label=>dialog.locator('.cost-trail tr').filter({hasText:label}).locator('td').allTextContents();
+        assert.deepEqual(await cells('Final Discount'),['RM —','RM —','RM +64.00','RM 864.00']);
+        assert.deepEqual(await cells('Fuel Charge'),['RM —','RM —','RM +27.00','RM 891.00']);
+        assert.deepEqual(await cells('Rounding'),['RM —','RM —','RM +9.00','RM 900.00']);
+        assert.equal(await dialog.locator('.cost-trail-converted').last().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 242, 204)');
+        assert.equal(await dialog.locator('.cost-trail-selling').last().evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(226, 239, 218)');
+      }
       if(i===1){
         const colors=await dialog.locator('.cost-bom-pricing tbody td').evaluateAll(cells=>cells.slice(3,5).map(n=>getComputedStyle(n).backgroundColor));
         assert.deepEqual(colors,['rgb(255, 242, 204)','rgb(226, 239, 218)']);

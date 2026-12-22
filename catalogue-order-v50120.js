@@ -35,6 +35,11 @@
       const after = Math.max(orderedCodes.indexOf('BGJ'),orderedCodes.indexOf('BGF'));
       if (after>=0) orderedCodes.splice(after+1,0,'BSI');
     }
+    if (scope===seriesScope && !orderedCodes.includes('BRH')) {
+      const before=orderedCodes.indexOf('BSI'), after=orderedCodes.indexOf('BGJ');
+      if(before>=0)orderedCodes.splice(before,0,'BRH');
+      else if(after>=0)orderedCodes.splice(after+1,0,'BRH');
+    }
     const rank = new Map(orderedCodes.map((code, index) => [code, index]));
     return [...rows].sort((a, b) => (rank.get(identity(a)) ?? codes.length) -
       (rank.get(identity(b)) ?? codes.length));

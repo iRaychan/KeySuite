@@ -73,7 +73,7 @@
     return priceGroupFor(group||family);
   };
   const customerAllowsProduct=(brandId,productGroup='',family='',cid=navigationCustomerId())=>{
-    if(['BSI','BHI'].includes(customerPriceGroup(productGroup,family)))return true;
+    if(['BSI','BHI','BRH'].includes(customerPriceGroup(productGroup,family)))return true;
     cid=String(cid||'');
     if(!cid)return true;
     const api=customerPreferenceApi();if(!api)return false;
@@ -167,7 +167,7 @@
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
   function sourceFamily(source,row=null){return String(source?.product_family||source?.family||source?.productFamily||row?.dataset?.productFamily||'').toUpperCase()}
   function inferFamilyFromPage(page=''){
-    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productBsi:'BSI',productBhi:'BHI',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
+    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBgf:'BGF',productBGJ:'BGJ',productBrh:'BRH',productBsi:'BSI',productBhi:'BHI',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
     return map[page]||'';
   }
   function inferSeries(model,source={}){
@@ -926,6 +926,7 @@
       {label:'BGF',family:'BGF',productGroup:'BGF',page:'productBgf'},
       {label:'BHI',family:'BHI',productGroup:'BHI',page:'productBhi'},
       {label:'BGJ',family:'BGJ',productGroup:'BGJ',page:'productBGJ'},
+      {label:'BRH',family:'BRH',productGroup:'BRH',page:'productBrh'},
       {label:'BSI',family:'BSI',productGroup:'BSI',page:'productBsi'},
       {label:'BSV',family:'BSV',productGroup:'BSV',page:'productBsv'},
       {label:'BSW',family:'BSW',productGroup:'BSW',page:'productBsw'},
@@ -946,7 +947,7 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BSI:'productBsi',BHI:'productBhi',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BFI:'productBfi',BGF:'productBgf',BGJ:'productBGJ',BRH:'productBrh',BSI:'productBsi',BHI:'productBhi',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
     if(built)return built.map(f=>{

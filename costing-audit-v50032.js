@@ -15,13 +15,16 @@
  function priced(item,mode,bom=null,index=-1){
   const source=sourceOf(item),pricing=window.KeySuitePricing;
   const customer=bom?.customer, category=customer&&(window.KEYSUITE_SECURE_DATA?.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
-  if(item.bsiRecordedCost)return {item,source,calc:snapshotCalc(source),qty:Math.max(0,num(item.qty)??1)};
+  const recordedMode=['assembly','quotation','individual'].includes(source.pricing_mode)
+    ?(source.pricing_mode==='individual'?'quotation':source.pricing_mode):'';
+  if(item.bsiRecordedCost)return {item,source,calc:recordedMode===mode?snapshotCalc(source):{},
+    recordedIncomplete:recordedMode!==mode,qty:Math.max(0,num(item.qty)??1)};
   let found=null;
   const leaf=bom?.calculatedLeaves?.[index];
   const captured=mode==='assembly'&&leaf&&leaf.id===item.id&&Number(leaf.qty)===Number(item.qty)?leaf:null;
   if(captured){const snap=sourceOf(captured),calc=snapshotCalc(snap);return {item,source:snap,calc:{...calc,componentBaseBeforeFuel:calc.beforeFuel,beforeFuel:captured.unitPrice},qty:Math.max(0,num(item.qty)??1)};}
-  if(mode==='assembly'&&bom?.recorded&&!captured){return {item,source,calc:snapshotCalc(source),qty:Math.max(0,num(item.qty)??1),recordedIncomplete:true};}
-  if(bom?.recorded)return {item,source,calc:{},qty:Math.max(0,num(item.qty)??1),recordedIncomplete:true};
+  if(bom?.recorded)return {item,source,calc:recordedMode===mode?snapshotCalc(source):{},
+    qty:Math.max(0,num(item.qty)??1),recordedIncomplete:recordedMode!==mode};
   if(source.manual_override!==true&&source.product_family&&String(source.product_family).toUpperCase()!=='MANUAL'){
    try{found=bom?pricing?.repriceAssemblyLeaf?.(item,mode,{customer,category}):pricing?.repriceSource?.(source,mode,{customer,category})}catch(_){}
   }
@@ -33,7 +36,7 @@
   return {item,source,calc,found,qty:Math.max(0,num(item?.qty)??1)};
  }
  function componentTrail(a,i){
- const detail=entry=>{const c=entry.calc||{},s=entry.source||{},motor=c.motorDetails||s.motor_details,mr=c.motorReplacement||s.motor_replacement,lines=[];
+ const detail=entry=>{if(entry.recordedIncomplete)return '';const c=entry.calc||{},s=entry.source||{},motor=c.motorDetails||s.motor_details,mr=c.motorReplacement||s.motor_replacement,lines=[];
  const add=(label,source,adjustment,note='')=>{const candidates=source?.available_candidates||source?.candidates||[];const chosen=candidates.find(x=>x.currency===source?.source_currency)||candidates.reduce((best,x)=>!best||x.baseMyr>best.baseMyr?x:best,null);lines.push({label,currency:chosen?.currency||source?.source_currency,price:chosen?.sourcePrice??source?.source_price,ratio:chosen?.multiplier??source?.currency_multiplier,myr:chosen?.baseMyr??source?.base_myr,adjustment,note})};
  if(motor)add(`Included motor: ${motor.model||'unmatched'} · ${motor.hp||'—'} HP / ${motor.kw||'—'} kW · ${motor.pole}P ${motor.efficiency}`,{candidates:motor.candidates},motor.missing?null:0,motor.missing?'Motor Pricelist match unavailable; complete package includes its standard motor.':'Motor Pricelist; included in pump package, no second addition.');
  if(mr){const sourceReplacement=mr.barePackageCostMyr!=null;add(`Included motor: ${mr.includedMotorModel||mr.includedMotorId} · ${mr.includedMotorHp??mr.requestedHp??'—'} HP / ${mr.includedMotorKw??mr.requestedKw??'—'} kW · ${mr.pole||'—'}P ${mr.includedEfficiency||''}`,mr.includedMotorPricingSource,mr.approvedBareFormula?-mr.includedMotorDeduction:mr.bareShaft?c.motorSourceAdjustment:sourceReplacement?-mr.includedMotorRawPriceMyr:-mr.includedMotorQuotedPrice,mr.approvedBareFormula?'Adjusted deduction from the complete selling price.':mr.pendingCommercialRule?'Existing calculation retained pending approval: '+mr.pendingCommercialRule:mr.bareShaft?'Bare shaft: converted source deduction. Adjusted pump source RM '+money(c.adjustedBase??(num(c.baseMyr)+(num(c.motorSourceAdjustment)||0))):sourceReplacement?'Included motor cost deducted from the converted package source.':'Motor substitution: included motor selling-price deduction.');if(!mr.bareShaft)add(`Replacement motor: ${mr.replacementMotorModel||mr.replacementMotorId} · ${mr.requestedHp||'—'} HP / ${mr.requestedKw||'—'} kW · ${mr.pole||'—'}P ${mr.selectedEfficiency||''}`,mr.replacementMotorPricingSource,sourceReplacement?mr.replacementMotorRawPriceMyr:mr.replacementMotorQuotedPrice,sourceReplacement?'Selected motor cost added to the bare package source.':'Motor Pricelist; replacement selling-price addition.');}
@@ -120,23 +123,61 @@
    row('Motor Deduction', 'deduction')+value('Calculated Bare Pump Price Before Floor',r=>r.calculated)+
    value('Complete Pump Source Cost Floor',r=>r.m.completePumpSourceCost)+row('Floor Adjustment','floor')+
    value('Bare Pump Price Before Rounding',r=>r.protectedPrice)+row('Upward RM10 Rounding Adjustment','round')+
-   `<tr class="cost-final"><th>Final Bare Pump Selling Price</th><td>—</td><td>RM ${money(a?.final)}</td><td>—</td><td>RM ${money(i?.final)}</td></tr>`;
+   trailCells('Final Bare Pump Selling Price',null,a?.final,null,i?.final);
+ }
+ function trailCells(label,aDelta,aTotal,iDelta,iTotal){
+  const highlight=label.startsWith('Converted MYR')?'cost-trail-converted':
+    /^Final (?:Bare Pump )?Selling Price/.test(label)?'cost-trail-selling':'';
+  return `<tr><th>${esc(label)}</th><td>RM ${signed(aDelta)}</td><td class="${highlight}">RM ${money(aTotal)}</td><td>RM ${signed(iDelta)}</td><td class="${highlight}">RM ${money(iTotal)}</td></tr>`;
  }
  function trailRows(a,i){
   if(a.item.recordedAudit||i.item.recordedAudit){
+   if([a,i].some(entry=>!entry.recordedIncomplete&&bareMotor(entry)?.formulaVersion===50213)){
+    return renderBareTrail(...[a,i].map(entry=>entry.recordedIncomplete?null:entry))+
+      '<tr><td colspan="5">Only the recorded bare-pump calculation route is available.</td></tr>';
+   }
+   const recorded=entry=>{
+    if(entry.recordedIncomplete)return {};
+    const s=entry.source;
+    const before=num(s.before_fuel),fuel=num(s.fuel_charge);
+    const unrounded=num(s.unrounded_price),final=num(s.calculated_price),fixed=num(s.fixed_addon_myr);
+    const afterFuel=before!=null&&fuel!=null?before+fuel:null;
+    const component=num(s.component_addon_myr??s.seal_addon_myr);
+    const componentTotal=afterFuel!=null&&component!=null&&unrounded!=null&&
+      Math.abs(afterFuel+component-unrounded)<.005?unrounded:null;
+    const roundedPrice=unrounded!=null&&final!=null&&fixed!=null&&!s.fixed_price?final-fixed:null;
+    return {...s,after_fuel:afterFuel,after_component:componentTotal,rounded_price:roundedPrice,
+      after_fixed_addon:fixed>0&&roundedPrice!=null?final:null};
+   };
+   const snapshots=[recorded(a),recorded(i)];
+   const rate=(name,key,flag,before,after)=>rateLabel(name,...snapshots.map(s=>{
+    const start=num(s[before]),end=num(s[after]);
+    if(start==null||end==null)return null;
+    return s[flag]===false||Math.abs(end-start)<.00001?0:num(s[key]);
+   }));
    const stages=[
-    ['Converted MYR','base_myr'],['Adjusted base','adjusted_base_myr'],['Brand Margin','after_brand_margin_price'],
-    ['Margin','margin_price'],['Normal','after_normal'],['Rare','after_rare'],['Trimming','with_trimming'],
-    ['Transport','with_transport'],['Commission','after_commission'],['Set Discount','after_set_discount'],
-    ['Before Fuel','before_fuel'],['Unrounded Price','unrounded_price'],['Final Selling Price','calculated_price'],
+    ['Converted MYR','base_myr'],['Source adjustments','adjusted_base_myr','base_myr'],
+    [rate('Brand Margin','brand_margin',null,'adjusted_base_myr','after_brand_margin_price'),'after_brand_margin_price','adjusted_base_myr'],
+    [rate('Margin','margin',null,'after_brand_margin_price','margin_price'),'margin_price','after_brand_margin_price'],
+    [rate('Normal','normal',null,'margin_price','after_normal'),'after_normal','margin_price'],
+    [rate('Rare','rare',null,'after_normal','after_rare'),'after_rare','after_normal'],
+    ['Trimming','with_trimming','after_rare'],['Transport','with_transport','with_trimming'],
+    [rate('Commission','commission','include_commission','with_transport','after_commission'),'after_commission','with_transport'],
+    [rate('Set Discount','set_discount','include_set_discount','after_commission','after_set_discount'),'after_set_discount','after_commission'],
+    [rate('Final Discount','final_discount','include_final_discount','after_set_discount','before_fuel'),'before_fuel','after_set_discount'],
+    ['Fuel Charge','after_fuel','before_fuel'],['Mechanical Seal / Component Adjustment','after_component','after_fuel'],
+    ['Unrounded Price','unrounded_price'],['Rounding','rounded_price','unrounded_price'],
+    ['Fixed accessory','after_fixed_addon','rounded_price'],['Final Selling Price','calculated_price'],
    ];
-   let previous=[null,null];
-   return stages.map(([label,key])=>{
-    const values=[num(a.source[key]),num(i.source[key])];
-    const adjustments=values.map((value,index)=>value==null||previous[index]==null?null:value-previous[index]);
-    previous=values;
-    return values.every(value=>value==null)?'':`<tr><th>${label}</th><td>RM ${signed(adjustments[0])}</td><td>RM ${money(values[0])}</td><td>RM ${signed(adjustments[1])}</td><td>RM ${money(values[1])}</td></tr>`;
-   }).join('')||'<tr><td colspan="5">No calculation stages were recorded.</td></tr>';
+   const rows=stages.map(([label,key,previous])=>{
+    const cells=snapshots.map(s=>{
+     const value=num(s[key]),before=num(s[previous]);
+     const available=key==='rounded_price'&&s.motor_replacement?.approvedBareFormula?null:value;
+     return [available==null||before==null?null:available-before,available];
+    });
+    return cells.every(([,value])=>value==null)?'':trailCells(label,...cells.flat());
+   }).join('');
+   return rows+'<tr><td colspan="5">Historical audit shows only the route and stages supported by the saved evidence. Blank amounts indicate unavailable details.</td></tr>';
   }
   if([a,i].some(entry=>bareMotor(entry)?.formulaVersion===50213))return renderBareTrail(a,i);
   return standardTrailRows(a,i);
@@ -177,13 +218,14 @@
    });
   };
   const assembly=steps(A),individual=steps(I);
-  rows.splice(-3,1,...['Mechanical Seal Adjustment','O-ring Adjustment'].map((label,index)=>
+  const addonIndex=rows.findIndex(row=>row[0]==='Mechanical Seal / Component Adjustment');
+  rows.splice(addonIndex,1,...['Mechanical Seal Adjustment','O-ring Adjustment'].map((label,index)=>
    [label,...assembly[index],...individual[index]]));
   for(const [calc,adjustment,total] of [[A,1,2],[I,3,4]]){
    if(calc.componentPricingError)for(const row of rows.slice(-2)){row[adjustment]=null;row[total]=null;}
   }
  }
- return rows.map((r,n)=>`<tr${n===rows.length-1?' class="cost-final"':''}><th>${esc(r[0])}</th><td>RM ${signed(r[1])}</td><td>RM ${money(r[2])}</td><td>RM ${signed(r[3])}</td><td>RM ${money(r[4])}</td></tr>`).join('')}
+ return rows.map(r=>trailCells(...r)).join('')}
  function bomPricingTable(bom){
   if(!bom?.rows.length)return '';
   let runningTotal=0;
@@ -228,7 +270,7 @@
   }
   const assembly=items.map((x,i)=>priced(x,'assembly',bom,i)),individual=items.map((x,i)=>priced(x,'quotation',bom,i)),d=ensureDialog(),body=d.querySelector('#costingAuditBody');d.querySelector('h2').textContent=title;
   const sourceValues=entry=>{
-    const candidates=entry.calc?.availableCandidates||entry.calc?.candidates||entry.source.available_candidates||[];
+    const candidates=entry.recordedIncomplete?[]:entry.calc?.availableCandidates||entry.calc?.candidates||entry.source.available_candidates||[];
     const chosen=entry.calc?.sourceCurrency;
     const candidate=c=>candidates.find(x=>x.currency===c)||(chosen===c&&entry.calc.sourcePrice!=null?entry.calc:null);
     return CURRENCIES.map(c=>{const x=candidate(c);return {currency:c,amount:num(x?.sourcePrice),ratio:c==='STOCK'?1:num(x?.multiplier),converted:num(x?.baseMyr),selected:chosen===c}});
@@ -240,7 +282,14 @@
     }).join('');
     return `<tr><td><b>${esc(entry.item.model||entry.item.model_item||'Item')}</b> ${label}<small>${esc(entry.item.description||entry.item.bomDescription||'')}</small></td><td>${money(entry.qty)}</td>${cells('amount')}</tr><tr><th>Conversion Ratio</th><td></td>${cells('ratio')}</tr><tr><th>Converted MYR</th><td></td>${cells('converted')}</tr>`;
   };
-  const rows=assembly.map((a,index)=>{const i=individual[index];return a.qty===i.qty&&JSON.stringify(sourceValues(a))===JSON.stringify(sourceValues(i))?sourceRows(a):sourceRows(a,'Assembly')+sourceRows(i,'Individual')}).join('');
+  const rows=assembly.map((a,index)=>{
+    const i=individual[index];
+    if(a.recordedIncomplete&&i.recordedIncomplete)return sourceRows(a);
+    if(a.recordedIncomplete)return sourceRows(i,'Individual');
+    if(i.recordedIncomplete)return sourceRows(a,'Assembly');
+    return a.qty===i.qty&&JSON.stringify(sourceValues(a))===JSON.stringify(sourceValues(i))
+      ?sourceRows(a):sourceRows(a,'Assembly')+sourceRows(i,'Individual');
+  }).join('');
   const total=list=>list.some(x=>num(x.calc?.finalPrice)==null||x.calc?.componentPricingError)?null:list.reduce((sum,x)=>sum+(num(x.calc?.finalPrice)??num(x.item.unitPrice)??0)*x.qty,0),assemblyTotal=bom?.total??total(assembly),individualTotal=total(individual),quote=num(input?.quote_unit_price??input?.unitPrice??input?.total_price??input?.total),firstSource=sourceOf(input?.items?.[0]||input),route=(input?.items||String(firstSource.pricing_mode||'').toLowerCase()==='assembly')?'Assembly':'Individual',reference=route==='Assembly'?assemblyTotal:individualTotal,difference=quote==null||reference==null?null:quote-reference,manual=input?.quote_price_manual===true||firstSource.manual_override===true||input?.manual_override===true;
   const contextMissing=(bom?.recorded?assembly:individual).some(x=>x.calc?.pricingContextMissing||num(x.calc?.finalPrice)==null||x.calc?.motorPricingError||x.calc?.componentPricingError),reconcile=quote==null?'':` · <b>Saved quotation price:</b> RM ${money(quote)} · <b>Comparison route:</b> ${route} · <b>Difference:</b> RM ${money(difference)}${Math.abs(difference)>.01?` <span class="cost-warning">${manual?'Manual override retained':'Discrepancy shown for review'}; the quotation was not changed.</span>`:''}`;
   body.innerHTML=`<div class="cost-audit-scroll"><table class="cost-audit-table"><thead><tr><th>Component</th><th>Qty</th>${CURRENCIES.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="cost-audit-summary"><b>${bom?.incompleteReason?"Assembly subtotal (incomplete)":"Assembly final"}:</b> RM ${money(assemblyTotal)} · <b>${bom?.incompleteReason?"Individual subtotal":"Individual final"}:</b> RM ${money(individualTotal)}${reconcile}</div>${bom?.incompleteReason?`<p class="muted">${esc(bom.incompleteReason)}</p>`:""}${bomPricingTable(bom)}${assembly.filter(x=>x.item.auditIdentityLine).map(x=>`<p class="muted">${esc(x.item.auditIdentityLine)}</p>`).join('')}${contextMissing?'<p class="cost-warning">'+esc([...new Set(individual.map(x=>x.calc?.brandMarginError||x.item.auditIssue||x.calc?.motorPricingError||x.calc?.componentPricingError||'Required source or pricing configuration is unavailable.'))].join(' '))+' Unavailable amounts are shown as dashes.</p>':''}${assembly.map((a,index)=>`<details ${index===0?'open':''}><summary>Calculation trail — ${esc(a.item.model||a.item.model_item||'Item')}</summary><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>Calculation / Rate</th><th>Assembly adjustment</th><th>Assembly running total</th><th>Individual adjustment</th><th>Individual running total</th></tr></thead><tbody>${trailRows(a,individual[index])}</tbody></table></div>${componentTrail(a,individual[index])}</details>`).join('')}<p class="muted">Pricing sources are compared independently. Pink cells identify the selected source. Adjustments and running totals are read-only.</p>${fuelComparisonTable(bom,quote,manual)}`;d.showModal()}
@@ -301,7 +350,7 @@
       const customer=window.KeySuiteApp?.getPricingCustomer?.();
       if(brandId&&check&&!await check(brandId,family,customer?.id)){alert('Your Brand / Series assignment and the selected customer’s Price Preference must both allow '+family+'.');return;}
       if(frameWindow.KeySuiteValidateSelectorDriver&&!frameWindow.KeySuiteValidateSelectorDriver(payload))return;const draft=window.KeySuiteEngine?.preview(payload,item);if(draft)return open(draft,'Selection Costing Audit',window.KeySuiteAssembly.auditBomPricing(draft));}return open(item,'Selection Costing Audit');};doc.querySelectorAll('.keysuite-cost-button').forEach(x=>{if(x!==b)x.remove()})}}}
- function enhance(){if(!localAllowed()){document.querySelectorAll('.keysuite-cost-button:not(#engineCost,[data-bsi-action],[data-bhi-action])').forEach(x=>x.remove());document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelectorAll('.keysuite-cost-button').forEach(x=>x.remove())}catch(_){}});return}enhanceDocument();const top=document.querySelector('.assembly-top-actions');if(top&&!top.querySelector('.keysuite-cost-button')){const b=button();b.onclick=()=>{const builder=window.KeySuiteAssembly,draft=builder?.getCurrentDraft?.();open(draft||{},`${draft?.model_item||draft?.model||'System / Assembly'} Costing Audit`,draft?builder.auditBomPricing(draft):null)};top.prepend(b)}document.querySelectorAll('iframe').forEach(frame=>{if(!frame.dataset.ks33CostLoad){frame.dataset.ks33CostLoad='1';frame.addEventListener('load',()=>enhance())}try{if(frame.contentDocument)enhanceDocument(frame.contentDocument,frame.contentWindow)}catch(_){}})}
+ function enhance(){if(!localAllowed()){document.querySelectorAll('.keysuite-cost-button:not(#engineCost,[data-bsi-action],[data-bhi-action],[data-brh-action])').forEach(x=>x.remove());document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelectorAll('.keysuite-cost-button').forEach(x=>x.remove())}catch(_){}});return}enhanceDocument();const top=document.querySelector('.assembly-top-actions');if(top&&!top.querySelector('.keysuite-cost-button')){const b=button();b.onclick=()=>{const builder=window.KeySuiteAssembly,draft=builder?.getCurrentDraft?.();open(draft||{},`${draft?.model_item||draft?.model||'System / Assembly'} Costing Audit`,draft?builder.auditBomPricing(draft):null)};top.prepend(b)}document.querySelectorAll('iframe').forEach(frame=>{if(!frame.dataset.ks33CostLoad){frame.dataset.ks33CostLoad='1';frame.addEventListener('load',()=>enhance())}try{if(frame.contentDocument)enhanceDocument(frame.contentDocument,frame.contentWindow)}catch(_){}})}
  function quotePayload(row){
   try{return JSON.parse(row.dataset.quoteItemPayload||'{}')}catch(_){return {}}
  }

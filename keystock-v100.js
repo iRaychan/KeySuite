@@ -143,17 +143,19 @@
   }
   let authContext=0;
   let editMode=false, editKey='', status='';
+  let detailPhase='';
   const trail=[];
   const expanded=new Set();
   const scrollRoot=()=>document.querySelector('main');
-  function moveTo(next,key) {
-    if (next===tab && (!key || key===selected)) return;
+  function moveTo(next,key,phase='') {
+    if (next===tab && (!key || key===selected) && phase===detailPhase) return;
     if(!approveLeavingCodes())return;
     if(next==='check')checkWorkflow=true;
     movementDraft=null;
-    trail.push({tab,selected,family,query,location,status,scroll:scrollRoot()?.scrollTop||0,y:window.scrollY});
+    trail.push({tab,selected,family,query,location,status,detailPhase,scroll:scrollRoot()?.scrollTop||0,y:window.scrollY});
     if (trail.length>40) trail.shift();
     tab=next;
+    detailPhase=next==='detail'?phase:'';
     if(next==='history')historyFilter.period='1';
     batchEdit=null;
     if(next==='detail'){
@@ -171,7 +173,7 @@
     if(!approveLeavingCodes())return true;
     const prev=trail.pop();
     if(!prev)return false;
-    ({tab,selected,family,query,location,status}=prev);
+    ({tab,selected,family,query,location,status,detailPhase}=prev);
     if(tab==='history')historyFilter.period='1';
     actionContext=null;movementDraft=null;
     if(tab==='check')checkWorkflow=true;
@@ -726,41 +728,36 @@
       &&(!stockFilter.serial.trim()||b.serials?.some(serial=>textMatch(serial,stockFilter.serial))));
   }
   function stockCheckResults(){
-    const configs=configById(), totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set(state.configurations.map(c=>c.item_key));
+    const configs=configById(), bfiKeys=new Set(state.catalog.filter(i=>i.family==='BFI').map(i=>i.key));
+    const metricKey=config=>bfiKeys.has(config.item_key)?config.item_key+':'+(bfiPhase(config.variant)||'historical'):config.item_key;
+    const totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set(state.configurations.map(metricKey));
     for(const b of batchesForCheck(configs)){
-      const key=configs.get(b.configuration_id).item_key;
+      const key=metricKey(configs.get(b.configuration_id));
       totals.set(key,(totals.get(key)||0)+(b.total??Number(b.quantity)));
       reserves.set(key,(reserves.get(key)||0)+Number(b.reserved||0));
       incomplete.set(key,(incomplete.get(key)||0)+Number(b.incomplete||0));
     }
     const requireBatch=Boolean(stockFilter.location.trim()||stockFilter.supplier.trim()||stockFilter.serial.trim());
-    const models=filtered().filter(i=>{
-      const total=totals.get(i.key)||0;
-      return (!requireBatch||totals.has(i.key))&&(status!=='positive'||total>0)
-        &&(status!=='zero'||total===0)&&(status!=='unconfigured'||!configured.has(i.key));
+    const models=items().filter(i=>!family||i.family===family).flatMap(i=>{
+      if(!bfiKeys.has(i.key))return [i];
+      const rows=bfiPhaseModels(i);
+      if(configured.has(i.key+':historical'))rows.push({...i,stockPhase:'historical',model:i.model+' (phase unrecorded)'});
+      return rows;
+    }).filter(i=>{
+      if(query&&![i.brand,i.family,i.model,stockCodes?.[i.key]].join(' ').toLowerCase().includes(query.toLowerCase()))return false;
+      const key=i.stockPhase?i.key+':'+i.stockPhase:i.key;
+      const total=totals.get(key)||0;
+      return (!requireBatch||totals.has(key))&&(status!=='positive'||total>0)
+        &&(status!=='zero'||total===0)&&(status!=='unconfigured'||!configured.has(key));
     });
-    const groups=new Map();
-    for(const model of models){
-      const base=hasSkuPricelistLink(model.family)&&!model.unavailable
-        ? model.model.replace(/^BSIN\s+/i,'BSI ').replace(/(\dB?)T$/i,'$1')
-        : null;
-      const key=base?model.family+':'+base:model.key;
-      if(!groups.has(key))groups.set(key,{base,models:[]});
-      groups.get(key).models.push(model);
-    }
-    const detailLink=(model,label=model.model)=>`<button class="stock-link" data-stock-detail="${esc(model.key)}">${esc(label)}</button>`;
-    const rows=[...groups.values()].map(({base,models:variants})=>{
-      const i=variants[0];
-      const sum=map=>variants.reduce((total,model)=>total+(map.get(model.key)||0),0);
-      const total=sum(totals), reserve=sum(reserves), missing=sum(incomplete);
-      const links=variants.length===1?detailLink(i,base&&(!query.trim()||query.trim().toUpperCase()===i.family)?base:i.model):
-        `<details><summary class="stock-link">${esc(base)}</summary>${variants.map(model=>
-          `<div>${detailLink(model)} <span>${formatQty(totals.get(model.key)||0)}</span></div>`).join('')}</details>`;
-      return `<tr><td>${links}
+    const rows=models.map(i=>{
+      const key=i.stockPhase?i.key+':'+i.stockPhase:i.key;
+      const total=totals.get(key)||0, reserve=reserves.get(key)||0, missing=incomplete.get(key)||0;
+      return `<tr><td><button class="stock-link" data-stock-detail="${esc(i.key)}" data-stock-phase="${esc(i.stockPhase)}">${esc(i.model)}</button>
         <small>${esc(i.brand)} · ${esc(i.family)}</small></td><td>${formatQty(total)}</td><td>${ledger()?formatQty(reserve):'—'}</td>
         <td>${stockV105()?formatQty(missing):'—'}</td><td>${formatQty(total-(stockV105()?reserve+missing:0))}</td></tr>`;
     });
-    return `<p class="stock-summary">${formatQty(groups.size)} ${groups.size===1?'model':'models'} shown</p>
+    return `<p class="stock-summary">${formatQty(models.length)} ${models.length===1?'model':'models'} shown</p>
       ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],rows,'No stock matches these filters.','aria-label="Stock Check results"')}`;
   }
   function customerPicker(id,name,value='',identity='',required=false){
@@ -926,12 +923,13 @@
     bindStockDetailLinks();
   }
   function bindStockDetailLinks(){
-    $('stockTable').querySelectorAll('[data-stock-detail]').forEach(b=>b.onclick=()=>moveTo('detail',b.dataset.stockDetail));
+    $('stockTable').querySelectorAll('[data-stock-detail]').forEach(b=>b.onclick=()=>moveTo('detail',b.dataset.stockDetail,b.dataset.stockPhase));
   }
   function stockDetail(){
     const model=item();
     if(!model)return '<p>This model is unavailable.</p>';
-    const configs=new Map(state.configurations.filter(c=>c.item_key===selected).map(c=>[c.id,c]));
+    const configs=new Map(state.configurations.filter(c=>c.item_key===selected&&
+      (!detailPhase||(bfiPhase(c.variant)||'historical')===detailPhase)).map(c=>[c.id,c]));
     const allBatches=batchesForCheck(configs).sort((a,b)=>(newestFirst?-1:1)*(
       (a.received_on||localDate(a.created_at)).localeCompare(b.received_on||localDate(b.created_at))
       ||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)));
@@ -1010,7 +1008,8 @@
       ${rows.join('')||'<tbody><tr><td colspan="9">No stock matches these filters.</td></tr></tbody>'}
       </table></div>`;
     const code=stockCodes?.[model.key];
-    return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(model.model)}${code?` (${esc(code)})`:''}</h2></div>
+    const detailModel=model.model+(detailPhase==='3Ph'?'T':detailPhase==='historical'?' (phase unrecorded)':'');
+    return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(detailModel)}${code?` (${esc(code)})`:''}</h2></div>
       <div class="stock-detail-metrics">${[['Total',formatQty(modelStock.total)],['Reserve',ledger()?formatQty(modelStock.reserved):'—'],['Not Complete',stockV105()?formatQty(modelStock.incomplete):'—'],['On Hand',formatQty(modelStock.available)]].map(([label,value],i)=>
         `<div><b>${label}</b>${i===1||i===2?`<button class="stock-link" data-stock-metric="${i}">${value}<span class="stock-sr"> View ${label} details</span></button>`:`<strong>${value}</strong>`}</div>`).join('')}</div>
       <p id="stockMetricStatus" class="stock-metrics-note" role="status" hidden></p>
@@ -1727,8 +1726,20 @@
   }
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
-  const hasSkuPricelistLink=family=>family==='BHI'||family==='BSI';
+  const bfiPhase=code=>String(code||'').match(/^BFIN?:(1Ph|3Ph)$/)?.[1]||'';
+  function bfiPhaseModels(model){
+    return ['1Ph','3Ph'].flatMap(phase=>{
+      const choices=(model.choices||[]).filter(choice=>bfiPhase(choice.code)===phase);
+      return choices.length?[{...model,choices,stockPhase:phase,model:model.model+(phase==='3Ph'?'T':'')}]:[];
+    });
+  }
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH'].includes(family);
   function skuPricelistConfigurations(family,members){
+    if(family==='BRH'){
+      const id='BRH:1Ph';
+      return new Map([[id,{id,label:id,material:'Technopolymer',phase:'1 Phase',
+        models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}]]);
+    }
     const prefixes=family==='BHI'?['BHI']:['BSI','BSIN'];
     const configs=new Map(prefixes.flatMap(prefix=>[1,3].map(phase=>{
       const id=prefix+':'+phase+'Ph';
@@ -2771,7 +2782,7 @@
   }
   function receiptRow(){
     return `<tr data-receipt-row>
-      <td><input name="model" aria-label="Model" list="stockReceiptModels" required placeholder="Enter model"></td>
+      <td><input name="model" aria-label="Model" required placeholder="Enter model"></td>
       <td><select name="configuration" aria-label="Configuration" data-entry-color="auto" required></select></td>
       <td><select name="label" aria-label="Label" data-entry-color="auto"></select></td>
       <td><input name="cost" aria-label="Cost (RM)" type="text" inputmode="decimal" ${state.can_cost?'':'disabled'} placeholder="${state.can_cost?'Optional':'Restricted'}"></td>
@@ -2792,7 +2803,7 @@
       </div></details>
       <details id="stockReceiptPricelistLink" open><summary>Pricelist Link</summary><div class="stock-panel-fields"><label>Configuration<select id="receiptVariant"></select></label></div><p role="status" id="receiptCompatibility"></p></details>
       <details open><summary>Normal Group</summary><div id="stockReceiptConfig" class="stock-panel-fields"></div></details>
-      <details open><summary>Stock</summary><datalist id="stockReceiptModels"></datalist>
+      <details open><summary>Stock</summary>
         ${stockTable(['Model','Configuration','Label','Cost (RM)','Qty','Location','Remark','Delete'],[receiptRow()],'','id="stockReceiptRows"')}
         <div class="stock-actions"><button type="button" id="stockAddReceiptRow" class="btn secondary">Add row</button></div>
       </details>
@@ -2800,9 +2811,12 @@
   }
   function bindReceive(){
     const form=$('stockReceiveForm'), series=$('stockReceiveSeries'), config=$('stockReceiptConfig');
-    const list=$('stockReceiptModels'), rows=$('stockReceiptRows').tBodies[0];
+    const rows=$('stockReceiptRows').tBodies[0],feedback=$('receiptCompatibility');
+    const submit=form.querySelector('button:not([type])'),addRow=$('stockAddReceiptRow');
     const drafts=new WeakMap(), variant=$('receiptVariant');
-    let models=[],offered=[],normalGroups=[];
+    const seriesCache=new Map(); // The form is rebuilt when stock data or the signed-in account changes.
+    let models=[], offered=[], normalGroups=[], pickerChoices=[], choicesByModel=new Map();
+    let generation=0, ready=false, pendingTimer;
     const norm=value=>value.trim().toLowerCase().replace(/\s+/g,' ');
     function findModel(value){
       const text=norm(value);
@@ -2812,22 +2826,19 @@
       const candidates=models.filter(({model})=>norm(model.model)===text||norm(model.model).endsWith(' '+text));
       if(candidates.length===1)return candidates[0].model;
     }
-    function configurations(model){
-      const linked=state.groups.filter(g=>belongs(g,model.key)&&!g.retired&&g.kind==='linked');
+    function configurations(model,linked,mappings,optionIds,skuCode){
       const choices=model.choices||[];
       if(hasSkuPricelistLink(model.family)){
-        const [entry]=[...skuPricelistConfigurations(model.family,[model]).values()].filter(v=>v.models.length);
-        return entry&&choices.some(choice=>choice.code===entry.id)&&!linked.length
-          ?[{variant:entry.id,label:entry.label,selections:{}}]:[];
+        return choices.length===1&&choices[0].code===skuCode&&!linked.length
+          ?[{variant:skuCode,label:choices[0].label,selections:{}}]:[];
       }
       if(!linked.length)return choices.length?choices.map(v=>({variant:v.code,label:v.label,selections:{}})):[{variant:'',label:'Unmapped',selections:{}}];
-      const mappings=[...(state.series_mappings||[]).filter(m=>m.series_key===model.family),...state.mappings.filter(m=>m.item_key===model.key)];
-      const available=mappings.filter(m=>!m.retired&&choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>options(g).some(o=>o.id===m.selections[g.id])));
+      const available=mappings.filter(m=>choices.some(v=>v.code===m.variant)&&Object.keys(m.selections).length===linked.length&&linked.every(g=>optionIds.get(g.id)?.has(m.selections[g.id])));
       return [...new Map(available.map(m=>[key(m),{...m,label:m.variant}])).values()];
     }
     const key=m=>JSON.stringify([m.variant,Object.entries(m.selections).sort()]);
     const normalKey=s=>JSON.stringify(Object.entries(s).sort()),normalValue=v=>Object.fromEntries(JSON.parse(v||'[]'));
-    const normalFor=model=>normalGroups.filter(g=>!model||belongs(g,model.key));
+    const normalFor=model=>normalGroups.filter(g=>!model||g.item_key===model.key||g.series_key===model.family);
     const upperNormal=()=>Object.fromEntries([...config.querySelectorAll('select')].flatMap(s=>{const value=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return value.length?[[s.dataset.receiveGroup,value]]:[];}));
     const normalTitle=s=>Object.entries(s).flatMap(([g,v])=>[v].flat().map(id=>state.options.find(o=>o.id===id)?.label||'')).filter(Boolean).join(' / ');
     const prefix=s=>configurationPrefix({selections:s});
@@ -2841,7 +2852,7 @@
       const d=drafts.get(row)||{variant:'',normal:{},configured:false,labelled:false};drafts.set(row,d);
       if(inherit&&!d.configured&&variant.value){d.variant=variant.value;d.configured=true;}
       if(inherit&&!d.labelled&&Object.keys(upperNormal()).length){d.normal=upperNormal();d.labelled=true;}
-      const ms=model?orderConfigurations(configurations(model),model.family,x=>x.variant):offered;
+      const ms=model?choicesByModel.get(model):offered;
       const csOptions=ms.map(m=>new Option(m.variant||m.label,key(m)));cs.replaceChildren(new Option('Select configuration',''),...csOptions);
       if(!ms.some(m=>key(m)===d.variant)&&d.variant&&model){const prior=offered.find(m=>key(m)===d.variant),matches=ms.filter(m=>m.variant===prior?.variant);if(matches.length===1)d.variant=key(matches[0]);}
       cs.value=d.variant;if(d.variant&&!cs.value){const o=new Option('Not applicable — select','');o.selected=true;cs.replaceChildren(o,...csOptions);}
@@ -2856,35 +2867,94 @@
         const dialog=document.createElement('dialog');dialog.className='stock-normal-dialog';dialog.innerHTML=`<h3>Normal Group options</h3>${ns.map(g=>`<label>${esc(g.label)}<select data-group="${g.id}" ${g.series_key?'multiple size="4"':''}><option value="">None</option>${options(g).map(o=>`<option value="${o.id}" ${[d.normal[g.id]].flat().includes(o.id)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')}<div class="stock-actions"><button type="button" class="btn" data-apply>Apply</button><button type="button" class="btn secondary" data-cancel>Cancel</button></div>`;form.append(dialog);dialog.showModal();dialog.querySelector('[data-apply]').onclick=()=>{d.normal=Object.fromEntries([...dialog.querySelectorAll('select')].flatMap(s=>{const v=s.multiple?[...s.selectedOptions].map(o=>o.value).filter(Boolean).sort():s.value;return v.length?[[s.dataset.group,v]]:[];}));d.labelled=true;dialog.close();};dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>{dialog.remove();drawRow(row);};
       }else if(ls.value!=='invalid'){d.normal=normalValue(ls.value);d.labelled=true;ls.blur();}};
     }
-    function changeSeries(){
-      const members=items().filter(i=>i.family===series.value&&!i.unavailable&&!i.independent);
+    function prepareSeries(code){
+      const members=eligibleCatalogue().filter(i=>i.family===code).map(i=>
+        i.family==='ISO'?{...i,model:displayModel(i.family,i.model)}:i).sort(modelCompare)
+        .flatMap(model=>code==='BFI'?bfiPhaseModels(model):[model]);
+      const ids=new Set(members.map(model=>model.key));
+      const relevant=state.groups.filter(g=>!g.retired&&(g.series_key===code||ids.has(g.item_key)));
+      const normalGroups=relevant.filter(g=>g.kind==='normal').sort(sort);
+      const linked=relevant.filter(g=>g.kind==='linked');
+      const skuCodes=hasSkuPricelistLink(code)?
+        new Map([...skuPricelistConfigurations(code,members).values()].flatMap(entry=>
+          entry.models.map(model=>[model.key,entry.id]))):new Map();
+      const allowedGroups=new Set(linked.map(g=>g.id));
+      const optionIds=new Map();
+      for(const option of state.options){
+        if(option.retired||!allowedGroups.has(option.group_id))continue;
+        if(!optionIds.has(option.group_id))optionIds.set(option.group_id,new Set());
+        optionIds.get(option.group_id).add(option.id);
+      }
+      const seriesMappings=(state.series_mappings||[]).filter(m=>m.series_key===code&&!m.retired);
+      const itemMappings=new Map();
+      for(const m of state.mappings){
+        if(m.retired||!ids.has(m.item_key))continue;
+        if(!itemMappings.has(m.item_key))itemMappings.set(m.item_key,[]);
+        itemMappings.get(m.item_key).push(m);
+      }
+      const choicesByModel=new Map(members.map(model=>[model,orderConfigurations(
+        configurations(model,linked.filter(g=>g.series_key===code||g.item_key===model.key),
+          [...seriesMappings,...(itemMappings.get(model.key)||[])],optionIds,skuCodes.get(model.key)),code,x=>x.variant)]));
       const counts=new Map();
       members.forEach(m=>counts.set(norm(m.model),(counts.get(norm(m.model))||0)+1));
-      models=members.map(model=>({model,label:counts.get(norm(model.model))>1?model.model+' · '+model.key:model.model}));
-      list.innerHTML=models.map(({label})=>`<option value="${esc(label)}"></option>`).join('');
-      offered=orderConfigurations([...new Map(models.flatMap(({model})=>configurations(model).map(m=>[key(m),m]))).values()],series.value,x=>x.variant);
+      const models=members.map(model=>({model,label:counts.get(norm(model.model))>1?model.model+' · '+model.key:model.model}));
+      const offered=orderConfigurations([...new Map([...choicesByModel.values()].flatMap(choices=>choices.map(m=>[key(m),m]))).values()],code,x=>x.variant);
+      return {models,normalGroups,offered,choicesByModel,pickerChoices:models.map(({label})=>[label,label])};
+    }
+    function drawSeries(prepared,defaults){
+      ({models,offered,normalGroups,pickerChoices,choicesByModel}=prepared);
       variant.replaceChildren(new Option('Select configuration',''),...offered.map(m=>new Option(m.variant||m.label,key(m))));
       if(offered.length===1)variant.selectedIndex=1;
-      normalGroups=state.groups.filter(g=>!g.retired&&g.kind==='normal'&&(g.series_key===series.value||models.some(({model})=>g.item_key===model.key))).sort(sort);
       config.innerHTML=normalGroups.map(g=>`<label>${esc(g.label)}<select data-receive-group="${g.id}" ${g.series_key?'multiple size="3"':''}><option value="">Select option</option>${options(g).map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('')}</select></label>`).join('')||'<p>No Normal Group configured.</p>';
-      $('receiptCompatibility').textContent=series.value&&!offered.length?'No applicable configurations are configured for this series.':'';
-      for(const r of rows.children){const input=r.querySelector('[name=model]');input.value='';drawRow(r,true);bindModelPicker(input,models.map(x=>[x.label,x.label]),true);}
+      if(defaults){
+        if([...variant.options].some(o=>o.value===defaults.variant))variant.value=defaults.variant;
+        for(const control of config.querySelectorAll('select')){
+          const saved=[defaults.normal[control.dataset.receiveGroup]].flat();
+          for(const option of control.options)option.selected=saved.includes(option.value);
+        }
+      }
+      for(const r of rows.children){
+        const input=r.querySelector('[name=model]');
+        input.value='';input.setCustomValidity('');
+        drafts.delete(r);drawRow(r,true);bindModelPicker(input,pickerChoices,true);
+      }
+      feedback.textContent=series.value&&!offered.length?'No applicable configurations are configured for this series.':'';
+    }
+    function changeSeries(defaults){
+      const code=series.value, token=++generation, snapshot=state;
+      clearTimeout(pendingTimer);
+      ready=false;
+      submit.disabled=addRow.disabled=variant.disabled=true;
+      config.inert=rows.inert=true;
+      feedback.textContent=code?'Loading configuration…':'';
+      const finish=()=>{
+        if(token!==generation||!form.isConnected||series.value!==code||state!==snapshot)return;
+        try{
+          if(!seriesCache.has(code))seriesCache.set(code,prepareSeries(code));
+          drawSeries(seriesCache.get(code),defaults);
+          ready=Boolean(code);
+          submit.disabled=!ready;
+          addRow.disabled=variant.disabled=!ready;
+          config.inert=rows.inert=!ready;
+        }catch{
+          seriesCache.delete(code);
+          feedback.textContent='Could not load the series configuration. ';
+          const retry=document.createElement('button');
+          retry.type='button';retry.textContent='Retry';
+          retry.onclick=()=>changeSeries(defaults);
+          feedback.append(retry);
+        }
+      };
+      if(seriesCache.has(code)||!code)finish();
+      else requestAnimationFrame(()=>{
+        if(token===generation)pendingTimer=setTimeout(finish,0);
+      });
     }
     variant.onchange=()=>{for(const r of rows.children)drawRow(r,true);};config.onchange=()=>{for(const r of rows.children)drawRow(r,true);};
-    series.onchange=changeSeries;
-    if(receiptDefaults?.context===authContext){
-      for(const [name,value] of Object.entries(receiptDefaults.general))form.elements[name].value=value;
-    }
-    changeSeries();
-    if(receiptDefaults?.context===authContext){
-      if([...variant.options].some(o=>o.value===receiptDefaults.variant))variant.value=receiptDefaults.variant;
-      for(const control of config.querySelectorAll('select')){
-        const saved=[receiptDefaults.normal[control.dataset.receiveGroup]].flat();
-        for(const option of control.options)option.selected=saved.includes(option.value);
-      }
-      drafts.delete(rows.firstElementChild);
-      drawRow(rows.firstElementChild,true);
-    }
+    series.onchange=()=>changeSeries();
+    const defaults=receiptDefaults?.context===authContext?receiptDefaults:null;
+    if(defaults)for(const [name,value] of Object.entries(defaults.general))form.elements[name].value=value;
+    changeSeries(defaults);
     $('stockResetReceipt').onclick=()=>{
       if(busy)return;
       receiptDefaults=null;
@@ -2902,7 +2972,7 @@
     $('stockAddReceiptRow').onclick=()=>{
       if(rows.children.length>=200)return;
       rows.insertAdjacentHTML('beforeend',receiptRow());
-      drawRow(rows.lastElementChild,true);bindModelPicker(rows.lastElementChild.querySelector('[name=model]'),models.map(x=>[x.label,x.label]),true);
+      drawRow(rows.lastElementChild,true);bindModelPicker(rows.lastElementChild.querySelector('[name=model]'),pickerChoices,true);
       // A new row captures the defaults at creation, including intentional blanks.
       const draft=drafts.get(rows.lastElementChild);draft.configured=true;draft.labelled=true;
       rows.lastElementChild.querySelector('input').focus();
@@ -2910,6 +2980,7 @@
     bindInlineReferences(form);
     form.onsubmit=e=>{
       e.preventDefault();
+      if(!ready||busy)return;
       if(!stockV50118())return message('Apply the V5.01.18 database migration before saving mixed receiving rows.',true);
       const p={family:series.value,supplier_id:form.elements.supplier_id.value,date:form.elements.date.value,
         reference:form.elements.reference.value,individual_rows:true,rows:[]};
@@ -2917,7 +2988,7 @@
         const field=name=>row.querySelector(`[name="${name}"]`).value;
         const model=findModel(field('model')), draft=drafts.get(row);
         if(!model)return message(`Row ${index+1}: select an unambiguous model from the chosen series.`,true);
-        const mapping=configurations(model).find(m=>key(m)===draft?.variant);
+        const mapping=choicesByModel.get(model).find(m=>key(m)===draft?.variant);
         if(!mapping)return message('Configuration is incompatible with '+model.model,true);
         const gs=normalFor(model);if(Object.entries(draft.normal).some(([id,vs])=>!gs.some(g=>g.id===id&&[vs].flat().every(v=>options(g).some(o=>o.id===v)))))return message(`Row ${index+1}: Normal Group is incompatible with ${model.model}.`,true);
         const data={item_key:model.key,selections:{...draft.normal,...mapping.selections},variant:mapping.variant,
