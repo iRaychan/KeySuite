@@ -739,13 +739,28 @@
       return (!requireBatch||totals.has(i.key))&&(status!=='positive'||total>0)
         &&(status!=='zero'||total===0)&&(status!=='unconfigured'||!configured.has(i.key));
     });
-    const rows=models.map(i=>{
-      const total=totals.get(i.key)||0, reserve=reserves.get(i.key)||0, missing=incomplete.get(i.key)||0;
-      return `<tr><td><button class="stock-link" data-stock-detail="${esc(i.key)}">${esc(i.model)}</button>
+    const groups=new Map();
+    for(const model of models){
+      const base=hasSkuPricelistLink(model.family)&&!model.unavailable
+        ? model.model.replace(/^BSIN\s+/i,'BSI ').replace(/(\dB?)T$/i,'$1')
+        : null;
+      const key=base?model.family+':'+base:model.key;
+      if(!groups.has(key))groups.set(key,{base,models:[]});
+      groups.get(key).models.push(model);
+    }
+    const detailLink=(model,label=model.model)=>`<button class="stock-link" data-stock-detail="${esc(model.key)}">${esc(label)}</button>`;
+    const rows=[...groups.values()].map(({base,models:variants})=>{
+      const i=variants[0];
+      const sum=map=>variants.reduce((total,model)=>total+(map.get(model.key)||0),0);
+      const total=sum(totals), reserve=sum(reserves), missing=sum(incomplete);
+      const links=variants.length===1?detailLink(i,base&&(!query.trim()||query.trim().toUpperCase()===i.family)?base:i.model):
+        `<details><summary class="stock-link">${esc(base)}</summary>${variants.map(model=>
+          `<div>${detailLink(model)} <span>${formatQty(totals.get(model.key)||0)}</span></div>`).join('')}</details>`;
+      return `<tr><td>${links}
         <small>${esc(i.brand)} · ${esc(i.family)}</small></td><td>${formatQty(total)}</td><td>${ledger()?formatQty(reserve):'—'}</td>
         <td>${stockV105()?formatQty(missing):'—'}</td><td>${formatQty(total-(stockV105()?reserve+missing:0))}</td></tr>`;
     });
-    return `<p class="stock-summary">${formatQty(models.length)} ${models.length===1?'model':'models'} shown</p>
+    return `<p class="stock-summary">${formatQty(groups.size)} ${groups.size===1?'model':'models'} shown</p>
       ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],rows,'No stock matches these filters.','aria-label="Stock Check results"')}`;
   }
   function customerPicker(id,name,value='',identity='',required=false){

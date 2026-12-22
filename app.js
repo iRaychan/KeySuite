@@ -1298,10 +1298,25 @@ function copyQuoteItemToClipboard(item){
  if(savedItem!==item&&!savedItem.pricingSource?.bsi_audit_ref&&!savedItem.pricingSource?.bhi_audit_ref&&!savedItem.pricingSource?.manual_override){
   alert('Save the quotation item before copying it to another quotation.');return false;
  }
- try{localStorage.setItem(quoteClipboardKey(),JSON.stringify({copiedAt:new Date().toISOString(),item:savedItem}));return true}
+ try{localStorage.setItem(quoteClipboardKey(),JSON.stringify({copiedAt:new Date().toISOString(),item:quotationClipboardItem(savedItem)}));return true}
  catch(error){alert(`Item could not be copied: ${error.message||error}`);return false}
 }
-function readQuoteItemClipboard(){try{const payload=JSON.parse(localStorage.getItem(quoteClipboardKey())||'null');return payload?.item&&typeof payload.item==='object'?structuredClone(payload.item):null}catch(_){return null}}
+function quotationClipboardItem(item){
+ const publicFields=['model','description','qty','quantity','unit','unitPrice','manualItem','productFamily',
+  'brand','brandId','printAsSet','isMotor','isCoupling','modelManuallyEdited','descriptionManuallyEdited',
+  'displayCapacity','capacityValue','capacityUnit','headValue','headUnit','displayHeader','itemHeader','manualCapacity'];
+ const result=Object.fromEntries(publicFields.filter(key=>Object.hasOwn(item,key)).map(key=>[key,item[key]]));
+ const source=quotePricingSource(item);
+ const allowed=['product_family','product_id','material','variant','seal_material','seal_type','elastomer',
+  'phase','manual_override','v391_brand_id','v391_product_family','v41413_price_group_code','generation_code',
+  'pump_material','motor_phase','seal_faces','seal_elastomer','quotation_manual_unit_price',
+  'bhi_audit_ref','bsi_audit_ref','customer_id'];
+ result.pricingSource=Object.fromEntries(allowed.filter(key=>['string','boolean','number'].includes(typeof source[key]))
+  .map(key=>[key,source[key]]));
+ if(item.deliverySettings)result.deliverySettings=item.deliverySettings;
+ return result;
+}
+function readQuoteItemClipboard(){try{const payload=JSON.parse(localStorage.getItem(quoteClipboardKey())||'null');return payload?.item&&typeof payload.item==='object'?quotationClipboardItem(payload.item):null}catch(_){return null}}
 function pasteQuoteItem(){if(!canEditQuotation(true))return false;const item=readQuoteItemClipboard();if(!item){alert('No copied quotation item is available for this company account. Open any quotation and press Copy on an item first.');return false}if(!permitBsiQuoteChange(item))return false;const row=quoteItemRow(item,{restored:true});focusNewQuoteItem(row);renumberQuoteItems();calcTotal();updateQuotationStateUi();return true}
 function quoteItemRow(data={}, {restored=false}={}){
  if(!restored&&String(data.pricingSource?.product_family||'').toUpperCase()!=='ASSEMBLY')data=window.KeySuiteCommercialIdentity?.stamp(data)||data;
@@ -1854,6 +1869,10 @@ async function saveQuote(options={}){
   const item=getQuoteItemData(row);
   if(!item.model&&!item.description&&!(Number(item.unitPrice)>0))continue;
   const saved=committed.items[committedPosition++];
+  if(saved?.costingRecord){
+   const payload=parseQuoteJson(row.dataset.quoteItemPayload);
+   row.dataset.quoteItemPayload=JSON.stringify({...payload,costingRecord:saved.costingRecord});
+  }
   if(['BSI','BHI'].includes(saved?.pricingSource?.product_family)){
    row.dataset.pricingSource=JSON.stringify(saved.pricingSource);
    row.dataset.quoteItemPayload=JSON.stringify(saved);

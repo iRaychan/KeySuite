@@ -29,7 +29,8 @@ async function run(){
     await db.exec(access.slice(authStart,access.indexOf('$$;',authStart)+3));
     for(const file of ['20261206135128_v50110_es_configuration_rarity.sql','20261210144500_v50115_corrective_candidate.sql',
       '20261211030000_v50116_position_cancellation.sql','20261211103000_v50117_spares_and_batch_numbers.sql',
-      '20261211113000_v50118_stock_workflows.sql','20261215090000_v50205_stock_reporting.sql','20261218190000_v50210_stock_check.sql']){
+      '20261211113000_v50118_stock_workflows.sql','20261215090000_v50205_stock_reporting.sql',
+      '20261218190000_v50210_stock_check.sql','20261219064253_v50212_stock_codes.sql']){
       await db.exec(sql(file));
     }
     for(const [family,file,end] of [
@@ -70,6 +71,9 @@ async function run(){
     const received=await call('state'), cfg=received.configurations.find(c=>c.item_key===bsi);
     assert.equal(cfg.variant,'BSI:3Ph');
     assert.deepEqual(cfg.selections,{});
+    const stockCodes=async changes=>(await db.query('select public.keysuite_stock_codes_v50212($1) data',[changes])).rows[0].data;
+    const identifiers={[bsi]:'FIXTURE-304-T',[bsin]:'FIXTURE-316-T',[bhi]:'FIXTURE-BHI-T'};
+    assert.deepEqual(await stockCodes(identifiers),identifiers);
     const position=received.ledger.positions.find(p=>p.configuration_id===cfg.id);
     const reservation=await call('ledger_reserve',{configuration_id:cfg.id,source_location:location,quantity:1,
       date:'2026-12-21',customer_id:customer,customer_name:'Synthetic buyer'});
@@ -109,9 +113,18 @@ async function run(){
     const variants=(await quick()).find(r=>r.key===bhi).configurations;
     assert(variants.every(r=>r.variant==='BHI:3Ph'));
     assert.deepEqual(variants.map(r=>r.on_hand).sort((a,b)=>a-b),[1,10]);
+    assert.deepEqual(await stockCodes(null),identifiers);
+    await db.exec('reset role');
+    await db.query('update keystock.positions set quantity=quantity-1 where company_id=$1 and id=$2',[tenant,position.id]);
+    await db.query('insert into keystock.incomplete_units_v105(company_id,position_id,configuration_id,location_id) values ($1,$2,$3,$4)',
+      [tenant,position.id,cfg.id,location]);
+    await as(db,'owner',tenant);
+    const incomplete=(await quick()).find(r=>r.key===bsi).configurations[0];
+    assert.deepEqual([incomplete.total,incomplete.incomplete,incomplete.on_hand],[9,1,8]);
     await as(db,'owner','other-tenant');
     assert((await quick()).every(r=>!r.configurations.length));
-    console.log('PASS SQL: migration guard, catalogue/tenant isolation, receive/reject, reserve and issue, history, correction, Normal reconfiguration, acquisition cost, and valuation.');
+    assert.deepEqual(await stockCodes(null),{});
+    console.log('PASS SQL: migration guard, exact SKU/tenant isolation, receive/reject, reserve and issue, history, correction, Normal reconfiguration, acquisition cost, valuation, incomplete stock and Stock Codes.');
   }finally{await db.close();}
 }
 run().catch(error=>{console.error(error.stack);process.exitCode=1;});

@@ -22,6 +22,11 @@ html.macos-safari .es-top-options.velocity-options,
 }
 .velocity-options select, .velocity-options .bare-check {height: 36px; min-height: 36px}
 .velocity-options .bare-check {width: 100%}
+@media(max-width:700px){
+  body .es-top-options.velocity-options,
+  html.macos-safari .es-top-options.velocity-options,
+  .velocity-options > .velocity-options-row {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #flowUnitRow, #headUnitRow {grid-template-columns:minmax(0,1fr) minmax(94px,30%)}
 .es-result-heading .model-motor-row {justify-content:space-between;flex-wrap:nowrap;gap:12px}
 .es-result-heading .motor-inline {margin-inline-start:auto;flex-wrap:nowrap;justify-content:flex-end}

@@ -100,7 +100,7 @@
     refresh();
   }
   function mount(panel, onChange) {
-    if (!panel) return;
+    if (!panel || panel.querySelector('.velocity-options-row')) return;
     panel.classList.add('velocity-options');
     const row = document.createElement('div');
     row.id = 'velocityMoreOptions';
@@ -108,7 +108,8 @@
     row.hidden = true;
     panel.append(row);
     for (const label of panel.querySelectorAll('#engineDriven, [data-engine-battery]')) {
-      row.append(label.closest('label'));
+      const field = label.closest('label');
+      if (field) row.append(field);
     }
     const label = document.createElement('label');
     label.className = 'velocity-check';

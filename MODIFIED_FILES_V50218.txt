@@ -1,0 +1,27 @@
+KeySuite V5.02.18 overlay for the verified V5.02.17 FULL archive.
+
+Added KeySuite_V5.02.18_ACCEPTANCE.md
+Added KeySuite_V5.02.18_CHANGELOG.md
+Added MODIFIED_FILES_V50218.txt
+Added README_UPGRADE_V50218.md
+Added supabase/migrations/20261222090425_v50218_saved_quotation_cost.sql
+Added supabase/rollback_v50218_saved_quotation_cost.sql
+Added tests/verify-v50218-browser.cjs
+Added tests/verify-v50218-cost-access.cjs
+Added tools/package_v50218.py
+Updated RELEASE.json
+Updated VERSION.txt
+Updated app.js
+Updated costing-audit-v50032.js
+Updated index.html
+Updated keystock-v100.js
+Updated manifest.json
+Updated release-version.js
+Updated selector-es/index.html
+Updated selector-iso/index.html
+Updated sw.js
+Updated tests/verify-bhi-bsi-pump-stock.cjs
+Updated tests/verify-v50216-pricelist-links.cjs
+Updated v50032-bugfixes.css
+Updated velocity-envelope.css
+Updated velocity-envelope.js

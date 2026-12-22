@@ -21,6 +21,7 @@
   const captured=mode==='assembly'&&leaf&&leaf.id===item.id&&Number(leaf.qty)===Number(item.qty)?leaf:null;
   if(captured){const snap=sourceOf(captured),calc=snapshotCalc(snap);return {item,source:snap,calc:{...calc,componentBaseBeforeFuel:calc.beforeFuel,beforeFuel:captured.unitPrice},qty:Math.max(0,num(item.qty)??1)};}
   if(mode==='assembly'&&bom?.recorded&&!captured){return {item,source,calc:snapshotCalc(source),qty:Math.max(0,num(item.qty)??1),recordedIncomplete:true};}
+  if(bom?.recorded)return {item,source,calc:{},qty:Math.max(0,num(item.qty)??1),recordedIncomplete:true};
   if(source.manual_override!==true&&source.product_family&&String(source.product_family).toUpperCase()!=='MANUAL'){
    try{found=bom?pricing?.repriceAssemblyLeaf?.(item,mode,{customer,category}):pricing?.repriceSource?.(source,mode,{customer,category})}catch(_){}
   }
@@ -122,6 +123,21 @@
    `<tr class="cost-final"><th>Final Bare Pump Selling Price</th><td>—</td><td>RM ${money(a?.final)}</td><td>—</td><td>RM ${money(i?.final)}</td></tr>`;
  }
  function trailRows(a,i){
+  if(a.item.recordedAudit||i.item.recordedAudit){
+   const stages=[
+    ['Converted MYR','base_myr'],['Adjusted base','adjusted_base_myr'],['Brand Margin','after_brand_margin_price'],
+    ['Margin','margin_price'],['Normal','after_normal'],['Rare','after_rare'],['Trimming','with_trimming'],
+    ['Transport','with_transport'],['Commission','after_commission'],['Set Discount','after_set_discount'],
+    ['Before Fuel','before_fuel'],['Unrounded Price','unrounded_price'],['Final Selling Price','calculated_price'],
+   ];
+   let previous=[null,null];
+   return stages.map(([label,key])=>{
+    const values=[num(a.source[key]),num(i.source[key])];
+    const adjustments=values.map((value,index)=>value==null||previous[index]==null?null:value-previous[index]);
+    previous=values;
+    return values.every(value=>value==null)?'':`<tr><th>${label}</th><td>RM ${signed(adjustments[0])}</td><td>RM ${money(values[0])}</td><td>RM ${signed(adjustments[1])}</td><td>RM ${money(values[1])}</td></tr>`;
+   }).join('')||'<tr><td colspan="5">No calculation stages were recorded.</td></tr>';
+  }
   if([a,i].some(entry=>bareMotor(entry)?.formulaVersion===50213))return renderBareTrail(a,i);
   return standardTrailRows(a,i);
  }
@@ -177,7 +193,7 @@
   }).join('');
   const incomplete=bom.recorded&&!bom.calculatedLeaves?' <strong>Historical BOM: exact component calculation stages were not captured. The original saved BOM totals are authoritative; underlying recorded component snapshots may not reconcile.</strong>':'';
   const note=bom.usedStoredPrices?'The live BOM calculation is unavailable. This table uses the unit prices currently shown on the BOM.':`The Assembly final sums these BOM lines. Shared fuel of RM ${money(bom.fuelCharge)} is split equally across eligible positive-quantity BOM lines, then divided by line quantity. The BOM rounds each unit price up before multiplying by quantity. The Assembly trails use the captured component calculations for each BOM leaf; Individual uses stand-alone prices. A grouped Pumpset row is the sum of its underlying components.`;
-  return `<p class="muted">${note}${incomplete}</p><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>BOM item</th><th>Qty</th><th>Unit before fuel</th><th>Shared fuel per unit</th><th>Shared unit price</th><th>Shared line total</th><th>Assembly running total</th>${bom.fuelComparison?'<th>Non-shared fuel per unit</th><th>Non-shared line total</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<p class="muted">${note}${incomplete}</p><div class="cost-audit-scroll"><table class="cost-trail cost-bom-pricing"><thead><tr><th>BOM item</th><th>Qty</th><th>Unit before fuel</th><th>Shared fuel per unit</th><th>Shared unit price</th><th>Shared line total</th><th>Assembly running total</th>${bom.fuelComparison?'<th>Non-shared fuel per unit</th><th>Non-shared line total</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
  }
  function fuelComparisonTable(bom,quote,manual){
   if(bom?.incompleteReason)return '';
@@ -197,15 +213,15 @@
   ];
   const rows=entries.map(([label,a,b],i)=>`<tr${i===entries.length-1?' class="cost-final"':''}><th>${label}</th><td${manual?'':' class="cost-converted"'}>${a}</td><td>${b}</td></tr>`).join('');
   return `<section class="fuel-charge-comparison"><h3>Fuel Charge Comparison</h3><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>Calculation</th><th>Shared${manual?'':' (actual)'}</th><th>Non-shared (hypothetical)</th></tr></thead><tbody>${rows}</tbody></table></div>
-   <p class="muted">Non-shared applies the full applicable charge per eligible unit using the same Assembly inputs and discount rules.${bom.recorded?' This comparison uses the captured BOM. Individual is a current stand-alone comparison; the recorded Assembly price is not recalculated.':''}</p>
+   <p class="muted">Non-shared applies the full applicable charge per eligible unit using the same Assembly inputs and discount rules.${bom.recorded?' This comparison uses the captured BOM.':''}</p>
    <div class="cost-audit-summary"><b>Actual Fuel Charge Mode:</b> ${manual?'Manual override':configured>0?'Shared':'Shared (zero charge)'} · <b>Actual Pricing Route:</b> Assembly · <b>Actual Calculated Selling Price:</b> RM ${money(shared.final)} · <b>Saved Quotation Price:</b> RM ${money(quote)} · <b>Difference:</b> RM ${money(quote==null?null:quote-shared.final)}</div></section>`;
  }
  async function open(input={},title='Costing Audit',bom=null){
   if(!await authorized()){alert('Your role is not allowed to view the Costing Breakdown.');return}
-  const items=itemsOf(input,bom);
+  const items=itemsOf(input,bom).map(item=>input.recordedAudit?{...item,recordedAudit:true}:item);
   const customerId=bom?.customer?.id||input.customer_id||window.KeySuiteApp?.getPricingCustomerId?.();
-  if(bom?.recorded){
-    if(!await window.KeySuiteManualPrice.checkHscComponents(items,customerId))return;
+  if(input.recordedAudit||bom?.recorded){
+    if(!input.recordedAudit&&!await window.KeySuiteManualPrice.checkHscComponents(items,customerId))return;
   }else if(customerId){
     const commercial=items.filter(item=>sourceOf(item).product_family||item.productFamily);
     if(commercial.length&&!await window.KeySuiteManualPrice.checkComponents(commercial,customerId))return;
@@ -226,7 +242,7 @@
   };
   const rows=assembly.map((a,index)=>{const i=individual[index];return a.qty===i.qty&&JSON.stringify(sourceValues(a))===JSON.stringify(sourceValues(i))?sourceRows(a):sourceRows(a,'Assembly')+sourceRows(i,'Individual')}).join('');
   const total=list=>list.some(x=>num(x.calc?.finalPrice)==null||x.calc?.componentPricingError)?null:list.reduce((sum,x)=>sum+(num(x.calc?.finalPrice)??num(x.item.unitPrice)??0)*x.qty,0),assemblyTotal=bom?.total??total(assembly),individualTotal=total(individual),quote=num(input?.quote_unit_price??input?.unitPrice??input?.total_price??input?.total),firstSource=sourceOf(input?.items?.[0]||input),route=(input?.items||String(firstSource.pricing_mode||'').toLowerCase()==='assembly')?'Assembly':'Individual',reference=route==='Assembly'?assemblyTotal:individualTotal,difference=quote==null||reference==null?null:quote-reference,manual=input?.quote_price_manual===true||firstSource.manual_override===true||input?.manual_override===true;
-  const contextMissing=individual.some(x=>x.calc?.pricingContextMissing||num(x.calc?.finalPrice)==null||x.calc?.motorPricingError||x.calc?.componentPricingError),reconcile=quote==null?'':` · <b>Saved quotation price:</b> RM ${money(quote)} · <b>Comparison route:</b> ${route} · <b>Difference:</b> RM ${money(difference)}${Math.abs(difference)>.01?` <span class="cost-warning">${manual?'Manual override retained':'Discrepancy shown for review'}; the quotation was not changed.</span>`:''}`;
+  const contextMissing=(bom?.recorded?assembly:individual).some(x=>x.calc?.pricingContextMissing||num(x.calc?.finalPrice)==null||x.calc?.motorPricingError||x.calc?.componentPricingError),reconcile=quote==null?'':` · <b>Saved quotation price:</b> RM ${money(quote)} · <b>Comparison route:</b> ${route} · <b>Difference:</b> RM ${money(difference)}${Math.abs(difference)>.01?` <span class="cost-warning">${manual?'Manual override retained':'Discrepancy shown for review'}; the quotation was not changed.</span>`:''}`;
   body.innerHTML=`<div class="cost-audit-scroll"><table class="cost-audit-table"><thead><tr><th>Component</th><th>Qty</th>${CURRENCIES.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="cost-audit-summary"><b>${bom?.incompleteReason?"Assembly subtotal (incomplete)":"Assembly final"}:</b> RM ${money(assemblyTotal)} · <b>${bom?.incompleteReason?"Individual subtotal":"Individual final"}:</b> RM ${money(individualTotal)}${reconcile}</div>${bom?.incompleteReason?`<p class="muted">${esc(bom.incompleteReason)}</p>`:""}${bomPricingTable(bom)}${assembly.filter(x=>x.item.auditIdentityLine).map(x=>`<p class="muted">${esc(x.item.auditIdentityLine)}</p>`).join('')}${contextMissing?'<p class="cost-warning">'+esc([...new Set(individual.map(x=>x.calc?.brandMarginError||x.item.auditIssue||x.calc?.motorPricingError||x.calc?.componentPricingError||'Required source or pricing configuration is unavailable.'))].join(' '))+' Unavailable amounts are shown as dashes.</p>':''}${assembly.map((a,index)=>`<details ${index===0?'open':''}><summary>Calculation trail — ${esc(a.item.model||a.item.model_item||'Item')}</summary><div class="cost-audit-scroll"><table class="cost-trail"><thead><tr><th>Calculation / Rate</th><th>Assembly adjustment</th><th>Assembly running total</th><th>Individual adjustment</th><th>Individual running total</th></tr></thead><tbody>${trailRows(a,individual[index])}</tbody></table></div>${componentTrail(a,individual[index])}</details>`).join('')}<p class="muted">Pricing sources are compared independently. Pink cells identify the selected source. Adjustments and running totals are read-only.</p>${fuelComparisonTable(bom,quote,manual)}`;d.showModal()}
  function inferFamily(model){const match=String(model||'').toUpperCase().match(/^(KEYPLC|MANIFOLD|BASEPLATE|COUPLING|MOTOR|KV|ISO|BFI|BGF|BSW|ES|CR|CHC)/);return match?.[1]||'CHC'}
  function legacyProductItem(actions){const row=actions.closest('.product-model-row,tr,.card'),model=(row?.querySelector('[data-model]')?.dataset.model||row?.querySelector('h3,b,strong')?.textContent||'').trim(),family=inferFamily(model),pools=Object.values(window.KEYSUITE_SECURE_DATA||{}).filter(Array.isArray).flat(),product=pools.find(x=>String(x?.model||'').trim().toLowerCase()===model.toLowerCase());const source={product_family:family,product_id:product?.id||model,technical_model:model,model,material:product?.material||family,variant:product?.material||family,generation_code:product?.generation_code||'G2'};return {model,description:'Product pricing context',qty:1,pricingSource:source}}
@@ -286,44 +302,59 @@
       if(brandId&&check&&!await check(brandId,family,customer?.id)){alert('Your Brand / Series assignment and the selected customer’s Price Preference must both allow '+family+'.');return;}
       if(frameWindow.KeySuiteValidateSelectorDriver&&!frameWindow.KeySuiteValidateSelectorDriver(payload))return;const draft=window.KeySuiteEngine?.preview(payload,item);if(draft)return open(draft,'Selection Costing Audit',window.KeySuiteAssembly.auditBomPricing(draft));}return open(item,'Selection Costing Audit');};doc.querySelectorAll('.keysuite-cost-button').forEach(x=>{if(x!==b)x.remove()})}}}
  function enhance(){if(!localAllowed()){document.querySelectorAll('.keysuite-cost-button:not(#engineCost,[data-bsi-action],[data-bhi-action])').forEach(x=>x.remove());document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelectorAll('.keysuite-cost-button').forEach(x=>x.remove())}catch(_){}});return}enhanceDocument();const top=document.querySelector('.assembly-top-actions');if(top&&!top.querySelector('.keysuite-cost-button')){const b=button();b.onclick=()=>{const builder=window.KeySuiteAssembly,draft=builder?.getCurrentDraft?.();open(draft||{},`${draft?.model_item||draft?.model||'System / Assembly'} Costing Audit`,draft?builder.auditBomPricing(draft):null)};top.prepend(b)}document.querySelectorAll('iframe').forEach(frame=>{if(!frame.dataset.ks33CostLoad){frame.dataset.ks33CostLoad='1';frame.addEventListener('load',()=>enhance())}try{if(frame.contentDocument)enhanceDocument(frame.contentDocument,frame.contentWindow)}catch(_){}})}
- function quotationAudits(){
-  if(!localAllowed())return;
-  document.querySelectorAll('.quote-item[data-pricing-source]').forEach(row=>{
-   if(row.querySelector('.quote-bom-cost'))return;
-   const source=sourceOf({pricingSource:row.dataset.pricingSource});
-   const auditFamily=source.product_family;
-   const auditKey=auditFamily==='BHI'?'bhi_audit_ref':'bsi_audit_ref';
-   if(['BSI','BHI'].includes(auditFamily)&&source[auditKey]){
-    const clone=row.querySelector('.duplicate-quote-item');if(!clone)return;
-    const cost=button();cost.classList.add('quote-bom-cost');
-    cost.onclick=async()=>{
-     if(!await authorized())return;
-     const selected=sourceOf({pricingSource:row.dataset.pricingSource});
-     if(!selected[auditKey])return;
-     const client=window.KeySuiteAuth?.getClient?.();
-     if(!client)return;
-     const {data,error}=await client.rpc(auditFamily==='BHI'?'keysuite_bhi_quote_cost_v50215':'keysuite_bsi_quote_cost_v50214',{p_reference:selected[auditKey]});
-     if(error||!data){alert('Saved '+auditFamily+' Costing Audit is unavailable under your current permissions.');return;}
-     if(!row.isConnected||selected[auditKey]!==sourceOf({pricingSource:row.dataset.pricingSource})[auditKey])return;
-     const model=row.querySelector('.item-model')?.value||auditFamily;
-     const qty=num(row.querySelector('.item-qty')?.value)??1;
-     open({model,qty,unitPrice:num(row.querySelector('.item-price')?.value),pricingSource:data,customer_id:data.customer_id,bsiRecordedCost:true},model+' Costing Audit');
-    };
-    clone.before(cost);return;
+ function quotePayload(row){
+  try{return JSON.parse(row.dataset.quoteItemPayload||'{}')}catch(_){return {}}
+ }
+ function auditNotice(title,message){
+  const dialog=ensureDialog();
+  dialog.querySelector('h2').textContent=title;
+  dialog.querySelector('#costingAuditBody').textContent=message;
+  dialog.showModal();
+ }
+ async function openQuoteAudit(row){
+  if(!await authorized())return;
+  const title=(row.querySelector('.item-model')?.value||'Quotation item')+' Costing Audit';
+  const payload=quotePayload(row), reference=payload.costingRecord, client=window.KeySuiteAuth?.getClient?.();
+  const account=()=>window.KeySuiteAuth?.getSession?.()?.user?.id;
+  const owner=account();
+  if(!reference||!client){
+   auditNotice(title,payload.manualItem?'This manual item has no saved costing evidence.':'No saved Costing Audit is available for this item. Save new items to record their costing.');
+   return;
+  }
+  try {
+   const {data,error}=await client.rpc('keysuite_quote_item_cost_v50218',
+    {p_id:reference.id,p_no:reference.no,p_index:reference.index});
+   if(!row.isConnected||JSON.stringify(quotePayload(row).costingRecord)!==JSON.stringify(reference)||
+      client!==window.KeySuiteAuth?.getClient?.()||owner!==account()||!localAllowed())return;
+   if(error){auditNotice(title,'Saved costing is unavailable under your current permissions or database setup.');return;}
+   if(!data?.item){auditNotice(title,'No historical costing evidence was recorded for this item.');return;}
+   const saved=sourceOf(data.item),comparison=saved.fuel_comparison;
+   const items=saved.assembly_items||data.item.pumpsetData?.bom;
+   if(Array.isArray(items)&&items.length){
+    const captured=Array.isArray(comparison?.details)&&comparison.shared;
+    return open({items,recordedAudit:true,unitPrice:data.item.unitPrice,quote_price_manual:saved.assembly_price_manual},title,
+      {rows:captured?comparison.details:[],total:captured?comparison.shared.final:null,
+       fuelCharge:comparison?.configured,fuelComparison:captured?comparison:null,recorded:true,
+       incompleteReason:captured?null:'This quotation has no saved BOM totals. Only captured component evidence is shown.',
+       calculatedLeaves:saved.calculated_leaves||null});
    }
-   if(!Array.isArray(source.fuel_comparison?.details)||!Array.isArray(source.assembly_items))return;
+   return open({...data.item,qty:1,bsiRecordedCost:true,recordedAudit:true},title);
+  }catch(_){if(row.isConnected)auditNotice(title,'The saved Costing Audit could not be retrieved.');}
+ }
+ function quotationAudits(){
+  if(!localAllowed()){
+   document.querySelectorAll('.quote-bom-cost').forEach(button=>button.remove());
+   const dialog=document.getElementById('costingAuditDialog');
+   if(dialog?.open)dialog.close();
+   if(dialog)dialog.querySelector('#costingAuditBody').replaceChildren();
+   return;
+  }
+  document.querySelectorAll('.quote-item').forEach(row=>{
+   if(row.querySelector('.quote-bom-cost'))return;
    const clone=row.querySelector('.duplicate-quote-item');
    if(!clone)return;
    const cost=button();cost.classList.add('quote-bom-cost');
-   cost.onclick=()=>{
-    const saved=sourceOf({pricingSource:row.dataset.pricingSource}),comparison=saved.fuel_comparison;
-    if(!Array.isArray(comparison?.details)||!Array.isArray(saved.assembly_items))return;
-    const quote=num(row.querySelector('.item-price')?.value),model=row.querySelector('.item-model')?.value||'Assembly';
-    const customer=(window.KeySuiteApp?.getCustomers?.()||[]).find(c=>String(c.id)===String(saved.customer_id));
-    const manual=saved.assembly_price_manual===true||(quote!=null&&Math.abs(quote-comparison.shared.final)>.01);
-    open({items:saved.assembly_items,unitPrice:quote,quote_price_manual:manual},model+' Costing Audit',
-      {rows:comparison.details,total:comparison.shared.final,fuelCharge:comparison.configured,fuelComparison:comparison,customer,recorded:true,calculatedLeaves:saved.calculated_leaves||null});
-   };
+   cost.onclick=()=>openQuoteAudit(row);
    clone.before(cost);
   });
  }

@@ -48,6 +48,8 @@ async function run(){
       `  window.phase03Fixture={dropdown(family,code=''){
         state=window.fixture;dropdownSeries=family;dropdownKind='linked';dropdownOption=code;
         return seriesDropdowns();
+      },check(family,term){
+        state=window.fixture;tab='check';query=term;status='';return stockCheckResults();
       },receive(family){
         document.body.innerHTML='<main id="stockContent"></main>';
         state=window.fixture;selected='';$('stockContent').innerHTML=receiveView();
@@ -55,6 +57,30 @@ async function run(){
       }};`);
     await page.addScriptTag({content:stock});
     await page.addScriptTag({content:read('phase01-stock.js')});
+
+    for(const [family,count] of [['BFI',1],['BHI',41],['BSI',53]]){
+      await page.evaluate(family=>{document.body.innerHTML=phase03Fixture.check(family,family)},family);
+      assert.equal(await page.locator('tbody tr').count(),count);
+    }
+    const group=models.filter(x=>x.family==='BSI'&&x.model_id==='1-2');
+    assert.equal(group.length,4);
+    await page.evaluate(group=>{
+      fixture.configurations=group.map((sku,i)=>({id:'group-'+i,item_key:sku.key,variant:sku.choices[0].code,selections:{}}));
+      fixture.ledger.lots=[{id:'fixtureLot'}];
+      fixture.ledger.positions=group.map((sku,i)=>({id:'pos-'+i,lot_id:'fixtureLot',
+        configuration_id:'group-'+i,quantity:i+1,reserved:i===0?1:0,incomplete:i===1?2:0}));
+      document.body.innerHTML=phase03Fixture.check('BSI','BSI');
+    },group);
+    const grouped=page.locator('tr').filter({has:page.getByText('BSI 1-2',{exact:true}).first()});
+    assert.deepEqual((await grouped.locator('td').allTextContents()).slice(1),['12','1','2','9']);
+    await grouped.locator('summary').click();
+    assert.deepEqual((await grouped.locator('[data-stock-detail]').evaluateAll(nodes=>nodes.map(n=>n.dataset.stockDetail))).sort(),
+      group.map(sku=>sku.key).sort());
+    await page.evaluate(()=>{
+      document.body.innerHTML=phase03Fixture.check('BSI','BSIN 1-2T');
+      fixture.configurations=[];fixture.ledger.positions=[];fixture.ledger.lots=[];
+    });
+    assert.equal(await page.locator('[data-stock-detail]').count(),1);
 
     for(const [family,required] of [
       ['BHI',['BHI:1Ph','BHI:3Ph']],
