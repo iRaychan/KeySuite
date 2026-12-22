@@ -5,8 +5,8 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BFI','BSI','BGF','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
-  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',bhiPriceList:'BHI',productBrh:'BRH',brhPriceList:'BRH',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
+  const FAMILIES=['CHC','CR','KV','BFI','BFI-A','BSI','BGF','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
+  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBfia:'BFI-A',bfiaPriceList:'BFI-A',productBsi:'BSI',productBhi:'BHI',bhiPriceList:'BHI',productBrh:'BRH',brhPriceList:'BRH',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
     productBaseplate:'BASEPLATE',
@@ -124,6 +124,7 @@
     return (Array.isArray(entries)?entries:[]).filter(entry=>isBrandSeriesAllowed(entry?.brand?.id??entry?.brandId,entry?.productGroup||entry?.family));
   }
   function canOpenPage(id){
+    if(id==='bfiaPriceList')return can('manage_price_list')&&allowedFamilies().includes('BFI-A');
     if(Object.prototype.hasOwnProperty.call(SELECTOR_PAGE_FAMILY,id)){
       const bridge=window.__KEYSUITE_QUICK_SELECTION_OPENING__,family=SELECTOR_PAGE_FAMILY[id],quickBridge=can('use_quick_selection')&&bridge&&Number(bridge.expires||0)>=Date.now()&&upper(bridge.family)===family;
       if(!can('use_selector')&&!quickBridge)return false;

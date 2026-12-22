@@ -26,6 +26,11 @@
       scope === 'ES' ? window.KeySuiteESConfigurationOrder?.codes : null) || defaults[scope];
     if (!codes?.length) return [...rows];
     const orderedCodes = [...codes];
+    if (scope===seriesScope && orderedCodes.includes('BFI')) {
+      const savedIndex=orderedCodes.indexOf('BFI-A');
+      if(savedIndex>=0)orderedCodes.splice(savedIndex,1);
+      orderedCodes.splice(orderedCodes.indexOf('BFI')+1,0,'BFI-A');
+    }
     if (scope===seriesScope && !orderedCodes.includes('BHI')) {
       const after=orderedCodes.indexOf('BGF'), before=orderedCodes.indexOf('BGJ');
       if(after>=0)orderedCodes.splice(after+1,0,'BHI');

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const families = /^(BFI|BFIN|BHI|BHIN|BSI|BSIN|BRH)$/;
+  const families = /^(BFI|BFI-A|BFIN|BHI|BHIN|BSI|BSIN|BRH)$/;
   const configuration = code => {
     const match = String(code ?? '').trim().toUpperCase().match(/^(BFIN?):([13])PH$/);
     return match ? { series: match[1], phase: match[2] + 'Ph' } : null;

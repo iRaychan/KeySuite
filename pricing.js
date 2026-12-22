@@ -76,6 +76,7 @@
     if(code==='BSI'&&window.KeySuiteBSI)return window.KeySuiteBSI.rates();
     if(code==='BHI'&&window.KeySuiteBHI)return window.KeySuiteBHI.rates();
     if(code==='BRH'&&window.KeySuiteBRH)return window.KeySuiteBRH.rates();
+    if(code==='BFI-A')return window.KeySuiteBFIA?.rates()||{MYR:1};
     const rates=book[code]||(code==='CHC_G2'?book.CHC:null)||{};
     return {USD:Number(rates.USD??(code==='HSC'?window.KeySuiteHscData?.usdMultiplier:null)??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
   }
@@ -1030,6 +1031,7 @@
     if(family==='BSI')return window.KeySuiteBSI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BHI')return window.KeySuiteBHI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BRH')return window.KeySuiteBRH?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
+    if(family==='BFI-A')return window.KeySuiteBFIA?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode});
     if(family==='BFI')return findBfiPrice(source.product_id||source.model,source.motor_phase||source.variant||'3Ph',{...options,customer,category:cat,pricingMode,material:source.pump_material||source.material_variant||source.material,bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
     if(family==='GWS')return findGwsPrice(source.product_id||source.model,null,{...options,customer,category:cat,pricingMode});
     if(family==='ES')return findEsPrice(source.product_id,source.variant||source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});

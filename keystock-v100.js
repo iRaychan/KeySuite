@@ -731,7 +731,7 @@
     const configs=configById(), catalogue=new Set(state.catalog.map(i=>i.key));
     const visibleItems=items().filter(i=>!family||i.family===family);
     const projections=new Map(visibleItems.map(i=>[i.key,
-      isBfiStock(i)?bfiPhaseModels(i):window.KeyStockPhaseDisplay.isPhaseFamily(i.family)&&!catalogue.has(i.key)?[]:[i]]));
+      isBfiStock(i)?bfiPhaseModels(i):needsCatalogue(i.family)&&!catalogue.has(i.key)?[]:[i]]));
     const metricKey=config=>{
       const rows=projections.get(config.item_key);
       if(!rows)return config.item_key;
@@ -767,8 +767,12 @@
     });
     return `<p class="stock-summary">${formatQty(models.length)} ${models.length===1?'model':'models'} shown</p>
       ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],renderRows(models),'No stock matches these filters.','aria-label="Stock Check results"')}
-      ${historical.length?`<details><summary>Historical stock requiring phase review (${historical.length})</summary>
-        ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],renderRows(historical),'','aria-label="Historical stock requiring phase review"')}</details>`:''}`;
+      ${['phase','catalogue'].map(review=>{
+        const records=historical.filter(i=>(i.family==='GWS'?'catalogue':'phase')===review);
+        const title='Historical stock requiring '+review+' review';
+        return records.length?`<details><summary>${title} (${records.length})</summary>
+          ${stockTable(['Model','Total','Reserve','Not Complete','On Hand'],renderRows(records),'','aria-label="'+title+'"')}</details>`:'';
+      }).join('')}`;
   }
   function customerPicker(id,name,value='',identity='',required=false){
     return `<div class="stock-picker" data-customer-picker><div class="stock-dispatch-input"><input id="${id}" name="${name}" value="${esc(value)}" autocomplete="off" placeholder="Search or enter customer" data-entry-color="shared" ${required?'required':''}><button type="button" aria-label="Clear customer">×</button></div><input type="hidden" name="customer_id" value="${esc(identity)}"><div class="stock-dispatch-results" hidden></div></div>`;
@@ -1019,7 +1023,7 @@
       ${rows.join('')||'<tbody><tr><td colspan="9">No stock matches these filters.</td></tr></tbody>'}
       </table></div>`;
     const code=stockCodes?.[model.key];
-    const detailModel=detailPhase==='historical'?model.model+' (historical phase review)':
+    const detailModel=detailPhase==='historical'?model.model+(model.family==='GWS'?' (historical catalogue review)':' (historical phase review)'):
       detailPhase?window.KeyStockPhaseDisplay.bfiName(model.model,detailPhase,model.family):model.model;
     return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(detailModel)}${code?` (${esc(code)})`:''}</h2></div>
       <div class="stock-detail-metrics">${[['Total',formatQty(modelStock.total)],['Reserve',ledger()?formatQty(modelStock.reserved):'—'],['Not Complete',stockV105()?formatQty(modelStock.incomplete):'—'],['On Hand',formatQty(modelStock.available)]].map(([label,value],i)=>
@@ -1738,6 +1742,7 @@
   }
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
+  const needsCatalogue=family=>family==='GWS'||window.KeyStockPhaseDisplay.isPhaseFamily(family);
   const isBfiStock=model=>['BFI','BFIN'].includes(model.family);
   const bfiPhase=code=>window.KeyStockPhaseDisplay.configuration(code)?.phase||'';
   function bfiPhaseModels(model){
@@ -1746,11 +1751,15 @@
       return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
-  const hasSkuPricelistLink=family=>['BHI','BSI','BRH'].includes(family);
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS'].includes(family);
   function skuPricelistConfigurations(family,members){
-    if(family==='BRH'){
-      const id='BRH:1Ph';
-      return new Map([[id,{id,label:id,material:'Technopolymer',phase:'1 Phase',
+    if(family==='GWS'){
+      const models=members.filter(model=>model.choices?.some(choice=>choice.code==='SKU'));
+      return new Map([['SKU',{id:'SKU',label:'Exact GWS SKU',models}]]);
+    }
+    if(family==='BRH'||family==='BFI-A'){
+      const id=family+':1Ph';
+      return new Map([[id,{id,label:id,material:family==='BRH'?'Technopolymer':'Stainless Steel 304',phase:'1 Phase',
         models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}]]);
     }
     const prefixes=family==='BHI'?['BHI']:['BSI','BSIN'];
@@ -1769,11 +1778,13 @@
   }
   function skuPricelistDetails(option,members){
     if(!option)return '<p>No Pricelist configurations for this series.</p>';
+    const specification=option.id==='SKU'?'The catalogue SKU determines the tank series, pressure rating and Pricelist Link.':
+      `Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}`;
     return `<h3>${esc(option.label)}</h3><p><strong>Mapped</strong> · Valid for ${option.models.length} of ${members.length} catalogue SKUs.</p>
       <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
       <h4>Automatic mapping</h4><div class="stock-link-record"><strong>Mapped</strong>
-      <p>Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}</p></div>
-      <p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>`;
+      <p>${specification}</p></div>
+      ${option.id==='SKU'||option.id==='BFI-A:1Ph'?'':'<p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>'}`;
   }
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);

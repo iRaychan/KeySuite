@@ -1,0 +1,34 @@
+KeySuite V5.02.21 changes against the authoritative V5.02.20 FULL ZIP.
+
+Added ACCEPTANCE_V50221.md
+Added CHANGELOG_V50221.md
+Added MODIFIED_FILES_V50221.md
+Added README_UPGRADE_V50221.md
+Updated RELEASE.json
+Updated VERSION.txt
+Updated app.js
+Updated auth.js
+Added bfia-v50221.js
+Updated catalogue-order-v50120.js
+Updated categories.js
+Updated index.html
+Updated keystock-v100.js
+Updated manifest.json
+Updated phase01-stock.js
+Updated pricelist.js
+Updated pricing.js
+Updated product-family-registry-v50047.js
+Updated release-version.js
+Updated selector-es/index.html
+Updated selector-iso/index.html
+Updated stock-phase-display.js
+Updated stock-source-v50088.js
+Added supabase/migrations/20261222225820_v50221_gws_bfia_catalogue.sql
+Added supabase/rollback_v50221_before_use.sql
+Updated sw.js
+Added tests/verify-v50221-browser.cjs
+Added tests/verify-v50221-db.cjs
+Added tools/package_v50221.py
+Updated v40001-customer-brand-settings.js
+Updated v40001-multibrand.js
+Updated v40407-role-authority.js
