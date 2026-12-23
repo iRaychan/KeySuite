@@ -135,7 +135,7 @@
         return;
       }
       const master=String(brand.brand_type||'').toLowerCase()==='master'||brandKey==='b.g.reich'||brandName==='b.g.reich';
-      if(master){
+      if(master||brandKey==='dp'){
         (api?.brandFamilies?.(brand)||[]).forEach(item=>{
           const group=item.productGroup||item.family;
           out.push({brand,family:item.family,productGroup:group,key:`${brand.id}|${group}`,series:item.label});

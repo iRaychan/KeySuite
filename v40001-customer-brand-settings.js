@@ -169,7 +169,7 @@
     ].forEach(([group,family,label])=>out.push({brand:keylargo,priceGroup:group,family,selectionKey:'',key:priceKeyOf(keylargo.id,group),label}));
     const gws=virtualGws();
     out.push({brand:gws,priceGroup:'GWS',family:'TANK',selectionKey:'',key:priceKeyOf(gws.id,'GWS'),label:'GWS Tank'});
-    for(const brand of brands().filter(isMaster)){
+    for(const brand of brands().filter(brand=>isMaster(brand)||brand.brand_key==='dp')){
       for(const entry of api()?.brandFamilies?.(brand)||[]){
         const group=normalizedPriceGroup(entry.productGroup||entry.family),key=priceKeyOf(brand.id,group);
         if(out.some(row=>row.key===key))continue;
@@ -752,7 +752,7 @@
       else if(family==='ES')group='ES';
       else if(family==='ISO')group='ISO';
       else if(window.KeySuiteProductFamilies?.get(family)&&!['CHC','GWS','BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(family))group=family;
-      else if(['BGJ','BRH','BSI','BHI','BFI-A'].includes(family))group=family;
+      else if(['BGJ','BRH','BSI','BHI','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family))group=family;
       else if(family==='CR')group='CR';
       else if(family==='CHC')group=String(source.generation_code||pump.keysuite_generation_code||'G2').toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
       else if(family==='MOTOR')group='MOTOR';

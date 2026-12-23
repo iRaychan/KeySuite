@@ -179,7 +179,7 @@ document.querySelectorAll('[data-nav-toggle]').forEach(button=>button.addEventLi
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 const keyButton=document.getElementById('keyButton');
 if(keyButton){keyButton.addEventListener('click',()=>showPage('keyDashboard'));}
-const KEY_PAGE_PERMISSIONS={productHSC:'use_product',selectorHsc:'use_selector',hscPriceList:'manage_price_list',productEngine:'use_product',enginePriceList:'manage_price_list',productBGJ:'use_product',productBrh:'use_product',brhPriceList:'manage_price_list',productBfia:'use_product',bfiaPriceList:'manage_price_list',productBsi:'use_product',bsiPriceList:'manage_price_list',productBhi:'use_product',bhiPriceList:'manage_price_list',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',productSo:'use_product',soPriceList:'manage_price_list',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
+const KEY_PAGE_PERMISSIONS={productDpva:'use_product',productDpvb:'use_product',productDphm:'use_product',productDrv:'use_product',dpPriceList:'manage_price_list',productHSC:'use_product',selectorHsc:'use_selector',hscPriceList:'manage_price_list',productEngine:'use_product',enginePriceList:'manage_price_list',productBGJ:'use_product',productBrh:'use_product',brhPriceList:'manage_price_list',productBfia:'use_product',bfiaPriceList:'manage_price_list',productBsi:'use_product',bsiPriceList:'manage_price_list',productBhi:'use_product',bhiPriceList:'manage_price_list',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',productSo:'use_product',soPriceList:'manage_price_list',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
 function permissionLevel(key){return window.KeySuitePermissions?.level?.(key,currentRole())||(currentRole()==='owner'?'full':'none')}
 function hasPermission(key){return permissionLevel(key)!=='none'}
 function syncOwnerKeyVisibility(){
@@ -233,6 +233,7 @@ function showPage(id){
  window.KeySuiteBHI?.pageShown?.(id);
  window.KeySuiteBRH?.pageShown?.(id);
  window.KeySuiteBFIA?.pageShown?.(id);
+ window.KeySuiteDP?.pageShown?.(id);
  window.KeySuiteManifold?.pageShown?.(id);
  window.KeySuiteMotor?.pageShown?.(id);
  window.KeySuiteCoupling?.pageShown?.(id);
@@ -1809,7 +1810,8 @@ function applyQuotationTemplateDefaults(snapshot,force=false){
 function quotationDraftKey(){return `keysuite:v50015:quotation-draft:${currentCompanyId()}:${currentEmail().toLowerCase()}`}
 function retainQuotationDraft(quotation){try{
  const sanitized={...quotation,items:(quotation.items||[]).map(localProtectedPumpItem)};
- localStorage.setItem(quotationDraftKey(),JSON.stringify({savedAt:new Date().toISOString(),quotation:sanitized}))
+ const safe=window.KeySuiteStockCost?.withoutStockEvidence(sanitized)||sanitized;
+ localStorage.setItem(quotationDraftKey(),JSON.stringify({savedAt:new Date().toISOString(),quotation:safe}))
 }catch(error){console.warn('Quotation draft backup unavailable',error)}}
 function clearQuotationDraft(){try{localStorage.removeItem(quotationDraftKey())}catch(_){}}
 async function saveQuote(options={}){

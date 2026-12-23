@@ -161,7 +161,7 @@
   function currentBrand(){return byBrandId(state.selectedBrandId)||masterBrand();}
   function isMasterBrand(b){return !!b&&(String(b.brand_type||'').toLowerCase()==='master'||String(b.brand_key||'').toLowerCase()==='b.g.reich'||String(b.brand_name||'').toLowerCase()==='b.g.reich');}
   function isUnbrandedOemBrand(b){
-    return String(b?.brand_type||'').trim().toLowerCase()==='oem';
+    return b?.brand_key!=='dp'&&String(b?.brand_type||'').trim().toLowerCase()==='oem';
   }
   function sourceOfRow(row){try{return JSON.parse(row?.dataset?.pricingSource||'{}')}catch(_){return {}}}
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
@@ -303,6 +303,7 @@
   function defaultPricingBrand(family){
     const code=baseFamily(family);
     if(code==='GWS')return brandByKey('gws')?.id||GWS_SCOPE_ID;
+    if(window.KeySuiteDP?.isFamily(code))return brandByKey('dp')?.id||'';
     if(BUILTIN_FAMILIES.keylargo.some(entry=>entry.family===code))return brandByKey('keylargo')?.id||KEYLARGO_SCOPE_ID;
     if(BUILTIN_FAMILIES['b.g.reich'].some(entry=>entry.family===code))return brandByKey('b.g.reich')?.id||masterBrand()?.id;
     return '';
@@ -405,6 +406,7 @@
     const modelInput=row.querySelector('.item-model'),descInput=row.querySelector('.item-description');if(!modelInput||!descInput)return;
     const source=sourceOfRow(row),pump=pumpDataOfRow(row),family=baseFamily(sourceFamily(source,row)||pump.keysuite_product_family||row.dataset.v391Family||'');
     if(!family||family==='MANUAL'||family==='ASSEMBLY')return;
+    if(brand.brand_key==='dp'&&window.KeySuiteDP?.isFamily(family))return;
 
     if(row.dataset.restoredQuotationItem==='true'){
       if(['KV','CR'].includes(family)&&row.dataset.modelManuallyEdited!=='true'){
@@ -738,6 +740,12 @@
   function renderBrands(){const body=$('v391BrandRows');if(!body)return;body.innerHTML='';state.brands.slice().sort((a,b)=>String(a.brand_name).localeCompare(String(b.brand_name))).forEach(b=>addBrandRow(b));renderMappings();renderBrandLogoPanel();}
   function addBrandRow(b={}){
     const body=$('v391BrandRows');if(!body)return;const tr=document.createElement('tr');tr.dataset.brandId=b.id||'';tr.innerHTML=`<td><input class="v391-brand-name" value="${esc(b.brand_name||'')}"></td><td><input class="v391-brand-code" value="${esc(b.brand_code||'')}"></td><td><select class="v391-brand-type"><option value="master" ${b.brand_type==='master'?'selected':''}>Master</option><option value="oem" ${b.brand_type!=='master'?'selected':''}>OEM / Selling</option></select></td><td><input class="v391-brand-origin" value="${esc(b.country_of_origin||'')}" placeholder="e.g. China"></td><td><select class="v391-brand-template">${templateOptions(b.quotation_template_id||'')}</select></td><td><input class="v391-brand-active" type="checkbox" ${b.active!==false?'checked':''}></td><td><div style="display:flex;gap:6px"><button class="btn v391-save-brand">Save</button><button class="btn secondary v391-delete-brand">Delete</button></div></td>`;body.appendChild(tr);
+    if(b.brand_key==='dp'){
+      const type=tr.querySelector('.v391-brand-type');
+      type.options[type.selectedIndex].textContent='Independent';
+      type.disabled=true;
+      for(const label of ['.v391-brand-name','.v391-brand-code','.v391-delete-brand'])tr.querySelector(label).disabled=true;
+    }
     tr.querySelector('.v391-save-brand').onclick=()=>saveBrandRow(tr);tr.querySelector('.v391-delete-brand').onclick=()=>deleteBrandRow(tr); if(!canManagePrice())tr.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);
   }
   async function optimizeLogo(file){
@@ -786,7 +794,7 @@
   function setMappingSort(key){if(state.mappingSort.key===key)state.mappingSort.dir*=-1;else state.mappingSort={key,dir:1};renderMappings()}
   function renderMappingSortHeaders(){document.querySelectorAll('[data-map-sort]').forEach(b=>{const active=b.dataset.mapSort===state.mappingSort.key,label=b.dataset.mapSort==='brand'?'Brand':b.dataset.mapSort==='family'?'Price Group':'Brand Series';b.classList.toggle('active',active);b.textContent=label+(active?(state.mappingSort.dir>0?' ↑':' ↓'):'')})}
   function renderMappings(){const body=$('v391MappingRows'),filter=$('v391MappingFilter');if(!body||!filter)return;body.innerHTML='';const choices=new Map();state.mappings.forEach(m=>{const id=String(m.brand_id||''),name=byBrandId(id)?.brand_name||'Unassigned';choices.set(id||'unassigned',name)});filter.innerHTML='<option value="all">All Brands</option>'+[...choices].sort((a,b)=>a[1].localeCompare(b[1])).map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('');if(state.mappingBrandFilter!=='all'&&!choices.has(state.mappingBrandFilter))state.mappingBrandFilter='all';filter.value=state.mappingBrandFilter;const {key,dir}=state.mappingSort;state.mappings.filter(m=>state.mappingBrandFilter==='all'||String(m.brand_id||'unassigned')===state.mappingBrandFilter).sort((a,b)=>mappingSortValue(a,key).localeCompare(mappingSortValue(b,key),undefined,{numeric:true,sensitivity:'base'})*dir||String(a.master_series||'').localeCompare(String(b.master_series||''),undefined,{numeric:true})).forEach(m=>addMappingRow(m));renderMappingSortHeaders();}
-  function brandOptions(selected=''){return commercialBrands().map(b=>`<option value="${esc(b.id)}" ${String(b.id)===String(selected)?'selected':''}>${esc(b.brand_name)}</option>`).join('')}
+  function brandOptions(selected=''){return commercialBrands().filter(b=>b.brand_key!=='dp').map(b=>`<option value="${esc(b.id)}" ${String(b.id)===String(selected)?'selected':''}>${esc(b.brand_name)}</option>`).join('')}
   function customerBrandOptions(selected=''){
     const list=customerAssignableBrands(),current=byBrandId(selected);
     let html=list.map(b=>`<option value="${esc(b.id)}" ${String(b.id)===String(selected)?'selected':''}>${esc(b.brand_name)}</option>`).join('');
@@ -800,7 +808,7 @@
   function priceGroupOptions(selected=''){
     const stored=normalizeProductGroup(selected||'');
     const current=stored==='CHC'?'CHC_G2':stored;
-    const options=priceGroupRegistry();
+    const options=priceGroupRegistry().filter(entry=>!window.KeySuiteDP?.isFamily(entry.value));
     if(current&&!options.some(x=>x.value===current))options.push({value:current,label:priceGroupAdminLabel(current)});
     const placeholder=current?'':'<option value="" selected disabled>Select Price Group</option>';
     return placeholder+options.map(x=>`<option value="${esc(x.value)}" ${current===x.value?'selected':''}>${esc(x.label)}</option>`).join('');
@@ -939,6 +947,12 @@
       {label:'SO',family:'SO',page:'productSo'},
       {label:'Motor',family:'MOTOR',page:'productMotor'}
     ],
+    'dp':[
+      {label:'DPV A',family:'DPV_A',productGroup:'DPV_A',page:'productDpva'},
+      {label:'DPV B',family:'DPV_B',productGroup:'DPV_B',page:'productDpvb'},
+      {label:'DPHM',family:'DPHM',productGroup:'DPHM',page:'productDphm'},
+      {label:'DRV',family:'DRV',productGroup:'DRV',page:'productDrv'}
+    ],
     'keylargo':[{label:'Baseplate',family:'BASEPLATE',page:'productBaseplate'},{label:'Coupling',family:'COUPLING',page:'productCoupling'},{label:'KeyPLC Panel',family:'KEYPLC',page:'productKeyplc'},{label:'Manifold',family:'MANIFOLD',page:'productManifold'}]
   };
   const productChcGeneration=()=>window.KeySuiteProduct?.getChcGeneration?.()||(()=>{try{return sessionStorage.getItem('keysuite-v41412-product-chc-generation')==='G1'?'G1':'G2'}catch(_){return 'G2'}})();
@@ -957,7 +971,7 @@
       // Engineering family / Price Group remains the routing source of truth.
       const savedLabel=isMasterBrand(brand)?f.label:brandSeriesFor(brand,group);
       return {...f,label:String(savedLabel||f.label||productGroupLabel(group)).trim()};
-    }).sort((a,b)=>a.label.localeCompare(b.label,'en',{numeric:true}));
+    }).sort((a,b)=>key==='dp'?built.findIndex(f=>f.family===a.family)-built.findIndex(f=>f.family===b.family):a.label.localeCompare(b.label,'en',{numeric:true}));
     // Price Group is now the commercial identity; base family only controls
     // which Product engine/page is used.
     const groups=new Set();state.mappings.filter(m=>m.active!==false&&String(m.brand_id)===String(brand.id)).forEach(m=>groups.add(normalizeProductGroup(m.master_family)));
@@ -1015,7 +1029,11 @@
       masterHost.className='v391-direct-brand-root v391-bgreich-root';
       masterHost.innerHTML='<summary>B.G.Reich</summary><div class="v391-bgreich-list"></div>';
       if(allowed.some(item=>isMasterBrand(item.brand)))host.appendChild(masterHost);
-      catalogueSeriesOrder(allowed).forEach(item=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';const peers=allowed.filter(x=>String(x.brand?.id)===String(item.brand?.id));btn.textContent=visibleFamilyLabel(item,peers);btn.dataset.brandId=item.brand.id;btn.dataset.family=item.family;btn.dataset.page=item.page;if(item.generation)btn.dataset.generation=item.generation;const genOk=!item.generation||productChcGeneration()===item.generation;if(String(state.selectedBrandId)===String(item.brand.id)&&String(state.selectedFamily)===item.family&&genOk)btn.classList.add('active');btn.onclick=()=>{if(!setSelectedBrand(item.brand.id,item.family,item.page,item.productGroup||item.family))return;if(item.generation)activateChcGeneration(item.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(item.page);postBrandContext(item.page);decorateProductDisplaySoon()};(isMasterBrand(item.brand)?masterHost.lastElementChild:host).appendChild(btn)});
+      const dpHost=document.createElement('details');
+      dpHost.className='v391-direct-brand-root v391-dp-root';
+      dpHost.innerHTML='<summary>DP</summary><div></div>';
+      if(allowed.some(item=>item.brand.brand_key==='dp'))host.appendChild(dpHost);
+      catalogueSeriesOrder(allowed).forEach(item=>{const btn=document.createElement('button');btn.type='button';btn.className='v391-family-btn';const peers=allowed.filter(x=>String(x.brand?.id)===String(item.brand?.id));btn.textContent=visibleFamilyLabel(item,peers);btn.dataset.brandId=item.brand.id;btn.dataset.family=item.family;btn.dataset.page=item.page;if(item.generation)btn.dataset.generation=item.generation;const genOk=!item.generation||productChcGeneration()===item.generation;if(String(state.selectedBrandId)===String(item.brand.id)&&String(state.selectedFamily)===item.family&&genOk)btn.classList.add('active');btn.onclick=()=>{if(!setSelectedBrand(item.brand.id,item.family,item.page,item.productGroup||item.family))return;if(item.generation)activateChcGeneration(item.generation);document.querySelectorAll('.v391-family-btn').forEach(x=>x.classList.remove('active'));btn.classList.add('active');window.KeySuiteApp?.showPage?.(item.page);postBrandContext(item.page);decorateProductDisplaySoon()};(isMasterBrand(item.brand)?masterHost.lastElementChild:item.brand.brand_key==='dp'?dpHost.lastElementChild:host).appendChild(btn)});
       return;
     }
     // V4.04.21 Product hierarchy: Keylargo, B.G.Reich and TESK are first-class top-level groups.
@@ -1039,7 +1057,15 @@
       gwsTank.onclick=()=>{state.selectedBrandId=GWS_SCOPE_ID;state.selectedFamily='GWS';state.selectedProductGroup='GWS';document.querySelectorAll('.v391-family-btn,.v391-direct-product-btn').forEach(x=>x.classList.remove('active'));gwsTank.classList.add('active');window.KeySuiteApp?.showPage?.('productGws');};
       gwsHost.appendChild(gwsTank);
     }
-    const otherBrands=navBrands.filter(b=>{const k=String(b.brand_key||'').toLowerCase(),n=String(b.brand_name||'').toLowerCase();return k!=='b.g.reich'&&n!=='b.g.reich'&&k!=='tesk'&&n!=='tesk'});
+    const dp=navBrands.find(b=>b.brand_key==='dp');
+    if(dp){
+      const dpRoot=document.createElement('details');
+      dpRoot.className='v391-direct-brand-root v391-dp-root';
+      dpRoot.innerHTML='<summary>DP</summary><div></div>';
+      tree.querySelector('.v391-brand-root').before(dpRoot);
+      addFamilyButtons(dpRoot.lastElementChild,dp,brandFamilies(dp));
+    }
+    const otherBrands=navBrands.filter(b=>{const k=String(b.brand_key||'').toLowerCase(),n=String(b.brand_name||'').toLowerCase();return k!=='b.g.reich'&&n!=='b.g.reich'&&k!=='tesk'&&n!=='tesk'&&k!=='dp'});
     if(!navBrands.length){
       brandHost.innerHTML=`<div class="v39444-brand-recovery"><div><b>${state.loading?'Loading Brand data…':'Brand data unavailable'}</b></div><div class="muted">${esc(state.coreError||'Brand data has not loaded yet.')}</div><button class="btn secondary" type="button" id="v39444RetryBrands">Retry</button></div>`;
       $('v39444RetryBrands')?.addEventListener('click',()=>loadData({force:true}));

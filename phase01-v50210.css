@@ -49,7 +49,7 @@
   margin: 0 !important;
   border-radius: 8px !important;
   grid-row: 1 !important;
-  font-size: clamp(11px, 1vw, 14px);
+  font-size: clamp(11px, 1vw, 14px) !important;
   white-space: nowrap;
 }
 .page .product-action-slots > .phase-stock-badge {grid-column: 1 !important;}
@@ -58,6 +58,29 @@
 .page .product-action-slots > button[data-product-action-slot="assembly"] {grid-column: 4 !important;}
 .page .product-action-slots > button[data-product-action-slot="quote"] {grid-column: 5 !important;}
 .page .product-action-slots > button:is([hidden],[data-product-action-slot="unavailable"]) {display: none !important;}
+.page .product-action-slots > button {font-weight: 400 !important;}
+.page .product-action-slots > button[data-product-action-slot="curve"]:disabled {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+.dp-table-scroll {overflow-x: auto;}
+.dp-product .dp-model-heading,
+.dp-product .dp-model-row:has(> .product-action-slots) {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 1.2fr) minmax(8.5rem, .8fr) minmax(8.5rem, .8fr) minmax(330px, 500px);
+  gap: 12px;
+  min-width: 790px;
+  align-items: center;
+}
+.dp-model-heading {padding: 8px 12px; font-weight: 600;}
+.dp-product .dp-model-row {padding-inline: 12px;}
+.dp-product .dp-model-row > * {white-space: nowrap;}
+.dp-product .dp-model-row h3 {margin: 0;}
+@media(max-width: 620px){
+  .app:has(.dp-product.active) {grid-template-columns: minmax(0,1fr);}
+  .app:has(.dp-product.active) > aside {min-width: 0;}
+}
 .page .product-model-row.selected-component-row {
   grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
 }
@@ -80,7 +103,7 @@
   .selected-component-details {grid-template-columns: minmax(0, 1fr);}
 }
 @media(max-width: 840px){
-  .page .product-model-row:has(> .product-action-slots) {grid-template-columns: minmax(0, 1fr);}
+  .page:not(.dp-product) .product-model-row:has(> .product-action-slots) {grid-template-columns: minmax(0, 1fr);}
   .page .product-action-slots {gap: 5px !important;}
 }
 .quote-item .quote-item-head:has(.phase-stock-badge) {

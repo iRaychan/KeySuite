@@ -1742,7 +1742,7 @@
   }
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
-  const needsCatalogue=family=>family==='GWS'||window.KeyStockPhaseDisplay.isPhaseFamily(family);
+  const needsCatalogue=family=>family==='GWS'||window.KeySuiteDP?.isFamily(family)||window.KeyStockPhaseDisplay.isPhaseFamily(family);
   const isBfiStock=model=>['BFI','BFIN'].includes(model.family);
   const bfiPhase=code=>window.KeyStockPhaseDisplay.configuration(code)?.phase||'';
   function bfiPhaseModels(model){
@@ -1751,8 +1751,16 @@
       return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
-  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS'].includes(family);
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','DPV_A','DPV_B','DPHM','DRV'].includes(family);
   function skuPricelistConfigurations(family,members){
+    if(window.KeySuiteDP?.isFamily(family)){
+      const options=new Map();
+      for(const model of members)for(const choice of model.choices||[]){
+        if(!options.has(choice.code))options.set(choice.code,{id:choice.code,label:choice.label,exactDp:true,models:[]});
+        options.get(choice.code).models.push(model);
+      }
+      return options;
+    }
     if(family==='GWS'){
       const models=members.filter(model=>model.choices?.some(choice=>choice.code==='SKU'));
       return new Map([['SKU',{id:'SKU',label:'Exact GWS SKU',models}]]);
@@ -1778,13 +1786,13 @@
   }
   function skuPricelistDetails(option,members){
     if(!option)return '<p>No Pricelist configurations for this series.</p>';
-    const specification=option.id==='SKU'?'The catalogue SKU determines the tank series, pressure rating and Pricelist Link.':
+    const specification=option.exactDp?'The model has a predefined material and electrical configuration.':option.id==='SKU'?'The catalogue SKU determines the tank series, pressure rating and Pricelist Link.':
       `Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}`;
     return `<h3>${esc(option.label)}</h3><p><strong>Mapped</strong> · Valid for ${option.models.length} of ${members.length} catalogue SKUs.</p>
       <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
       <h4>Automatic mapping</h4><div class="stock-link-record"><strong>Mapped</strong>
       <p>${specification}</p></div>
-      ${option.id==='SKU'||option.id==='BFI-A:1Ph'?'':'<p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>'}`;
+      ${option.exactDp||option.id==='SKU'||option.id==='BFI-A:1Ph'?'':'<p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>'}`;
   }
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);

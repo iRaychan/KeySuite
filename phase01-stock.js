@@ -5,6 +5,7 @@
     productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
     productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',
+    productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
     productBaseplate:'BASEPLATE',productManifold:'MANIFOLD',productKeyplc:'KEYPLC'
   };
@@ -104,7 +105,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(['BSI','BHI','BRH','BFI-A'].includes(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
+    if(['BSI','BHI','BRH','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
@@ -213,7 +214,7 @@
     const candidates=rows.filter(row=>row.family===family);
     const exactKey=productId&&(String(productId).startsWith(family+':')?productId:family+':'+productId);
     const byId=candidates.filter(row=>row.key===exactKey);
-    const models=byId.length||family==='BFI-A'?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
+    const models=byId.length||family==='BFI-A'||window.KeySuiteDP?.isFamily(family)?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
     if(models.length!==1)return null;
     let configurations=models[0].configurations||[];
     if(family==='BRH'&&byId.length===1&&variant==='BRH:1Ph'&&!configurationId&&!configurations.length)return 0;
@@ -223,7 +224,7 @@
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
-        if(['BSI','BHI','BRH','BFI-A'].includes(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
+        if(['BSI','BHI','BRH','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
       const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
       // A caller with no selection for a tracked dimension cannot choose between

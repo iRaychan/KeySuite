@@ -124,6 +124,9 @@
     return (Array.isArray(entries)?entries:[]).filter(entry=>isBrandSeriesAllowed(entry?.brand?.id??entry?.brandId,entry?.productGroup||entry?.family));
   }
   function canOpenPage(id){
+    const dpPage={productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV'}[id];
+    if(dpPage)return can('use_product')&&window.KeySuiteDP?.allowed(dpPage)===true;
+    if(id==='dpPriceList')return can('manage_price_list')&&['DPV_A','DPV_B','DPHM','DRV'].some(family=>window.KeySuiteDP?.allowed(family));
     if(id==='bfiaPriceList')return can('manage_price_list')&&allowedFamilies().includes('BFI-A');
     if(Object.prototype.hasOwnProperty.call(SELECTOR_PAGE_FAMILY,id)){
       const bridge=window.__KEYSUITE_QUICK_SELECTION_OPENING__,family=SELECTOR_PAGE_FAMILY[id],quickBridge=can('use_quick_selection')&&bridge&&Number(bridge.expires||0)>=Date.now()&&upper(bridge.family)===family;
@@ -180,6 +183,7 @@
       document.documentElement.classList.toggle('keysuite-brand-series-locked',brandSeriesLocked());
       setDisplay('.v3964-customer-pref',can('edit_customers'));
       setDisplay('[data-assembly-open]',can('create_quotations'));
+      setDisplay('[data-go="dpPriceList"]',canOpenPage('dpPriceList'));
       setDisplay('nav button[data-page="keyAiSettings"]',can('keyai_access'),'block');
       const recentAllowed=can('view_quotations');const recentButton=document.getElementById('dashboardRecentQuotesButton');if(recentButton)recentButton.style.display=recentAllowed?'':'none';const recentDialog=document.getElementById('recentQuotesDialog');if(recentDialog&&!recentAllowed&&recentDialog.open)recentDialog.close();
       const active=document.querySelector('.page.active');if(active&&!canOpenPage(active.id))window.KeySuiteApp?.showPage?.('dashboard');

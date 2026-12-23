@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.21</title>
-  <script src="release-version.js?v=50221"></script>
+  <title>KeySuite V5.02.22</title>
+  <script src="release-version.js?v=50222"></script>
   <script src="velocity-envelope.js?v=50203"></script>
   <link rel="manifest" href="manifest.json">
   <style>
@@ -720,12 +720,12 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <link rel="stylesheet" href="release-v50089.css?v=50099">
 <style id="v50116-assembly-spacing">.assembly-item-option.engine-tank-option{margin-bottom:12px!important}.assembly-description-preview{font-weight:400;tab-size:4}</style>
 <link rel="stylesheet" href="phase002-v50116.css?v=50209">
-<link rel="stylesheet" href="phase01-v50210.css?v=50215-p02">
+<link rel="stylesheet" href="phase01-v50210.css?v=50222">
 </head>
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.21</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.22</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -741,7 +741,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.21</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.22</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -767,7 +767,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.21</div>
+    <div class="suite-version">KeySuite V5.02.22</div>
   </aside>
 
   <main>
@@ -956,7 +956,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
     <section id="selectorEs" class="page">
       <button id="quickSelectionReturnEs" class="btn secondary quick-selection-return" type="button" hidden title="Return to Quick Selection" aria-label="Return to Quick Selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5"></path><path d="M4 12h10a6 6 0 0 1 6 6"></path></svg></button>
       <div class="product-curve-selector-head">Selector · ES</div>
-      <iframe id="selectorEsFrame" src="about:blank" data-src="selector-es/index.html?v=50221" title="KeyES End Suction Selector V1.7"></iframe>
+      <iframe id="selectorEsFrame" src="about:blank" data-src="selector-es/index.html?v=50222" title="KeyES End Suction Selector V1.7"></iframe>
     </section>
 
     <section id="selectorCr" class="page">
@@ -1080,6 +1080,54 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
         <div class="card"><h2>BSI Models</h2><div id="bsiCount" class="muted"></div><div id="bsiProductGrid" class="product-model-grid"></div></div></div>
     </section>
 
+    <section id="productDpva" class="page dp-product">
+      <h1>Product · DP · DPV A</h1>
+      <div class="card">
+        <label>Model Search<input type="search" placeholder="Search DPV A models"></label>
+        <p class="dp-status" role="status"></p>
+        <p class="dp-count muted"></p>
+        <div class="dp-table-scroll" tabindex="0" aria-label="DPV A models">
+          <div class="dp-model-heading"><span>Model</span><span>kW / HP</span><span>Connection Size</span><span>Actions</span></div>
+          <div class="dp-models"></div>
+        </div>
+      </div>
+    </section>
+    <section id="productDpvb" class="page dp-product">
+      <h1>Product · DP · DPV B</h1>
+      <div class="card">
+        <label>Model Search<input type="search" placeholder="Search DPV B models"></label>
+        <p class="dp-status" role="status"></p>
+        <p class="dp-count muted"></p>
+        <div class="dp-table-scroll" tabindex="0" aria-label="DPV B models">
+          <div class="dp-model-heading"><span>Model</span><span>kW / HP</span><span>Connection Size</span><span>Actions</span></div>
+          <div class="dp-models"></div>
+        </div>
+      </div>
+    </section>
+    <section id="productDphm" class="page dp-product">
+      <h1>Product · DP · DPHM</h1>
+      <div class="card">
+        <label>Model Search<input type="search" placeholder="Search DPHM models"></label>
+        <p class="dp-status" role="status"></p>
+        <p class="dp-count muted"></p>
+        <div class="dp-table-scroll" tabindex="0" aria-label="DPHM models">
+          <div class="dp-model-heading"><span>Model</span><span>kW / HP</span><span>Connection Size</span><span>Actions</span></div>
+          <div class="dp-models"></div>
+        </div>
+      </div>
+    </section>
+    <section id="productDrv" class="page dp-product">
+      <h1>Product · DP · DRV</h1>
+      <div class="card">
+        <label>Model Search<input type="search" placeholder="Search DRV models"></label>
+        <p class="dp-status" role="status"></p>
+        <p class="dp-count muted"></p>
+        <div class="dp-table-scroll" tabindex="0" aria-label="DRV models">
+          <div class="dp-model-heading"><span>Model</span><span>kW / HP</span><span>Connection Size</span><span>Actions</span></div>
+          <div class="dp-models"></div>
+        </div>
+      </div>
+    </section>
     <section id="productBfia" class="page">
       <div class="page-title-row"><h1>Product · BFI-A</h1></div>
       <div class="card product-toolbar bsi-toolbar">
@@ -1250,7 +1298,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <div class="product-layout es-product-layout iso-product-layout"><div class="card"><h2>ISO Series</h2><div id="isoProductSeriesList" class="product-series-list"></div></div><div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="isoProductSeriesTitle" style="margin:0">ISO Models</h2><div id="isoProductCount" class="muted"></div></div></div><div id="isoProducts" class="product-model-grid"></div></div></div>
       <iframe id="productIsoSelectorFrame" src="about:blank" data-src="selector-iso/index.html?product=1&amp;v=50221" title="ISO Product Curve" style="display:none"></iframe>
     </section>
-    <section id="selectorIso" class="page"><h1>ISO Selection</h1><iframe id="selectorIsoFrame" src="about:blank" data-src="selector-iso/index.html?v=50221" title="ISO Selection" style="width:100%;height:2600px;border:0;display:block"></iframe></section>
+    <section id="selectorIso" class="page"><h1>ISO Selection</h1><iframe id="selectorIsoFrame" src="about:blank" data-src="selector-iso/index.html?v=50222" title="ISO Selection" style="width:100%;height:2600px;border:0;display:block"></iframe></section>
     <section id="productSo" class="page">
       <div class="page-title-row"><div><h1>Product · SO</h1><div class="muted">B.G.Reich Semi-Open Pump products.</div></div></div>
       <div class="card es-product-toolbar iso-product-toolbar"><div><label>Material</label><select id="soMaterial"></select></div><div><label>Seal Type</label><select id="soSealType"><option>Mechanical Seal</option><option>Gland Packing</option></select></div><div><label>Seal Material</label><select id="soSeal"><option value="Carbon Ceramic">Carbon Ceramic</option><option value="Silicon Carbide">Silicon Carbide</option><option value="Tungsten">Tungsten</option><option value="Graphite">Graphite</option></select></div><div><label>Elastomer</label><select id="soElastomer"><option>Viton</option><option>EPDM</option><option>NBR</option></select></div></div>
@@ -1305,7 +1353,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       </div>
       <div class="page-title-row" style="margin:16px 0 0"><div><h2 style="margin:0">ES Models</h2></div><div class="price-list-search"><label>Search Model</label><input id="esProductSearch" placeholder="Example: ES 65-32"></div></div>
       <div class="product-layout es-product-layout"><div class="card"><h2>ES Series</h2><div id="esProductSeriesList" class="product-series-list"></div></div><div class="card"><div class="page-title-row" style="margin-bottom:12px"><div><h2 id="esProductSeriesTitle" style="margin:0">ES Models</h2><div id="esProductCount" class="muted"></div></div></div><div id="esProductModelGrid" class="product-model-grid"></div></div></div>
-      <iframe id="productEsSelectorFrame" src="about:blank" data-src="selector-es/index.html?product=1&v=50221" title="ES Product Curve" style="display:none"></iframe>
+      <iframe id="productEsSelectorFrame" src="about:blank" data-src="selector-es/index.html?product=1&v=50222" title="ES Product Curve" style="display:none"></iframe>
     </section>
     <section id="productKeyplc" class="page">
       <div class="page-title-row"><div><h1>Product · KeyPLC Panel</h1><div class="muted">Choose a motor rating and number of pumps, then route the priced control panel to Assembly or Quotation.</div></div></div>
@@ -1795,6 +1843,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
         <button type="button" class="key-module-card" data-go="bfiPriceList">
           <span class="module-icon">BFI</span><h2>BFI / BFIN</h2><p>Maintain separate SS304 and SS316 1 Phase / 3 Phase source prices and rarity by currency.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
+        <button type="button" class="key-module-card" data-go="dpPriceList"><strong>DP Price List</strong></button>
         <button type="button" class="key-module-card" data-go="bfiaPriceList">
           <span class="module-icon">BFI-A</span><h2>BFI-A</h2><p>Maintain single-phase BFI-A prices and rarity.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -2154,6 +2203,19 @@ Where specified, delivery shall be as stated in the respective item descriptions
       </div>
     </section>
 
+    <section id="dpPriceList" class="page">
+      <h1>Price List · DP</h1>
+      <p id="dpPriceStatus" role="status"></p>
+      <div class="card">
+        <div class="page-title-row">
+          <label>Currency<select id="dpCurrency"><option>MYR</option><option>USD</option><option>RMB</option></select></label>
+          <div id="dpRateGroup" hidden><label>Conversion factor to MYR<input id="dpRate" type="number" min="0.000001" step="0.000001"></label>
+            <button class="btn" id="dpSaveRate" type="button">Save factor</button></div>
+          <label>Model Search<input id="dpSearch" type="search" placeholder="Search DP models"></label>
+        </div>
+        <div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>Series</th><th>Source Price</th><th>Rarity</th><th>Save</th></tr></thead><tbody id="dpPriceRows"></tbody></table></div>
+      </div>
+    </section>
     <section id="bfiaPriceList" class="page">
       <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
       <h1>BFI-A Price List</h1>
@@ -2750,10 +2812,10 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50215-p01"></script>
-<script src="v40407-role-authority.js?v=50221"></script>
+<script src="v40407-role-authority.js?v=50222"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
-<script src="assembly.js?v=50213-assembly-nav"></script>
+<script src="assembly.js?v=50222"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -2768,28 +2830,29 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50209"></script>
 <script src="phase01-delivery.js?v=50215-p01"></script>
-<script src="stock-phase-display.js?v=50221"></script>
-<script src="phase01-stock.js?v=50221"></script>
-<script src="app.js?v=50221"></script>
-<script src="catalogue-order-v50120.js?v=50221"></script>
+<script src="stock-phase-display.js?v=50222"></script>
+<script src="phase01-stock.js?v=50222"></script>
+<script src="app.js?v=50222"></script>
+<script src="catalogue-order-v50120.js?v=50222"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50201"></script>
 <script src="selector-es/es-data.js?v=50201-v22"></script>
 <script src="component-prices-v50011.js?v=50201-v22"></script>
 <script src="manual-price-v50011.js?v=50206"></script>
-<script src="product-family-registry-v50047.js?v=50221"></script>
-<script src="pricing.js?v=50221"></script>
+<script src="product-family-registry-v50047.js?v=50222"></script>
+<script src="pricing.js?v=50222"></script>
 <link rel="stylesheet" href="bsi-v50214.css?v=50215-p01">
 <script src="bsi-v50214.js?v=50215-p03-stock"></script>
 <script src="bhi-v50215.js?v=50215-p03-stock"></script>
-<script src="brh-v50219.js?v=50221"></script>
-<script src="bfia-v50221.js?v=50221"></script>
+<script src="brh-v50219.js?v=50222"></script>
+<script src="bfia-v50221.js?v=50222"></script>
+<script src="dp-v50222.js?v=50222"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50221"></script>
+<script src="categories.js?v=50222"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
 <script src="configuration-price-grid.js?v=50201-v22"></script>
-<script src="pricelist.js?v=50221"></script>
+<script src="pricelist.js?v=50222"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
 <script src="kv-pricelist-v50017.js?v=50119"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
@@ -2816,7 +2879,7 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <link rel="stylesheet" href="price-list-tables-v50100.css">
 <script defer src="price-list-tables-v50100.js"></script>
 <script src="bsw-v50027.js?v=50085"></script>
-<script src="manifold.js?v=50119"></script>
+<script src="manifold.js?v=50222"></script>
 <script src="roles.js?v=50215-p01"></script>
 <script src="staff-v50095.js?v=50119"></script>
 <script src="staff-customer-pricing-v50100.js?v=50119"></script>
@@ -2909,8 +2972,8 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="company-settings.js?v=50119"></script>
 <script src="keyai.js?v=50119"></script>
 <script src="keylab.js?v=50119"></script>
-<script src="stock-source-v50088.js?v=50221"></script>
-<script src="auth.js?v=50221"></script>
+<script src="stock-source-v50088.js?v=50222"></script>
+<script src="auth.js?v=50222"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -2954,12 +3017,12 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="v42872-selector-first-open.js?v=50209"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
 <script src="v41200-bootstrap.js?v=50213"></script>
-<link rel="stylesheet" href="v50032-bugfixes.css?v=50221">
+<link rel="stylesheet" href="v50032-bugfixes.css?v=50222">
 <link rel="stylesheet" href="v50033-actions.css?v=50211">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50211">
 <script src="v50051-version-lock.js?v=50071"></script>
 <link rel="stylesheet" href="keystock-v100.css?v=50213-final">
-<script src="keystock-v100.js?v=50221"></script>
+<script src="keystock-v100.js?v=50222"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{
@@ -3105,6 +3168,6 @@ document.addEventListener('click',event=>{
 })();
 </script>
 
-<script src="costing-audit-v50032.js?v=50221"></script>
+<script src="costing-audit-v50032.js?v=50222"></script>
 <script src="bsv-catalogue.js?v=50101"></script><script src="bsw-variants-v50036.js?v=50085"></script><script src="bsw-pricing-v50036.js?v=50119"></script><script src="customer-remarks-v50036.js"></script><script src="product-audit-v50036.js?v=50215-p02"></script></body>
 </html>

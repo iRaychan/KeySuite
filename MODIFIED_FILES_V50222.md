@@ -1,0 +1,40 @@
+# Files changed from the V5.02.21 FULL baseline
+
+No baseline files were removed.
+
+| Status | Path |
+| --- | --- |
+| Added | `ACCEPTANCE_V50222.md` |
+| Added | `BUTTON_STANDARDISATION_V50222.md` |
+| Added | `CHANGELOG_V50222.md` |
+| Added | `DP_RECONCILIATION_V50222.md` |
+| Added | `MODIFIED_FILES_V50222.md` |
+| Added | `README_UPGRADE_V50222.md` |
+| Updated | `RELEASE.json` |
+| Updated | `VERSION.txt` |
+| Updated | `app.js` |
+| Updated | `assembly.js` |
+| Updated | `auth.js` |
+| Updated | `categories.js` |
+| Updated | `costing-audit-v50032.js` |
+| Added | `dp-v50222.js` |
+| Updated | `index.html` |
+| Updated | `keystock-v100.js` |
+| Updated | `manifest.json` |
+| Updated | `manifold.js` |
+| Updated | `phase01-stock.js` |
+| Updated | `phase01-v50210.css` |
+| Updated | `pricing.js` |
+| Updated | `product-family-registry-v50047.js` |
+| Updated | `release-version.js` |
+| Updated | `roles.js` |
+| Updated | `selector-es/index.html` |
+| Updated | `selector-iso/index.html` |
+| Updated | `stock-source-v50088.js` |
+| Added | `supabase/migrations/20261223121050_v50222_dp_and_mapped_stock.sql` |
+| Added | `supabase/rollback_v50222_before_use.sql` |
+| Added | `supabase/verify_v50222.sql` |
+| Updated | `sw.js` |
+| Updated | `v40001-customer-brand-settings.js` |
+| Updated | `v40001-multibrand.js` |
+| Updated | `v40407-role-authority.js` |

@@ -17,7 +17,7 @@
   const customer=bom?.customer, category=customer&&(window.KEYSUITE_SECURE_DATA?.categories||[]).find(row=>String(row.id)===String(customer.pricingCategoryId));
   const recordedMode=['assembly','quotation','individual'].includes(source.pricing_mode)
     ?(source.pricing_mode==='individual'?'quotation':source.pricing_mode):'';
-  if(item.bsiRecordedCost)return {item,source,calc:recordedMode===mode?snapshotCalc(source):{},
+  if(item.bsiRecordedCost||item.recordedAudit&&!bom)return {item,source,calc:recordedMode===mode?snapshotCalc(source):{},
     recordedIncomplete:recordedMode!==mode,qty:Math.max(0,num(item.qty)??1)};
   let found=null;
   const leaf=bom?.calculatedLeaves?.[index];
@@ -26,7 +26,7 @@
   if(bom?.recorded)return {item,source,calc:recordedMode===mode?snapshotCalc(source):{},
     qty:Math.max(0,num(item.qty)??1),recordedIncomplete:recordedMode!==mode};
   if(source.manual_override!==true&&source.product_family&&String(source.product_family).toUpperCase()!=='MANUAL'){
-   try{found=bom?pricing?.repriceAssemblyLeaf?.(item,mode,{customer,category}):pricing?.repriceSource?.(source,mode,{customer,category})}catch(_){}
+   try{found=bom?pricing?.repriceAssemblyLeaf?.(item,mode,{customer,category,auditOnly:true}):pricing?.repriceSource?.(source,mode,{customer,category,auditOnly:true})}catch(_){}
   }
   let calc=found?.calc?.snapshotFallback?{...snapshotCalc(source),...found.calc}:found?.calc||item?.auditCalc||snapshotCalc(source);
   if(source.manual_override===true||(!source.product_family||String(source.product_family).toUpperCase()==='MANUAL')&&bom){
@@ -268,12 +268,16 @@
     const commercial=items.filter(item=>sourceOf(item).product_family||item.productFamily);
     if(commercial.length&&!await window.KeySuiteManualPrice.checkComponents(commercial,customerId))return;
   }
+  if(!input.recordedAudit&&!bom?.recorded)await window.KeySuiteStockCost?.refresh();
   const assembly=items.map((x,i)=>priced(x,'assembly',bom,i)),individual=items.map((x,i)=>priced(x,'quotation',bom,i)),d=ensureDialog(),body=d.querySelector('#costingAuditBody');d.querySelector('h2').textContent=title;
   const sourceValues=entry=>{
     const candidates=entry.recordedIncomplete?[]:entry.calc?.availableCandidates||entry.calc?.candidates||entry.source.available_candidates||[];
     const chosen=entry.calc?.sourceCurrency;
     const candidate=c=>candidates.find(x=>x.currency===c)||(chosen===c&&entry.calc.sourcePrice!=null?entry.calc:null);
-    return CURRENCIES.map(c=>{const x=candidate(c);return {currency:c,amount:num(x?.sourcePrice),ratio:c==='STOCK'?1:num(x?.multiplier),converted:num(x?.baseMyr),selected:chosen===c}});
+    return CURRENCIES.map(c=>{
+      const x=c==='STOCK'&&window.KeySuitePermissions?.can?.('view_stock_cost')!==true?null:candidate(c);
+      return {currency:c,amount:num(x?.sourcePrice),ratio:c==='STOCK'?1:num(x?.multiplier),converted:num(x?.baseMyr),selected:chosen===c&&!!x};
+    });
   };
   const sourceRows=(entry,label='')=>{
     const cells=kind=>sourceValues(entry).map(({currency:c,amount,ratio,converted,selected})=>{
@@ -350,7 +354,7 @@
       const customer=window.KeySuiteApp?.getPricingCustomer?.();
       if(brandId&&check&&!await check(brandId,family,customer?.id)){alert('Your Brand / Series assignment and the selected customer’s Price Preference must both allow '+family+'.');return;}
       if(frameWindow.KeySuiteValidateSelectorDriver&&!frameWindow.KeySuiteValidateSelectorDriver(payload))return;const draft=window.KeySuiteEngine?.preview(payload,item);if(draft)return open(draft,'Selection Costing Audit',window.KeySuiteAssembly.auditBomPricing(draft));}return open(item,'Selection Costing Audit');};doc.querySelectorAll('.keysuite-cost-button').forEach(x=>{if(x!==b)x.remove()})}}}
- function enhance(){if(!localAllowed()){document.querySelectorAll('.keysuite-cost-button:not(#engineCost,[data-bsi-action],[data-bhi-action],[data-brh-action])').forEach(x=>x.remove());document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelectorAll('.keysuite-cost-button').forEach(x=>x.remove())}catch(_){}});return}enhanceDocument();const top=document.querySelector('.assembly-top-actions');if(top&&!top.querySelector('.keysuite-cost-button')){const b=button();b.onclick=()=>{const builder=window.KeySuiteAssembly,draft=builder?.getCurrentDraft?.();open(draft||{},`${draft?.model_item||draft?.model||'System / Assembly'} Costing Audit`,draft?builder.auditBomPricing(draft):null)};top.prepend(b)}document.querySelectorAll('iframe').forEach(frame=>{if(!frame.dataset.ks33CostLoad){frame.dataset.ks33CostLoad='1';frame.addEventListener('load',()=>enhance())}try{if(frame.contentDocument)enhanceDocument(frame.contentDocument,frame.contentWindow)}catch(_){}})}
+ function enhance(){if(!localAllowed()){document.querySelectorAll('.keysuite-cost-button:not(#engineCost,[data-bsi-action],[data-bhi-action],[data-brh-action],[data-dp-action])').forEach(x=>x.remove());document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelectorAll('.keysuite-cost-button').forEach(x=>x.remove())}catch(_){}});return}enhanceDocument();const top=document.querySelector('.assembly-top-actions');if(top&&!top.querySelector('.keysuite-cost-button')){const b=button();b.onclick=()=>{const builder=window.KeySuiteAssembly,draft=builder?.getCurrentDraft?.();open(draft||{},`${draft?.model_item||draft?.model||'System / Assembly'} Costing Audit`,draft?builder.auditBomPricing(draft):null)};top.prepend(b)}document.querySelectorAll('iframe').forEach(frame=>{if(!frame.dataset.ks33CostLoad){frame.dataset.ks33CostLoad='1';frame.addEventListener('load',()=>enhance())}try{if(frame.contentDocument)enhanceDocument(frame.contentDocument,frame.contentWindow)}catch(_){}})}
  function quotePayload(row){
   try{return JSON.parse(row.dataset.quoteItemPayload||'{}')}catch(_){return {}}
  }

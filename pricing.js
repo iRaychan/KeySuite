@@ -77,6 +77,7 @@
     if(code==='BHI'&&window.KeySuiteBHI)return window.KeySuiteBHI.rates();
     if(code==='BRH'&&window.KeySuiteBRH)return window.KeySuiteBRH.rates();
     if(code==='BFI-A')return window.KeySuiteBFIA?.rates()||{MYR:1};
+    if(window.KeySuiteDP?.isFamily(code))return window.KeySuiteDP.rates();
     const rates=book[code]||(code==='CHC_G2'?book.CHC:null)||{};
     return {USD:Number(rates.USD??(code==='HSC'?window.KeySuiteHscData?.usdMultiplier:null)??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
   }
@@ -292,23 +293,26 @@
     const rule=categoryRule(cat,family);
     const sources=new Set(rule.currencies);
     const allCandidates=currencyCandidates(priceBook,options.rarityBook||{},variant,family,options.perCurrencyRarity);
-    if(!allCandidates.length&&!sources.has('STOCK'))return null;
+    if(!allCandidates.length&&!sources.has('STOCK')&&!options.auditOnly)return null;
     const pricingMode=normalizePricingMode(options.pricingMode),requested=String(options.rarity||'').toLowerCase();
     const priceContext=context(options),sellingBrandId=selectedPricingBrand(family,options);
     const pricingBrandId=marginPricingBrand(family,options);
     const configuredRate=window.KeySuiteV391?.customerBrandMargin?.(priceContext.customer?.id,pricingBrandId)??0;
     const brandMarginError='Cannot quote: Brand Margin must be a valid percentage from 0% to below 100%.';
     const fixedMyrCandidate=allCandidates.find(row=>row.currency==='MYR'&&row.sourcePrice>0&&(normalizeRarity(options.rarityBook?.MYR?.[variant])==='fixed'||requested==='fixed'||(row.rarity==='fixed'&&!options.rarityBook?.MYR?.[variant])));
-    if(!fixedMyrCandidate&&brandMarginStage(1,configuredRate)==null)return {family,variant,pricingMode,pricingBrandId,brandMarginError,finalPrice:null};
     const fixedBare=!!fixedMyrCandidate&&usesBarePackageFormula(family)&&(options.bareShaft===true||options.keysuite_bare_shaft===true);
     const stockEnabled=(!fixedMyrCandidate||fixedBare)&&sources.has('STOCK')&&!options.convertedSource;
+    const stockFamily=options.stockFamily==='SO'?'SO':family;
+    const row=options.convertedSource?null:window.KeySuiteStockCost?.lookup(stockFamily,variant,options,pricingBrandId);
+    if(row)allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,
+      rarity:options.stockRarity||resolveModelRarity(priceBook,options.rarityBook,variant)});
+    if(!fixedMyrCandidate&&brandMarginStage(1,configuredRate)==null){
+      return {family,variant,pricingMode,pricingBrandId,brandMarginError,availableCandidates:allCandidates,finalPrice:null};
+    }
     let stockWarning='',stockAvailable=null,stockCheck=null;
     if(stockEnabled){
-      const stockFamily=options.stockFamily==='SO'?'SO':family;
-      const row=window.KeySuiteStockCost?.lookup(stockFamily,variant,options,pricingBrandId);
       stockCheck={family:stockFamily,variant,brandId:pricingBrandId,stockProductId:options.stockProductId,stockModel:options.stockModel,stockVariant:options.stockVariant,stockConfigurationId:options.stockConfigurationId,observed:row?.cost??null};
       if(row){
-        allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,rarity:options.stockRarity||resolveModelRarity(priceBook,options.rarityBook,variant)});
         stockAvailable=Number(row.available);
         if(Number(options.qty??options.quantity??1)>stockAvailable)stockWarning='Insufficient stock. Available quantity: '+row.available;
       }else stockWarning='STOCK unavailable for this exact product and configuration.';
@@ -318,7 +322,8 @@
     const fixedMyr=fixedMyrCandidate;
     const enabled=fixedMyr?[fixedMyr]:allCandidates.filter(row=>sources.has(row.currency)||options.convertedSource===true);
     const chosen=enabled.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
-    if(!chosen)return null;
+    if(!chosen)return options.auditOnly&&allCandidates.length
+      ?{family,variant,pricingMode,availableCandidates:allCandidates,candidates:[],pricingContextMissing:true,finalPrice:null}:null;
     // The Fixed MYR row is selling-price evidence only. Resolve the floor from
     // the same enabled source pool, excluding that row and any other Fixed rows.
     const fixedPackageCost=fixedBare?allCandidates.filter(row=>row!==fixedMyr&&sources.has(row.currency)
@@ -996,7 +1001,7 @@
       ...(config.engineProductId?{fabrication_cost_myr:Number(raw.total),tank_cost_myr:tank??null,incomplete_baseplate_cost:tank==null}:{})}};
   }
 
-  function sourceSnapshot(found){return {...(found.calc.stockCheck?{stock_check:found.calc.stockCheck}:{}),...(found.calc.stockAvailable!=null?{stock_available:found.calc.stockAvailable}:{}),...(found.calc.stockWarning?{stock_warning:found.calc.stockWarning}:{}),fixed_price:!!found.calc.fixedPrice,fixed_addon_myr:found.calc.fixedAddon||0,fixed_addon_label:found.calc.fixedAddonLabel,source_accessory_adjustment:found.calc.sourceAccessoryAdjustment||0,pricing_brand_id:found.calc.pricingBrandId||'',...(found.calc.sellingBrandId?{v391_brand_id:found.calc.sellingBrandId}:{}),brand_margin:found.calc.brandMargin,brand_margin_error:found.calc.brandMarginError,adjusted_base_myr:found.calc.adjustedBase,after_brand_margin_price:found.calc.afterBrand,component_addon_myr:found.calc.componentAddon??null,component_details:found.calc.componentDetails||[],motor_details:found.calc.motorDetails||null,product_family:found.family||found.calc.family||'CHC',product_id:found.product.id,material:found.material,variant:typeof found.variant==='string'?found.variant:found.variant?.material||found.material,rarity:found.calc.rarity,pricing_mode:found.calc.pricingMode||'quotation',customer_id:found.customer?.id||'',category_id:found.category?.id||'',source_currency:found.calc.sourceCurrency,currency_multiplier:found.calc.multiplier,source_price:found.calc.sourcePrice,motor_source_adjustment:found.calc.motorSourceAdjustment||0,base_myr:found.calc.baseMyr,margin:found.calc.margin,normal:found.calc.normal,rare:found.calc.rare,trimming:found.calc.trimming||0,transport:found.calc.transport,commission:found.calc.commission,set_discount:found.calc.setDiscount,final_discount:found.calc.finalDiscount,include_final_discount:found.calc.includeFinalDiscount,include_commission:found.calc.includeCommission,include_set_discount:found.calc.includeSetDiscount,include_fuel_charge:found.calc.includeFuelCharge,margin_price:found.calc.marginPrice,after_normal:found.calc.afterNormal,after_rare:found.calc.afterRare,with_trimming:found.calc.withTrimming,with_transport:found.calc.withTransport,after_commission:found.calc.afterCommission,after_set_discount:found.calc.afterSetDiscount,before_fuel:found.calc.componentBaseBeforeFuel??found.calc.beforeFuel,distance_km:found.calc.distanceKm,fuel_price:found.calc.fuelPrice,fuel_base_price:found.calc.fuelBasePrice,fuel_efficiency:found.calc.fuelEfficiency,return_journey:found.calc.returnJourney,journey_multiplier:found.calc.journeyMultiplier,fuel_charge:found.calc.fuelCharge,unrounded_price:found.calc.unroundedPrice,calculated_price:found.calc.finalPrice,...(found.enclosure?{panel_type:found.enclosure,enclosure_surcharge:Number(found.calc.enclosureSurcharge||0)}:{}),...(found.sourceExtra||{})}}
+  function sourceSnapshot(found){const stock=found.calc.availableCandidates?.find(row=>row.currency==='STOCK');return {available_candidates:stock?found.calc.availableCandidates:null,stock_check:found.calc.stockCheck??null,...(found.calc.stockAvailable!=null?{stock_available:found.calc.stockAvailable}:{}),...(found.calc.stockWarning?{stock_warning:found.calc.stockWarning}:{}),fixed_price:!!found.calc.fixedPrice,fixed_addon_myr:found.calc.fixedAddon||0,fixed_addon_label:found.calc.fixedAddonLabel,source_accessory_adjustment:found.calc.sourceAccessoryAdjustment||0,pricing_brand_id:found.calc.pricingBrandId||'',...(found.calc.sellingBrandId?{v391_brand_id:found.calc.sellingBrandId}:{}),brand_margin:found.calc.brandMargin,brand_margin_error:found.calc.brandMarginError,adjusted_base_myr:found.calc.adjustedBase,after_brand_margin_price:found.calc.afterBrand,component_addon_myr:found.calc.componentAddon??null,component_details:found.calc.componentDetails||[],motor_details:found.calc.motorDetails||null,product_family:found.family||found.calc.family||'CHC',product_id:found.product.id,material:found.material,variant:typeof found.variant==='string'?found.variant:found.variant?.material||found.material,rarity:found.calc.rarity,pricing_mode:found.calc.pricingMode||'quotation',customer_id:found.customer?.id||'',category_id:found.category?.id||'',source_currency:found.calc.sourceCurrency,currency_multiplier:found.calc.multiplier,source_price:found.calc.sourcePrice,motor_source_adjustment:found.calc.motorSourceAdjustment||0,base_myr:found.calc.baseMyr,margin:found.calc.margin,normal:found.calc.normal,rare:found.calc.rare,trimming:found.calc.trimming||0,transport:found.calc.transport,commission:found.calc.commission,set_discount:found.calc.setDiscount,final_discount:found.calc.finalDiscount,include_final_discount:found.calc.includeFinalDiscount,include_commission:found.calc.includeCommission,include_set_discount:found.calc.includeSetDiscount,include_fuel_charge:found.calc.includeFuelCharge,margin_price:found.calc.marginPrice,after_normal:found.calc.afterNormal,after_rare:found.calc.afterRare,with_trimming:found.calc.withTrimming,with_transport:found.calc.withTransport,after_commission:found.calc.afterCommission,after_set_discount:found.calc.afterSetDiscount,before_fuel:found.calc.componentBaseBeforeFuel??found.calc.beforeFuel,distance_km:found.calc.distanceKm,fuel_price:found.calc.fuelPrice,fuel_base_price:found.calc.fuelBasePrice,fuel_efficiency:found.calc.fuelEfficiency,return_journey:found.calc.returnJourney,journey_multiplier:found.calc.journeyMultiplier,fuel_charge:found.calc.fuelCharge,unrounded_price:found.calc.unroundedPrice,calculated_price:found.calc.finalPrice,...(found.enclosure?{panel_type:found.enclosure,enclosure_surcharge:Number(found.calc.enclosureSurcharge||0)}:{}),...(found.sourceExtra||{})}}
   function assemblySellingBrand(brand,group){
     if(!brand?.id)return {};
     return {v391_brand_id:brand.id,v391_brand_name:brand.name||'',
@@ -1032,6 +1037,7 @@
     if(family==='BHI')return window.KeySuiteBHI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BRH')return window.KeySuiteBRH?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
     if(family==='BFI-A')return window.KeySuiteBFIA?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode});
+    if(window.KeySuiteDP?.isFamily(family))return window.KeySuiteDP.findPrice(source.product_id,{...options,customer,category:cat,pricingMode});
     if(family==='BFI')return findBfiPrice(source.product_id||source.model,source.motor_phase||source.variant||'3Ph',{...options,customer,category:cat,pricingMode,material:source.pump_material||source.material_variant||source.material,bareShaft:source.bare_shaft===true,motor_hp:source.motor_hp?Number(source.motor_hp):undefined,pole:Number(source.motor_pole||2),motor_efficiency_class:source.selected_motor_efficiency_class||source.default_motor_efficiency_class});
     if(family==='GWS')return findGwsPrice(source.product_id||source.model,null,{...options,customer,category:cat,pricingMode});
     if(family==='ES')return findEsPrice(source.product_id,source.variant||source.material,{...options,customer,category:cat,pricingMode,sealType:source.seal_type,seal:source.seal_material,elastomer:source.elastomer});
@@ -1121,10 +1127,11 @@
     }
     return {...fixedFields,family,brandMargin,pricingBrandId,baseMyr:Number.isFinite(base)?Number(source.base_myr):null,adjustedBase:Number.isFinite(base)?base:null,afterBrand,variant:source.variant||source.material||'',rarity:normalizeRarity(source.rarity),pricingMode,fixedPrice:false,transport:Number(source.transport||0),commission:factors.commission,setDiscount:factors.setDiscount,finalDiscount:factors.finalDiscount,includeCommission:factors.includeCommission,includeSetDiscount:factors.includeSetDiscount,includeFinalDiscount:factors.includeFinalDiscount,includeFuelCharge:factors.includeFuelCharge,beforeFuel,distanceKm:priceContext.distanceKm,fuelPrice:priceContext.fuelPrice,fuelBasePrice:priceContext.fuelBasePrice,fuelEfficiency:priceContext.fuelEfficiency,returnJourney:priceContext.returnJourney,journeyMultiplier,fuelCharge,unroundedPrice,finalPrice:roundUp10(unroundedPrice)+fixedAddon,snapshotFallback:true};
   }
-  function repriceAssemblyLeaf(item,mode,{customer,category}){
+  function repriceAssemblyLeaf(item,mode,{customer,category,auditOnly=false}){
     const source=componentPricingSource(item);
-    const found=repriceSource(source,mode,{customer,category,qty:item.qty});
+    const found=repriceSource(source,mode,{customer,category,qty:item.qty,auditOnly});
     if(found)return found;
+    if(window.KeySuiteDP?.isFamily(source.product_family))return null;
     if(source.motor_replacement?.approvedBareFormula)return null;
     if(categoryRule(category,source.product_family).currencies.includes('STOCK')&&source.manual_override!==true)return null;
     const calc=customer&&category&&calculationFromSnapshot(item,source,category,customer,mode);

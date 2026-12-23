@@ -71,8 +71,11 @@ function normalize(input){
  const storedPrice=original.quote_unit_price??meta?.unitPrice;d.quote_unit_price=storedPrice==null?null:Math.max(0,Number(storedPrice)||0);const parsedCapacity=parseCapacityDescription(original.description||'');d.capacity_value=String(original.capacity_value??meta?.capacityValue??parsedCapacity?.capacity_value??'');d.capacity_unit=normalizeCapacityUnit(original.capacity_unit??meta?.capacityUnit??parsedCapacity?.capacity_unit);d.head_value=String(original.head_value??meta?.headValue??parsedCapacity?.head_value??'');d.head_unit=normalizeHeadUnit(original.head_unit??meta?.headUnit??parsedCapacity?.head_unit);
  d.display_capacity=!!(original.display_capacity??meta?.displayCapacity??parsedCapacity?.display_capacity??(window.KeySuiteCommercialDuty.valid(d.capacity_value)&&window.KeySuiteCommercialDuty.valid(d.head_value)));d.quote_session_id=original.quote_session_id||`legacy:${d.id}`;return d
 }
-function localLoad(){try{return (JSON.parse(localStorage.getItem(key())||'[]')||[]).map(normalize)}catch(_){return []}}
-function localSave(){localStorage.setItem(key(),JSON.stringify(drafts))}
+function localLoad(){try{
+ const stored=JSON.parse(localStorage.getItem(key())||'[]')||[];
+ return (window.KeySuiteStockCost?.withoutStockEvidence(stored)||stored).map(normalize);
+}catch(_){return []}}
+function localSave(){localStorage.setItem(key(),JSON.stringify(window.KeySuiteStockCost?.withoutStockEvidence(drafts)||drafts))}
 function componentDisplayedTotal(d=current){return (d?.items||[]).reduce((n,x)=>n+Number(x.qty||0)*Number(x.unitPrice||0),0)}
 function consolidatedPricing(d=current,mode='assembly'){
  const active=window.KeySuiteApp?.getPricingCustomer?.();
@@ -670,7 +673,26 @@ function engineAssemblyProblem(d){
  const items=d.items||[];
  return check(items)||items.map(item=>check(item.pumpsetData?.bom||[])).find(Boolean)||'';
 }
-function syncAutomaticComponents(d=current){const manual=d?.description_manual?d.description:null;const before=bomDescriptionState(d);syncCouplingItems(d);syncAutomaticBaseplate(d);syncAutomaticControlPanel(d);syncAutomaticManifold(d);syncAutomaticTank(d);syncQuoteUnitPrice(d);if(manual!=null)d.description=manual;return before!==bomDescriptionState(d)}
+function syncAutomaticComponents(d=current){
+ const manual=d?.description_manual?d.description:null,before=bomDescriptionState(d);
+ const dpSystem=d?.assembly_type==='system'&&expandedAssemblyItems(d).some(item=>
+   window.KeySuiteDP?.isFamily(sourceObject(item).product_family||item.productFamily));
+ syncCouplingItems(d);
+ syncAutomaticBaseplate(d);
+ if(dpSystem){
+   // The workbook establishes commercial pump specifications only.
+   removeAutoPanel(d);
+   removeAutoComponent(d,'manifold');
+   removeAutoComponent(d,'tank');
+ }else{
+   syncAutomaticControlPanel(d);
+   syncAutomaticManifold(d);
+   syncAutomaticTank(d);
+ }
+ syncQuoteUnitPrice(d);
+ if(manual!=null)d.description=manual;
+ return before!==bomDescriptionState(d);
+}
 function updateKeyplcItem(item,enclosure,productId=null){
  if(!item?.keyplcData)return;
  const previous=item.description||'',data=item.keyplcData,qty=Math.max(1,Number(data.pumpQty)||1);data.enclosure=normalizePanelType(enclosure);
