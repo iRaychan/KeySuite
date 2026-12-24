@@ -23,7 +23,7 @@ function quote(p,conditions){
  else message('The quotation item could not be added.',true);
 }
 function cost(p){
- const api=window.KeySuitePricing,found=api?.findGPrice?.(p.id),source=found?api.sourceSnapshot(found):{product_family:'G',product_id:p.id,model:p.model,variant:p.phase==='1Ph'?'M':'T'};
+ const api=window.KeySuitePricing,found=api?.findGPrice?.(p.id,{auditOnly:true}),source=found?api.sourceSnapshot(found):{product_family:'G',product_id:p.id,model:p.model,variant:p.phase==='1Ph'?'M':'T'};
  window.KeySuiteCostingAudit?.open?.({model:p.model,description:description(p),qty:1,productFamily:'G',pricingSource:source,unitPrice:found?.calc?.finalPrice},p.model+' Costing Audit');
 }
 async function assembly(p,conditions){
@@ -58,7 +58,7 @@ function renderProduct(){
   row.innerHTML=`<div><h3>${esc(p.model)}</h3><div class="muted">${esc(p.kw)} kW / ${esc(p.hp)} HP · ${esc(p.phase)} · ${esc(p.inlet)} × ${esc(p.outlet)}</div></div>
    <div class="product-model-actions g-product-actions">
     <button type="button" class="btn keysuite-cost-button product-action-button" data-g-cost>Cost</button>
-    <div class="g-curve-slot">${hasCurve(p)?'<button type="button" class="btn secondary product-action-button" data-g-curve>Curve</button>':''}</div>
+    ${hasCurve(p)?'<button type="button" class="btn secondary product-action-button" data-product-action-slot="curve" data-g-curve>Curve</button>':''}
     <button type="button" class="btn action-assembly product-action-button" data-g-assembly>Assembly</button>
     <button type="button" class="btn action-quote product-action-button" data-g-quote>Quote</button>
    </div>`;

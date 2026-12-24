@@ -60,9 +60,29 @@
 .page .product-action-slots > button:is([hidden],[data-product-action-slot="unavailable"]) {display: none !important;}
 .page .product-action-slots > button {font-weight: 400 !important;}
 .page .product-action-slots > button[data-product-action-slot="curve"]:disabled {
-  background: #e2e8f0 !important;
-  border-color: #cbd5e1 !important;
-  color: #64748b !important;
+  display: none !important;
+}
+.page .product-action-slots > button[data-product-action-slot] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font-family: inherit !important;
+  line-height: 1 !important;
+  text-align: center;
+}
+#startAssignedCategory {
+  background: #dbeafe;
+  color: #1e40af;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.start-customer-picker:has(#startAssignedCategory:not([hidden])) {
+  grid-template-rows: 20px 44px auto;
+}
+#costingAuditBody .cost-audit-table .cost-stock-available {
+  background: #dbeafe;
+  color: #1e40af;
 }
 .dp-table-scroll {overflow-x: auto;}
 .dp-product .dp-model-heading,

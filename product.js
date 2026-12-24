@@ -198,13 +198,25 @@
     const body=$('gwsProductRows');if(!body)return;gwsSeriesOptions();gwsModelOptions();
     const series=$('gwsProductSeries')?.value||'ALL',model=$('gwsProductModel')?.value||'ALL';
     const rows=gwsProducts().filter(product=>(series==='ALL'||gwsSeriesKey(product)===series)&&(model==='ALL'||String(product.model)===model)).sort((a,b)=>natural(gwsSeriesKey(a),gwsSeriesKey(b))||natural(a.model,b.model)||Number(a.pressureBar||0)-Number(b.pressureBar||0));
-    body.innerHTML=rows.map(product=>`<tr><td>${esc(product.seriesName)}</td><td><b>${esc(product.model)}</b></td><td>${esc(product.sizeLitres)} Litres</td><td>${esc(product.pressureBar)} Bar</td><td style="text-align:right"><div class="route-actions product-no-curve-actions"><button class="btn action-assembly" type="button" data-gws-assembly="${esc(product.id)}">Add to Assembly</button><button class="btn action-quote" type="button" data-gws-quote="${esc(product.id)}">Quote</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No matching GWS Tank models.</td></tr>';
+    const canCost=window.KeySuitePermissions?.can?.('view_costing_breakdown')===true;
+    body.innerHTML=rows.map(product=>`<tr data-stock-product-id="${esc(product.id)}" data-stock-variant="SKU"><td>${esc(product.seriesName)}</td><td><b>${esc(product.model)}</b></td><td>${esc(product.sizeLitres)} Litres</td><td>${esc(product.pressureBar)} Bar</td><td style="text-align:right"><div class="route-actions product-action-slots">${canCost?`<button class="btn keysuite-cost-button" data-product-action-slot="cost" type="button" data-gws-cost="${esc(product.id)}">Cost</button>`:''}<button class="btn action-assembly" type="button" data-gws-assembly="${esc(product.id)}">Assembly</button><button class="btn action-quote" type="button" data-gws-quote="${esc(product.id)}">Quote</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No matching GWS Tank models.</td></tr>';
     $('gwsProductCount').textContent=`${rows.length} valid tank SKU${rows.length===1?'':'s'}`;
+    body.querySelectorAll('[data-gws-cost]').forEach(button=>button.addEventListener('click',()=>{
+      const product=rows.find(row=>String(row.id)===button.dataset.gwsCost);
+      if(!product)return;
+      const source={product_family:'GWS',product_id:product.id,variant:'SKU',stock_variant:'SKU',model:product.model};
+      window.KeySuiteCostingAudit?.open({model:product.model,qty:1,productFamily:'GWS',pricingSource:source},product.model+' Costing Audit');
+    }));
     body.querySelectorAll('[data-gws-quote]').forEach(button=>button.addEventListener('click',()=>window.KeySuitePricing?.addGwsToQuotation?.(button.dataset.gwsQuote,null)));
     body.querySelectorAll('[data-gws-assembly]').forEach(button=>button.addEventListener('click',()=>{if(!window.KeySuiteApp?.ensureQuotationPricingContext?.('add a tank to Assembly'))return;const item=window.KeySuitePricing?.buildGwsAssemblyItem?.(button.dataset.gwsAssembly,null);if(item){item.assemblyLevel='SYSTEM_COMPONENT';item.assemblySection='tank';window.KeySuiteAssembly?.addItem?.(item)}else alert('No price is available for this GWS Tank SKU.')}));
   }
 
 
+  function hasEsCurve(model){
+    const exact=String(model||'').replace(/^ES\s+/i,'').trim().toUpperCase();
+    return !!window.ES_SELECTOR_DB?.pumps?.some(pump=>String(pump.model).toUpperCase()===exact
+      && pump.flow_lps?.length>1 && pump.flow_lps.length===pump.head_m?.length);
+  }
   function renderEs(){
     const body=$('esProductModelGrid'),list=$('esProductSeriesList');if(!body||!list)return;const q=String($('esProductSearch')?.value||'').trim().toLowerCase(),series=orderedEsSeries();
     if(!selectedEsSeries||!series.includes(selectedEsSeries))selectedEsSeries=series[0]||'';
@@ -212,7 +224,7 @@
     list.querySelectorAll('[data-es-product-series]').forEach(button=>button.onclick=()=>{selectedEsSeries=button.dataset.esProductSeries;renderEs()});
     const rows=esProducts().filter(x=>esSeriesName(x.model)===selectedEsSeries&&(!q||x.model.toLowerCase().includes(q))).sort((a,b)=>natural(a.model,b.model));
     $('esProductSeriesTitle').textContent=selectedEsSeries||'ES Models';
-    body.innerHTML=rows.map(x=>`<div class="product-model-row" data-es-product-row="${esc(x.id)}"><h3>${esc(x.model)}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-es-curve="${esc(x.id)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-es-assembly="${esc(x.id)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-es-quote="${esc(x.id)}">Quote</button></div></div>`).join('')||'<div class="product-empty">No matching ES models.</div>';
+    body.innerHTML=rows.map(x=>`<div class="product-model-row" data-es-product-row="${esc(x.id)}"><h3>${esc(x.model)}</h3><div class="product-model-actions">${hasEsCurve(x.model)?`<button class="btn secondary product-action-button" type="button" data-es-curve="${esc(x.id)}">Curve</button>`:''}<button class="btn action-assembly product-action-button" type="button" data-es-assembly="${esc(x.id)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-es-quote="${esc(x.id)}">Quote</button></div></div>`).join('')||'<div class="product-empty">No matching ES models.</div>';
     $('esProductCount').textContent=`${rows.length} model${rows.length===1?'':'s'}`;
     const productFor=id=>rows.find(x=>String(x.id)===String(id))||esProducts().find(x=>String(x.id)===String(id));
     body.querySelectorAll('[data-es-curve]').forEach(b=>b.onclick=()=>{const p=productFor(b.dataset.esCurve);if(!p)return;currentCurveFamily='ES';currentCurveModel=p.model;$('productCurveTitle').textContent=p.model;const frame=ensureEsFrame(),host=$('productCurveHost');if(frame.parentNode!==host)host.appendChild(frame);frame.style.display='block';$('productCurveDialog').showModal();sendEsProduct(p.model,'view')});

@@ -1,10 +1,10 @@
 {
-  "version": "5.02.22",
-  "package_version": "5.02.22",
-  "baseline": "5.02.21 FULL package",
-  "upgrade_supported_from": "5.02.21 FULL package",
+  "version": "5.02.23",
+  "package_version": "5.02.23",
+  "baseline": "5.02.22 FULL package",
+  "upgrade_supported_from": "5.02.22 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50222",
+  "package_revision": "v50223",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -24,6 +24,7 @@
     "BRH": "261222-V1.0 catalogue"
   },
   "changes": [
+    "V5.02.23 corrects mapped stock audits, updates DP V1.1, restores complete-pump Assembly and standardises Product actions.",
     "V5.02.22 simplifies the Manifold source display, adds mapped stock audit evidence and integrates DP.",
     "V5.02.21 enables exact GWS tank receiving and filters incomplete legacy sizing entries from the catalogue projection.",
     "V5.02.21 adds BFI-A as an independent single-phase commercial and stock series.",
@@ -64,7 +65,7 @@
     "Dynamic Seal pricing uses the exact ES configuration without separate seal, elastomer, or component surcharge. Searchable registered KeyStock locations."
   ],
   "known_issues": [
-    "V5.02.20 is a local candidate. See its acceptance report for browser and workflow coverage.",
+    "See the V5.02.23 acceptance report for signed-in and production checks still outstanding.",
     "Stock movement voiding refuses grouped or dependent transactions and movement types without a verified complete reversal.",
     "Unverified Quick Selection paths retain V5.02.12 behavior pending authoritative curve-point mappings.",
     "Fixed MYR bare quotes require a valid independent complete-pump cost. Authenticated release acceptance remains outstanding.",
@@ -78,9 +79,10 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50222",
-  "new_database_migrations": ["20261223121050_v50222_dp_and_mapped_stock.sql"],
+  "asset_revision": "50223",
+  "new_database_migrations": ["20261224120000_v50223_dp_stock_and_complete_pumps.sql"],
   "carried_forward_database_migrations": [
+    "20261223121050_v50222_dp_and_mapped_stock.sql",
     "20261222225820_v50221_gws_bfia_catalogue.sql",
     "20261222121626_v50219_brh_catalogue.sql",
     "20261222090425_v50218_saved_quotation_cost.sql",
@@ -95,7 +97,7 @@
   ],
   "installed_baseline_migrations": ["20261219064253","20261220184047","20261221135957","20261221140005","20261221140606","20261221140634"],
   "local_acceptance": {
-    "report": "ACCEPTANCE_V50222.md"
+    "report": "ACCEPTANCE_V50223.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

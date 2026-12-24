@@ -1,13 +1,14 @@
 (() => {
   'use strict';
 
-  const families = {DPV_A:'DPV A',DPV_B:'DPV B',DPHM:'DPHM',DRV:'DRV'};
-  const pages = {productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV'};
+  const families = {DPV_A:'DPV A',DPV_B:'DPV B',DPHM:'DPHM',DRV:'DRV',HU2:'HU2'};
+  const pages = {productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2'};
   const materials = {
     DPVF:'Stainless Steel 304 / Mechanical Seal',
     DPVCF:'SS304 (Cast Iron Connection) / Mechanical Seal',
     DPHMC:'SS304 (Cast Iron Connection) / Mechanical Seal',
-    DRV:'CI / CI / SS / Mechanical Seal'
+    DRV:'CI / CI / SS / Mechanical Seal',
+    DPVE:'Stainless Steel 304 / Mechanical Seal'
   };
   const currencies = ['MYR','USD','RMB'];
   const rarities = {fixed:'Fixed',many:'Many',common:'Common',rare:'Rare'};
@@ -81,6 +82,17 @@
   }
 
   function description(product){
+    if(product.family==='HU2')return [
+      'DP Hydro-Unit VSD Booster 2Pump System',
+      'DP Vertical Multistage Pump Model: '+product.model,
+      'c/w\t'+Number(product.hp)+'HP '+product.pole+'Pole Motor ('+product.voltage+'V / '+product.phase+'Ph / '+product.hz+'Hz)',
+      'Suction & Discharge: G1½ x G1½',
+      'Material: '+materials.DPVE,
+      'c/w\tHydro-Unit Control Panel (Indoor Type)',
+      '\t\t4kW VFD @ 2nos & Pressure transmitter @ 1lot',
+      'c/w\tBaseplate in mild steel, SS manifold G2½ inlet & G2½ outlet',
+      '\t\tIsolation valves on the suction and discharge port of each pump'
+    ].join('\n');
     const type=product.family==='DRV'?'Submersible':product.family==='DPHM'?'Horizontal Multistage':'Vertical Multistage';
     return [
       'DP '+type+' Pump Model: '+product.model,
@@ -107,7 +119,7 @@
     const found=findPrice(id,{customer,pricingMode:route==='assembly'?'assembly':'quotation',auditOnly:route==='cost'});
     const reason=pricing.quoteBlockReason(found?.calc);
     const variant=stockVariant(product);
-    const item={model:product.model,description:description(product),qty:1,unit:'unit',brand:'DP',
+    const item={model:product.model,description:description(product),qty:1,unit:product.family==='HU2'?'set':'unit',brand:'DP',
       brandId:master.id,productFamily:product.family,unitPrice:found?.calc?.finalPrice??null,
       pricingSource:{...(found?pricing.sourceSnapshot(found):{}),product_family:product.family,product_id:id,
         model:product.model,material:materials[product.configuration],variant,stock_variant:variant,
@@ -125,10 +137,9 @@
     page.querySelector('.dp-count').textContent=models.length+' models';
     page.querySelector('.dp-models').innerHTML=models.map(row=>
       `<div class="product-model-row dp-model-row" data-stock-product-id="${esc(row.id)}" data-stock-model="${esc(row.model)}" data-stock-variant="${esc(stockVariant(row))}">
-        <h3>${esc(row.model)}</h3><span>${Number(row.kw)} kW / ${Number(row.hp)} HP</span><span>${esc(row.inlet?row.inlet+' × '+row.outlet:row.outlet)}</span>
+      <h3>${esc(row.model)}</h3><span>${row.family==='HU2'?'2 × (':''}${Number(row.kw)} kW / ${Number(row.hp)} HP${row.family==='HU2'?')':''}</span><span>${esc(row.inlet?row.inlet+' × '+row.outlet:row.outlet)}</span>
         <div class="product-model-actions product-action-slots">
           <button class="btn keysuite-cost-button" data-dp-action="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
-          <button class="btn secondary" type="button" disabled title="No verified DP curve">Curve</button>
           <button class="btn action-assembly" data-dp-action="assembly" type="button" ${canCost()&&canQuote()?'':'disabled'}>Assembly</button>
           <button class="btn action-quote" data-dp-action="quote" type="button" ${canCost()&&canQuote()?'':'disabled'}>Quote</button>
         </div></div>`).join('');

@@ -1,57 +1,71 @@
 (() => {
  'use strict';
  const snapshots=new WeakMap();
- let request=0;
- const canView=()=>['view_costing_breakdown','view_stock_cost']
+ let request=0,pending;
+ const canView=()=>['view_costing_breakdown','view_stock','view_stock_cost']
    .every(key=>['view','full'].includes(window.KeySuitePermissions?.level?.(key)));
- async function refresh(){
+ function refresh(){
    const data=window.KEYSUITE_SECURE_DATA,client=window.KeySuiteAuth?.getClient?.();
-   const generation=++request;
    if(!data||!client||!canView())return;
-   try {
-     const result=await client.rpc('keysuite_quotation_costs_v50088');
-     if(generation!==request||data!==window.KEYSUITE_SECURE_DATA||!canView())return;
-     if(result.error||!Array.isArray(result.data)){snapshots.delete(data);return;}
-     snapshots.set(data,{rows:result.data,at:Date.now()});
-   }catch{if(generation===request)snapshots.delete(data);}
+   if(pending?.data===data)return pending.result;
+   const generation=++request;
+   const result=(async()=>{
+     try {
+       const response=await client.rpc('keysuite_quotation_costs_v50088');
+       if(generation!==request||data!==window.KEYSUITE_SECURE_DATA||!canView())return;
+       if(response.error||!Array.isArray(response.data)){snapshots.delete(data);return;}
+       snapshots.set(data,{rows:response.data,at:Date.now()});
+     }catch{if(generation===request)snapshots.delete(data);}
+   })().finally(()=>{if(generation===request)pending=null;});
+   pending={data,result};
+   return result;
  }
- function lookup(family,variant,options,brandId){
-   if(!canView())return null;
+ function inspect(family,variant,options={}){
+   if(!canView())return {status:'restricted'};
    const snapshot=snapshots.get(window.KEYSUITE_SECURE_DATA);
-   if(!snapshot||Date.now()-snapshot.at>30000)return null;
+   if(!snapshot||Date.now()-snapshot.at>30000)return {status:'unknown'};
    const code=family==='CHC'?'CHC_G2':family;
+   const requested=options.stockProductId;
+   const itemKey=requested&&(String(requested).startsWith(code+':')?String(requested):code+':'+requested);
+   const configId=options.stockConfigurationId;
    const exactVariant=options.stockVariant||variant;
-   if(!exactVariant&&!options.stockConfigurationId)return null;
-   const matches=snapshot.rows.filter(r=>Number(r.available)>0&&(!exactVariant||r.variant===exactVariant)&&
-     (options.stockProductId?r.item_key===code+':'+options.stockProductId:
-       r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:!!options.stockConfigurationId))&&
-     (!options.stockConfigurationId||options.stockConfigurationId===r.id)&&
-     (options.stockConfigurationId||r.variant_only===true));
-   if(!matches.length||new Set(matches.map(row=>row.id)).size!==1||new Set(matches.map(row=>row.item_key)).size!==1)return null;
+   if(!exactVariant&&!configId)return {status:'unknown'};
+   const models=snapshot.rows.filter(r=>itemKey?r.item_key===itemKey:
+     r.item_key.startsWith(code+':')&&(options.stockModel?r.model===options.stockModel:r.id===configId));
+   if(!models.length)return {status:'no-stock'};
+   if(new Set(models.map(row=>row.item_key)).size!==1)return {status:'mismatch'};
+   const mapped=models.filter(r=>(!exactVariant||r.variant===exactVariant)&&
+     (configId?r.id===configId:r.variant_only===true));
+   if(!mapped.length)return {status:'mismatch'};
+   const matches=mapped.filter(r=>Number(r.available)>0);
+   if(!matches.length)return {status:'no-stock'};
    const priced=matches.filter(row=>Number.isFinite(Number(row.cost))&&Number(row.cost)>0);
-   if(!priced.length)return null;
-   return {...matches[0],cost:Math.max(...priced.map(row=>Number(row.cost))),available:matches.reduce((sum,row)=>sum+Number(row.available),0)};
+   const available=matches.reduce((sum,row)=>sum+Number(row.available),0);
+   if(!priced.length)return {status:'no-cost',available};
+   return {status:'priced',row:{...matches[0],cost:Math.max(...priced.map(row=>Number(row.cost))),available}};
  }
- // Browser backups are for continuity of selling documents. Acquisition evidence
- // stays in the authorized live calculation and the server's saved audit.
+ function lookup(family,variant,options){return inspect(family,variant,options).row??null;}
+ // Browser backups retain selling documents without protected cost evidence.
  function withoutStockEvidence(value){
    const stockFields=new Set(['stock_check','stock_cost','stockCost','stock_source','unit_cost_myr','unitCostMyr']);
    const savedIdentity=new Set(['product_family','product_id','model','technical_model','variant','material',
      'stock_variant','pump_material','motor_phase','generation_code','v391_brand_id','pricing_brand_id',
      'v41413_product_group_code','v41413_price_group_code','associated_pump_brand_id','configuration',
      'customer_id','category_id','pricing_mode','fixed_price','manual_override','calculated_price',
-     'quotation_manual_unit_price','bsi_audit_ref','bhi_audit_ref','assembly_quote','assembly_items']);
-   const pathHoldsStock=v=>v&&typeof v==='object'&&(v.source_currency==='STOCK'||v.sourceCurrency==='STOCK'||
-     v.currency==='STOCK'||v.stock_check?.observed>0||
-     Object.values(v).some(pathHoldsStock));
+     'quotation_manual_unit_price','bsi_audit_ref','bhi_audit_ref','assembly_quote','assembly_items',
+     'seal_faces','seal_elastomer','source_kind','carried_final_price']);
+   const isProtectedPump=v=>['BHI','BSI'].includes(v.product_family);
+   const pathHoldsEvidence=v=>v&&typeof v==='object'&&(v.source_currency==='STOCK'||v.sourceCurrency==='STOCK'||
+     v.currency==='STOCK'||v.stock_check?.observed>0||isProtectedPump(v)||
+     Object.values(v).some(pathHoldsEvidence));
    const clean=v=>{
      if(Array.isArray(v))return v.filter(entry=>entry?.currency!=='STOCK').map(clean);
      if(!v||typeof v!=='object')return v;
-     const selected=v.source_currency==='STOCK'||v.sourceCurrency==='STOCK';
+     const selected=v.source_currency==='STOCK'||v.sourceCurrency==='STOCK'||isProtectedPump(v);
      if(selected)return Object.fromEntries(Object.entries(v).filter(([k])=>savedIdentity.has(k)).map(([k,x])=>[k,clean(x)]));
-     const stockDerived=pathHoldsStock(v);
+     const protectedEvidence=pathHoldsEvidence(v);
      return Object.fromEntries(Object.entries(v).filter(([k])=>!stockFields.has(k)&&
-       !(stockDerived&&['costingAudit','costing_audit','auditCalc','fuel_comparison','calculated_leaves'].includes(k))).map(([k,x])=>[k,clean(x)]));
+       !(protectedEvidence&&['costingAudit','costing_audit','auditCalc','fuel_comparison','calculated_leaves'].includes(k))).map(([k,x])=>[k,clean(x)]));
    };
    return clean(value);
  }
@@ -91,9 +105,10 @@
    }
    return true;
  }
- window.KeySuiteStockCost={refresh,lookup,notice,verifyNewQuotation,withoutStockEvidence};
- window.addEventListener('KEYSUITE_AUTH_CONTEXT_CLEARED',()=>{request++;});
+ window.KeySuiteStockCost={refresh,inspect,lookup,notice,verifyNewQuotation,withoutStockEvidence};
+ window.addEventListener('KEYSUITE_AUTH_CONTEXT_CLEARED',()=>{request++;pending=null;});
  window.addEventListener('keysuite-permissions-changed',()=>{
+   request++;pending=null;
    if(window.KEYSUITE_SECURE_DATA)snapshots.delete(window.KEYSUITE_SECURE_DATA);
    refresh();
  });

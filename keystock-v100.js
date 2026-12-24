@@ -1751,7 +1751,7 @@
       return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
-  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','DPV_A','DPV_B','DPHM','DRV'].includes(family);
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS'].includes(family)||window.KeySuiteDP?.isFamily(family);
   function skuPricelistConfigurations(family,members){
     if(window.KeySuiteDP?.isFamily(family)){
       const options=new Map();

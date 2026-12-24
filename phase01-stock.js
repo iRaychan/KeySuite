@@ -5,7 +5,7 @@
     productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
     productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',
-    productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',
+    productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
     productBaseplate:'BASEPLATE',productManifold:'MANIFOLD',productKeyplc:'KEYPLC'
   };
@@ -105,7 +105,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(['BSI','BHI','BRH','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
+    if(['BSI','BHI','BRH','BFI-A'].includes(family)||window.KeySuiteDP?.isFamily(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
@@ -127,7 +127,7 @@
     if(['CHC_G1','CHC_G2'].includes(family)){
       config.variant=({'SS304 (Cast Iron Connection)':'CHC',SS304:'CHCS',SS316:'CHCN'})[config.material]||config.variant;
     }
-    if(family==='GWS')productId=actions.querySelector('[data-gws-quote]')?.dataset.gwsQuote;
+    if(family==='GWS')config.variant=row.dataset.stockVariant;
     if(family==='KEYPLC')productId=actions.querySelector('[data-keyplc-quote]')?.dataset.keyplcQuote;
     if(family==='BGF')config.variant='SKU';
     return model||productId?{family,model,productId,...config}:null;
@@ -224,7 +224,7 @@
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
-        if(['BSI','BHI','BRH','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
+        if(['BSI','BHI','BRH','BFI-A'].includes(family)||window.KeySuiteDP?.isFamily(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
       const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
       // A caller with no selection for a tracked dimension cannot choose between
@@ -285,6 +285,7 @@
           button.textContent.trim().toLowerCase();
         if(['cost','curve','assembly','quote'].includes(action))button.dataset.productActionSlot=action;
         else if(button.disabled&&/^[—–-]$/.test(action))button.dataset.productActionSlot='unavailable';
+        if(action==='assembly'&&button.textContent.trim()==='Add to Assembly')button.textContent='Assembly';
       }
       let element=actions.querySelector(badgeQuery);
       if(!element){element=badge();actions.prepend(element)}

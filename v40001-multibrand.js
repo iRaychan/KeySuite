@@ -951,7 +951,8 @@
       {label:'DPV A',family:'DPV_A',productGroup:'DPV_A',page:'productDpva'},
       {label:'DPV B',family:'DPV_B',productGroup:'DPV_B',page:'productDpvb'},
       {label:'DPHM',family:'DPHM',productGroup:'DPHM',page:'productDphm'},
-      {label:'DRV',family:'DRV',productGroup:'DRV',page:'productDrv'}
+      {label:'DRV',family:'DRV',productGroup:'DRV',page:'productDrv'},
+      {label:'HU2',family:'HU2',productGroup:'HU2',page:'productHu2'}
     ],
     'keylargo':[{label:'Baseplate',family:'BASEPLATE',page:'productBaseplate'},{label:'Coupling',family:'COUPLING',page:'productCoupling'},{label:'KeyPLC Panel',family:'KEYPLC',page:'productKeyplc'},{label:'Manifold',family:'MANIFOLD',page:'productManifold'}]
   };

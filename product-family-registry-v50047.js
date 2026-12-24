@@ -7,7 +7,7 @@
     { code: 'B', label: 'B' }, { code: 'BCP', label: 'BCP' },
     { code: 'BGF', label: 'BGF' }, { code: 'BHI', label: 'BHI' }, { code: 'BGJ', label: 'BGJ' }, { code: 'BRH', label: 'BRH' }, { code: 'BSI', label: 'BSI' }, { code: 'G', label: 'G' }, { code: 'BSV', label: 'BSV' },
     { code: 'BSW', label: 'BSW' },
-    { code: 'DPV_A', label: 'DPV A' }, { code: 'DPV_B', label: 'DPV B' },
+    { code: 'DPV_A', label: 'DPV A' }, { code: 'DPV_B', label: 'DPV B' }, {code:'HU2',label:'HU2'},
     { code: 'DPHM', label: 'DPHM' }, { code: 'DRV', label: 'DRV' },
     { code: 'CHC_G1', label: 'CHC G1', baseFamily: 'CHC', generation: 'G1' },
     { code: 'CHC_G2', label: 'CHC G2', baseFamily: 'CHC', generation: 'G2', legacyCodes: ['CHC'] },

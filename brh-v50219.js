@@ -121,7 +121,6 @@
       `<div class="product-model-row" data-stock-product-id="${html(model.id)}" data-stock-model="${html(model.model)}" data-stock-variant="${variant}">
         <h3>${html(model.model)}</h3><div class="product-model-actions product-action-slots">
           <button class="btn keysuite-cost-button" data-brh-action="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
-          <button class="btn secondary" type="button" disabled title="No BRH curve data supplied">Curve</button>
           <button class="btn secondary action-assembly" type="button" disabled title="Assembly is unavailable for BRH">Assembly</button>
           <button class="btn action-quote" data-brh-action="quote" type="button" ${canQuote()?'':'disabled'}>Quote</button>
         </div></div>`).join('');

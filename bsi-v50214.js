@@ -17,9 +17,12 @@
   const can = name => ['full','view'].includes(window.KeySuitePermissions?.level(name));
   const canQuote = () => can('view_costing_breakdown') && window.KeySuitePermissions?.level('create_quotations')==='full';
   const quoteRestriction = 'BSI quotation changes require both Costing and Quotation authority.';
-  const isQuoteItem = item => /(^|\s)BSIN?\s+\d/i.test(String(item?.model||'')) ||
-    String(item?.pricingSource?.product_family||item?.productFamily||'').toUpperCase()==='BSI';
-  const canChangeQuoteItem = item => !isQuoteItem(item) || canQuote();
+  const familyOf=item=>String(item?.pricingSource?.product_family||item?.productFamily||'').toUpperCase();
+  const isQuoteItem=item=>familyOf(item)!=='ASSEMBLY'&&
+    (familyOf(item)==='BSI'||/(^|\s)BSIN?\s+\d/i.test(String(item?.model||'')));
+  const containsPump=item=>isQuoteItem(item)||
+    (item?.pricingSource?.assembly_items||item?.pumpsetData?.bom||[]).some(containsPump);
+  const canChangeQuoteItem = item => !containsPump(item) || canQuote();
   function localQuoteItem(item) {
     if (!isQuoteItem(item)) return item;
     const source=item.pricingSource||{};
@@ -134,17 +137,19 @@
     const status = $('bsiProductStatus');
     status.textContent = '';
     const app = window.KeySuiteApp;
-    if (type==='quote' && !canQuote()) {status.textContent=quoteRestriction;return;}
+    if (type!=='cost' && !canQuote()) {status.textContent=quoteRestriction;return;}
     if (!sku || !seal || (type==='cost' && !can('view_costing_breakdown')) ||
-        (type==='quote' && !app?.canEditQuotation?.(true)) || !app?.ensureQuotationPricingContext?.('price a BSI pump')) return;
+        (type!=='cost' && !app?.canEditQuotation?.(true)) || !app?.ensureQuotationPricingContext?.('price a BSI pump')) return;
     const brand = context(), customer = app.getPricingCustomer();
     const prefs = window.KeySuiteV40001CustomerBrandSettings;
     if (!brand || !customer || !await prefs?.checkPriceAccess(brand.id,'BSI',customer.id)) {
       status.textContent = 'BSI pricing is unavailable for this customer.';
       return;
     }
-    if (app.getPricingCustomer()?.id!==customer.id) return;
-    const found = findPrice(sku.id,{customer,v391_brand_id:brand.id,sealCode:seal.code});
+    await window.KeySuiteStockCost?.refresh();
+    if (app.getPricingCustomer()?.id!==customer.id || context()?.id!==brand.id) return;
+    const found = findPrice(sku.id,{customer,v391_brand_id:brand.id,sealCode:seal.code,
+      pricingMode:type==='assembly'?'assembly':'quotation',auditOnly:type==='cost'});
     const pricing = window.KeySuitePricing;
     const identity = window.KeySuiteCommercialIdentity?.captureSelection({
       family:'BSI',model:sku.model,base_model:sku.model,product_id:sku.id
@@ -154,7 +159,7 @@
       commercialIdentity:identity?{...identity,model:sku.model}:undefined,description:description(sku,seal),
       unitPrice:found?.calc.finalPrice??null,
       pricingSource:{...(found?pricing.sourceSnapshot(found):{}),product_family:'BSI',product_id:sku.id,
-        model:sku.model,variant:seal.code,pump_material:sku.material,motor_phase:sku.phase,
+        model:sku.model,variant:seal.code,stock_variant:stockVariant(sku),pump_material:sku.material,motor_phase:sku.phase,
         seal_faces:seal.face,seal_elastomer:seal.elastomer,v391_brand_id:brand.id,v41413_price_group_code:'BSI'}
     };
     if (type==='cost') {
@@ -162,7 +167,13 @@
       else status.textContent = pricing.quoteBlockReason(found?.calc);
       return;
     }
-    await window.KeySuiteManualPrice?.quote(item,pricing.quoteBlockReason(found?.calc));
+    const reason=pricing.quoteBlockReason(found?.calc);
+    if(type==='assembly'){
+      if(reason){status.textContent=reason;return;}
+      await window.KeySuiteAssembly?.addItem(item,{type:'pumpset',section:'pump',completePump:true});
+      return;
+    }
+    await window.KeySuiteManualPrice?.quote(item,reason);
   }
 
   function option(value,label) {
@@ -197,7 +208,8 @@
       '" data-stock-model="'+escape(sku.model)+'" data-stock-variant="'+escape(stockVariant(sku))+'"><h3>'+escape(sku.model)+
       '</h3><div class="product-model-actions product-action-slots"><button class="keysuite-cost-button btn" data-product-action-slot="cost" data-bsi-action="cost" type="button" '+
       (can('view_costing_breakdown')?'':'disabled')+'>Cost</button><span data-product-action-slot="curve" aria-hidden="true"></span>'+
-      '<span data-product-action-slot="assembly" aria-hidden="true"></span>'+
+      '<button class="btn action-assembly" data-product-action-slot="assembly" data-bsi-action="assembly" type="button" '+
+      (canQuote()?'':'disabled aria-describedby="bsiProductStatus"')+'>Assembly</button>'+
       '<button class="action-quote btn" data-product-action-slot="quote" data-bsi-action="quote" type="button" '+(canQuote()?'':'disabled aria-describedby="bsiProductStatus"')+
       '>Quote</button></div></div>').join('');
     $('bsiProductGrid').onclick = event=>{

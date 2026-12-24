@@ -1,0 +1,15 @@
+# KeySuite V5.02.23 regression evidence
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| Mapped stock lookup and Category eligibility | Local app, controlled Chrome and WebKit fixtures | Eight units across two exact configurations. Highest valid acquisition cost returned. Tested lower and higher Stock vs MYR, Category unticked, stock without valid cost, different variant, no stock and stock-cost denial. |
+| Audit colours and history | Local app, Chrome and WebKit | Historical Stock and converted value blue with RMB selected. Selected historical Stock gets pink and green. No live cost request occurs when opening the historical fixture. |
+| Product actions | Local app, Chrome and WebKit | GWS Cost dialog and Assembly handoff, BHI/BSIN Pumpset handoff, HU2 Cost/Assembly/Quote row and one-set quote. Verified equal G and BFI Curve dimensions and font metrics, hidden BRH/HU2 Curve positions, and ES 100-40 with curve data versus an unavailable fixture model. |
+| Category and Pricelist card | Local app, Chrome and WebKit | Tested category name resolution for assigned, unassigned and cleared values. Verified DP card action and preserved permissions in code. |
+| HU2 description | Local app, Chrome and WebKit | Verified the initial quantity and unit, two-set arithmetic and the actual shared quotation print markup for main-margin and indented lines. Generated PDF export and native Safari were not completed. |
+| DB upgrade and reversal | Isolated PostgreSQL with all 16 current function definitions and controlled tables | Forward migration, pre-use rollback and reapply. Retained fixture price/rarity for DPVCF 6/2B. Verified three-phase HU2, nested SKU/material/phase/seal authority and rejection for a wrong customer, incompatible configuration and denied stock costing. Canonical archive trigger fixtures accepted valid complete pumps and refused invalid assemblies. Rollback rejected once new commercial data existed. |
+| Existing saved Costing RPC | Isolated PostgreSQL, pre-existing regression | Passed sealed snapshot preservation, role and tenant denial, protected audit redaction, revision evidence, and schema rollback without changing historical quotation documents. |
+| Production inspection | Read-only linked Supabase project | Confirmed two exact priced ES stock positions. Confirmed absence of the old DP model key in checked inventory, mappings, stock codes, price, assembly, live quote and archived quote records. |
+| JavaScript syntax | Node | Parsed the modified scripts. |
+
+No actual production sessions were used for writes or role-matrix verification. Browser tests use controlled data and simulated permission responses. Database tests use a local PostgreSQL engine and stubbed account permissions. Native Safari WebDriver timed out before a test session opened. Remaining critical checks include actual signed-in customer/staff/cost/stock access, the complete HU2 inventory lifecycle, new BOM quotation save/reopen/edit/copy/revision with protected evidence, and PDF export from both supported templates.

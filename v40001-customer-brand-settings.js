@@ -752,7 +752,7 @@
       else if(family==='ES')group='ES';
       else if(family==='ISO')group='ISO';
       else if(window.KeySuiteProductFamilies?.get(family)&&!['CHC','GWS','BASEPLATE','COUPLING','KEYPLC','MANIFOLD'].includes(family))group=family;
-      else if(['BGJ','BRH','BSI','BHI','BFI-A','DPV_A','DPV_B','DPHM','DRV'].includes(family))group=family;
+      else if(['BGJ','BRH','BSI','BHI','BFI-A'].includes(family)||window.KeySuiteDP?.isFamily(family))group=family;
       else if(family==='CR')group='CR';
       else if(family==='CHC')group=String(source.generation_code||pump.keysuite_generation_code||'G2').toUpperCase()==='G1'?'CHC_G1':'CHC_G2';
       else if(family==='MOTOR')group='MOTOR';

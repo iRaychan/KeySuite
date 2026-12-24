@@ -37,6 +37,11 @@
   function quotationCustomer(){return window.KeySuiteApp?.getPricingCustomer?.()||window.KeySuiteApp?.getSelectedCustomer?.()||null}
   function selectedCustomer(){return quotationCustomer()||company()}
   function categoryForCustomer(customer){return secureData.categories.find(x=>x.id===customer?.pricingCategoryId)||null}
+  function assignedCategoryName(customer){
+    if(!customer)return null;
+    if(!customer.pricingCategoryId)return 'Not Assigned';
+    return categoryForCustomer(customer)?.name??null;
+  }
   function pricingCategory(options={},customer=selectedCustomer()){
     const supplied=options?.category;
     // Product catalogue rows historically used `category` for labels such as
@@ -247,9 +252,17 @@
     if(code==='KV'&&!variant)variant=String(id||'').trim().match(/^(KVC|KVN|KVD|KVSD|KV)\b/i)?.[1]?.toUpperCase()||'KV';
     if(!variant||!variants.some(value=>normMaterial(value)===normMaterial(variant)))variant=code==='KV'?variant:(variants.find(value=>['USD','RMB','MYR'].some(currency=>Number(book[currency]?.[value])>0))||variants[0]||'');
     const matched=variants.find(value=>normMaterial(value)===normMaterial(variant))||variant,candidates=currencyCandidates(book,rarityBook,matched,code);
-    if(!candidates.length)return {family:code,variant:matched,availableCandidates:[],candidates:[],pricingContextMissing:true,finalPrice:null};
     const chosen=candidates.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
-    return {family:code,variant:matched,rarity:chosen.rarity,availableCandidates:candidates,candidates,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,adjustedBase:chosen.baseMyr,motorSourceAdjustment:0,pricingContextMissing:true,finalPrice:null};
+    // Without a category the original catalogue preview is retained, and
+    // mapped stock is displayed as evidence without becoming a pricing input.
+    const stockVariant=options.stock_variant||(code==='GWS'?'SKU':code==='BFI'?
+      (/316|BFIN/i.test(String(options.material||variant))?'BFIN:':'BFI:')+matched:matched);
+    const stock=window.KeySuiteStockCost?.inspect?.(code,matched,{stockProductId:product.id,stockVariant});
+    if(stock?.row)candidates.push({currency:'STOCK',sourcePrice:stock.row.cost,baseMyr:stock.row.cost,multiplier:1});
+    return {family:code,variant:matched,availableCandidates:candidates,
+      candidates:candidates.filter(row=>row.currency!=='STOCK'),pricingContextMissing:true,finalPrice:null,
+      ...(chosen?{rarity:chosen.rarity,sourceCurrency:chosen.currency,sourcePrice:chosen.sourcePrice,
+        multiplier:chosen.multiplier,baseMyr:chosen.baseMyr,adjustedBase:chosen.baseMyr,motorSourceAdjustment:0}:{})};
   }
 
   function selectedPricingBrand(family,options={}){
@@ -303,27 +316,32 @@
     const fixedBare=!!fixedMyrCandidate&&usesBarePackageFormula(family)&&(options.bareShaft===true||options.keysuite_bare_shaft===true);
     const stockEnabled=(!fixedMyrCandidate||fixedBare)&&sources.has('STOCK')&&!options.convertedSource;
     const stockFamily=options.stockFamily==='SO'?'SO':family;
-    const row=options.convertedSource?null:window.KeySuiteStockCost?.lookup(stockFamily,variant,options,pricingBrandId);
+    const stockApi=window.KeySuiteStockCost;
+    const stock=options.convertedSource?null:stockApi?.inspect?.(stockFamily,variant,options);
+    const row=stock?.row??(!options.convertedSource&&!stockApi?.inspect?stockApi?.lookup(stockFamily,variant,options,pricingBrandId):null);
     if(row)allCandidates.push({currency:'STOCK',sourcePrice:Number(row.cost),baseMyr:Number(row.cost),multiplier:1,
       rarity:options.stockRarity||resolveModelRarity(priceBook,options.rarityBook,variant)});
     if(!fixedMyrCandidate&&brandMarginStage(1,configuredRate)==null){
       return {family,variant,pricingMode,pricingBrandId,brandMarginError,availableCandidates:allCandidates,finalPrice:null};
     }
-    let stockWarning='',stockAvailable=null,stockCheck=null;
-    if(stockEnabled){
+    const stockMessages={
+      'no-stock':'No stock on hand for this exact product and configuration.',
+      'no-cost':'Stock is on hand without a valid acquisition cost.',
+      mismatch:'Stock exists, but its configuration does not match this Pricelist Link.'
+    };
+    let stockWarning=stockMessages[stock?.status]||'';
+    let stockAvailable=row?.available??stock?.available??null,stockCheck=null;
+    if(stockEnabled&&stock?.status!=='restricted'&&stock?.status!=='unknown'){
       stockCheck={family:stockFamily,variant,brandId:pricingBrandId,stockProductId:options.stockProductId,stockModel:options.stockModel,stockVariant:options.stockVariant,stockConfigurationId:options.stockConfigurationId,observed:row?.cost??null};
-      if(row){
-        stockAvailable=Number(row.available);
-        if(Number(options.qty??options.quantity??1)>stockAvailable)stockWarning='Insufficient stock. Available quantity: '+row.available;
-      }else stockWarning='STOCK unavailable for this exact product and configuration.';
-      window.KeySuiteStockCost?.notice(stockWarning);
+      if(row&&Number(options.qty??options.quantity??1)>stockAvailable)stockWarning='Insufficient stock. Available quantity: '+stockAvailable;
+      if(!options.auditOnly)stockApi?.notice(stockWarning);
     }
     // A positive, explicitly Fixed MYR record is a final selling price, not a cost source.
     const fixedMyr=fixedMyrCandidate;
     const enabled=fixedMyr?[fixedMyr]:allCandidates.filter(row=>sources.has(row.currency)||options.convertedSource===true);
     const chosen=enabled.reduce((best,row)=>!best||row.baseMyr>best.baseMyr?row:best,null);
-    if(!chosen)return options.auditOnly&&allCandidates.length
-      ?{family,variant,pricingMode,availableCandidates:allCandidates,candidates:[],pricingContextMissing:true,finalPrice:null}:null;
+    if(!chosen)return options.auditOnly
+      ?{family,variant,pricingMode,availableCandidates:allCandidates,candidates:[],stockWarning,pricingContextMissing:true,finalPrice:null}:null;
     // The Fixed MYR row is selling-price evidence only. Resolve the floor from
     // the same enabled source pool, excluding that row and any other Fixed rows.
     const fixedPackageCost=fixedBare?allCandidates.filter(row=>row!==fixedMyr&&sources.has(row.currency)
@@ -1558,5 +1576,5 @@ ${indent}Wiring for pumps & pressure transmitter within pump skid @ 1 Lot`;
     return window.KeySuiteManualPrice.quote(item,problem);
   }
 
-  window.KeySuitePricing={findEsProduct,hasPumpSource,hasSourcePrice,accessoryRarityCost,findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
+  window.KeySuitePricing={assignedCategoryName,findEsProduct,hasPumpSource,hasSourcePrice,accessoryRarityCost,findCloseCoupledPrice,bgfPriceProblem,findBgfPrice,gPriceProblem,findGPrice,init,calculate,calculatePrice,calculateManual,companyFactors,formula,resolveModelRarity,modelStatistics,quoteBlockReason,pricingSourceBlockReason,pricingSourceMarginBlockReason,ensureQuoteableCalculation,sourceSnapshot,sourceCostOnly,repriceSource,repriceAssemblyLeaf,assemblySellingBrand,applyAssemblyBrandMargin,flattenAssemblyItems,consolidateAssemblyPricing,priceAssemblyForDisplay,priceAssemblyRowsForDisplay,priceAssemblyForQuotation,findPrice,chcPriceProblem,findCrPrice,crSealAddon,crMaterialDescription,crDescription,findKvPrice,kvMaterialDescription,kvDescription,findBfiPrice,bfiPriceStatus,bfiPriceProblem,findGwsPrice,findAutoGwsTank,findKeyplcPrice,applyPriceToQuoteRow,refreshQuotePrices,addGwsToQuotation,addEs,esDescription,addKeyplc,keyplcDescription,keyplcTitle,normalizePanelType,findEsPrice,findBaseplatePrice,buildChcAssemblyItem,buildCrAssemblyItem,buildKvAssemblyItem,buildGwsAssemblyItem,chcSealAddon,chcSealDescription,normalizeChcSealFaces,selectCustomer,refreshCustomers,hasPricingContext,syncPriceListSettings,render:()=>{renderSummary();renderTable()}};
 })();
