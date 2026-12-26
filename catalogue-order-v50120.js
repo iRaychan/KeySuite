@@ -26,6 +26,9 @@
       scope === 'ES' ? window.KeySuiteESConfigurationOrder?.codes : null) || defaults[scope];
     if (!codes?.length) return [...rows];
     const orderedCodes = [...codes];
+    if (scope===seriesScope && orderedCodes.includes('BFI') && !orderedCodes.includes('BDX')) {
+      orderedCodes.splice(orderedCodes.indexOf('BFI'),0,'BDX');
+    }
     if (scope===seriesScope && orderedCodes.includes('BFI')) {
       const savedIndex=orderedCodes.indexOf('BFI-A');
       if(savedIndex>=0)orderedCodes.splice(savedIndex,1);

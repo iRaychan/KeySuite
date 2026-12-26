@@ -2,6 +2,15 @@
 #bfiPriceList .pricelist-table th,
 #bfiPriceList .pricelist-table td {white-space: nowrap;}
 #bfiPriceList .currency-price-input input {text-align: right;}
+#bdxPriceList .pricelist-table {min-width: 670px;}
+#productBdx .bdx-model-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+#productBdx .bdx-model-details h3 {margin: 0;}
+#productBdx .bdx-model-details span {white-space: nowrap; color: #52647e;}
 #bfiPriceList .bfi-price-rarity {width: 110px;}
 #bfiPriceList .pricelist-table th:last-child,
 #bfiPriceList .pricelist-table td:last-child {text-align: right;}

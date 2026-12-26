@@ -19,7 +19,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const permissionLevel=()=>window.KeySuitePermissions?.level?.('manage_price_list',String(access?.role||window.KEYSUITE_ACCESS?.role||'viewer').toLowerCase())||'none';
   const managedRates=prefix=>['b','bcp','bgf','bgj','g'].includes(prefix);
-  const canEditMultiplier=prefix=>prefix==='bfia'?window.KeySuitePermissions?.level('manage_price_list')==='full':isOwner()&&(!managedRates(prefix)||String(access?.role).toLowerCase()==='owner');
+  const canEditMultiplier=prefix=>['bfia','bdx'].includes(prefix)?window.KeySuitePermissions?.level('manage_price_list')==='full':isOwner()&&(!managedRates(prefix)||String(access?.role).toLowerCase()==='owner');
   const canView=()=>permissionLevel()!=='none';
   const isOwner=()=>permissionLevel()==='full';
   const chcG2Products=()=>secureData.products||[];
@@ -37,7 +37,7 @@
   const validRarity=value=>['common','many','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
   const currencyStorageKey=prefix=>prefix==='chc'?`ks_chc_${selectedChcGeneration.toLowerCase()}_price_currency`:`ks_${prefix}_price_currency`;
   const currentCurrency=prefix=>validCurrency(el(`${prefix}PriceCurrency`)?.value||localStorage.getItem(currencyStorageKey(prefix))||(prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'')||'USD');
-  const familyCode=prefix=>{if(prefix==='bfia')return 'BFI-A';const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BFI','BGF','BGJ','BRH','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
+  const familyCode=prefix=>{if(prefix==='bfia')return 'BFI-A';const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BDX','BFI','BGF','BGJ','BRH','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
   const multiplierFamilyCode=prefix=>prefix==='chc'?(selectedChcGeneration==='G1'?'CHC_G1':'CHC_G2'):familyCode(prefix);
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
@@ -116,6 +116,7 @@
   function ratesFor(prefix){
     if(prefix==='brh')return window.KeySuiteBRH?.rates()||{MYR:1};
     if(prefix==='bfia')return window.KeySuiteBFIA?.rates()||{MYR:1};
+    if(prefix==='bdx')return window.KeySuiteBDX?.rates()||{MYR:1,STOCK:1};
     const family=multiplierFamilyCode(prefix),book=secureData.productMultipliers||{};
     const rates=book[family]||((family==='CHC_G1'||family==='CHC_G2')?book.CHC:null)||{};
     return {USD:Number(rates.USD??secureData.usd_multiplier??5.8),RMB:Number(rates.RMB??secureData.rmb_multiplier??.65),MYR:1};
@@ -172,7 +173,7 @@
   function renderMultiplierInputs(prefix){
     const rates=ratesFor(prefix);
     const usd=el(`${prefix}UsdMultiplier`),rmb=el(`${prefix}RmbMultiplier`);
-    const formatted=rate=>rate==null?'':Number(rate).toFixed(['brh','bfia'].includes(prefix)?6:4);
+    const formatted=rate=>rate==null?'':Number(rate).toFixed(['brh','bfia','bdx'].includes(prefix)?6:4);
     if(usd&&document.activeElement!==usd&&!unlockedMultipliers.has(multiplierStateKey(prefix,'USD')))usd.value=formatted(rates.USD);
     if(rmb&&document.activeElement!==rmb&&!unlockedMultipliers.has(multiplierStateKey(prefix,'RMB')))rmb.value=formatted(rates.RMB);
     ['USD','RMB'].forEach(currency=>setMultiplierUnlocked(prefix,currency,unlockedMultipliers.has(multiplierStateKey(prefix,currency))));
@@ -296,7 +297,7 @@
 
   function renderSettings(prefix){
     const select=el(`${prefix}PriceCurrency`);
-    if(select){const fallback=prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'';const saved=validCurrency(localStorage.getItem(currencyStorageKey(prefix))||fallback||(managedRates(prefix)||['brh','bfia'].includes(prefix)?'MYR':prefix==='bsw'?'RMB':'USD'));select.value=saved}
+    if(select){const fallback=prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'';const saved=validCurrency(localStorage.getItem(currencyStorageKey(prefix))||fallback||(managedRates(prefix)||['brh','bfia','bdx'].includes(prefix)?'MYR':prefix==='bsw'?'RMB':'USD'));select.value=saved}
     renderMultiplierInputs(prefix);
   }
 
@@ -316,8 +317,8 @@
     const family=multiplierFamilyCode(prefix),familyLabel=multiplierFamilyLabel(prefix);
     message(prefix,`Saving ${familyLabel} ${currency} rate…`,'info');
     try{
-      if(family==='BRH'||family==='BFI-A'){
-        await (family==='BRH'?window.KeySuiteBRH:window.KeySuiteBFIA).saveRate(currency,value);
+      if(['BRH','BFI-A','BDX'].includes(family)){
+        await ({BRH:window.KeySuiteBRH,'BFI-A':window.KeySuiteBFIA,BDX:window.KeySuiteBDX})[family].saveRate(currency,value);
         originalMultiplierValues.delete(key);setMultiplierUnlocked(prefix,currency,false);
         el(multiplierInputId(prefix,currency)).value=value.toFixed(6);
         message(prefix,`${family} ${currency} rate saved.`,'info');
@@ -537,6 +538,7 @@
     bindCurrency('bgj',()=>window.KeySuiteBGJ?.renderPrices());
     bindCurrency('brh',()=>window.KeySuiteBRH?.renderPrices());
     bindCurrency('bfia',()=>window.KeySuiteBFIA?.renderPrices());
+    bindCurrency('bdx',()=>window.KeySuiteBDX?.renderPrices());
     bindCurrency('g',()=>window.KeySuiteG?.renderPrices());
     document.querySelectorAll('.pricelist-multiplier-lock').forEach(bindMultiplierGroup);
     window.addEventListener('keysuite-price-list-rendered',applyAuthorityMode);
@@ -544,7 +546,7 @@
   }
 
   function applyAuthorityMode(visiblePage){
-    for(const prefix of ['b','bcp','bgf','bgj','brh','bfia','g']){
+    for(const prefix of ['b','bcp','bgf','bgj','brh','bfia','bdx','g']){
       document.querySelectorAll(`#${prefix}PriceList .multiplier-hold-input`).forEach(input=>input.disabled=!canEditMultiplier(prefix));
     }
     const editable=isOwner();
@@ -615,6 +617,6 @@
     }
     renderSettings(prefix);
     applyAuthorityMode(prefix+'PriceList');
-    (prefix==='bfia'?window.KeySuiteBFIA:window.KeySuiteBRH)?.renderPrices();
+    ({bfia:window.KeySuiteBFIA,bdx:window.KeySuiteBDX,brh:window.KeySuiteBRH})[prefix]?.renderPrices();
   }};
 })();

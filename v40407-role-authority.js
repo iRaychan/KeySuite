@@ -5,8 +5,8 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BFI','BFI-A','BSI','BGF','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
-  const PRODUCT_PAGE_FAMILY={productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBfia:'BFI-A',bfiaPriceList:'BFI-A',productBsi:'BSI',productBhi:'BHI',bhiPriceList:'BHI',productBrh:'BRH',brhPriceList:'BRH',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
+  const FAMILIES=['CHC','CR','KV','BDX','BFI','BFI-A','BSI','BGF','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
+  const PRODUCT_PAGE_FAMILY={productBdx:'BDX',bdxPriceList:'BDX',productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBfia:'BFI-A',bfiaPriceList:'BFI-A',productBsi:'BSI',productBhi:'BHI',bhiPriceList:'BHI',productBrh:'BRH',brhPriceList:'BRH',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
     productBaseplate:'BASEPLATE',
@@ -127,6 +127,8 @@
     const dpPage={productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2'}[id];
     if(dpPage)return can('use_product')&&window.KeySuiteDP?.allowed(dpPage)===true;
     if(id==='dpPriceList')return can('manage_price_list')&&['DPV_A','DPV_B','DPHM','DRV','HU2'].some(family=>window.KeySuiteDP?.allowed(family));
+    if(id==='bdxPriceList')return can('manage_price_list')&&brandApi()?.state?.brands?.some(brand=>
+      brand.active!==false&&/^b\.g\.reich$/i.test(brand.brand_name)&&isBrandSeriesAllowed(brand.id,'BDX'));
     if(id==='bfiaPriceList')return can('manage_price_list')&&allowedFamilies().includes('BFI-A');
     if(Object.prototype.hasOwnProperty.call(SELECTOR_PAGE_FAMILY,id)){
       const bridge=window.__KEYSUITE_QUICK_SELECTION_OPENING__,family=SELECTOR_PAGE_FAMILY[id],quickBridge=can('use_quick_selection')&&bridge&&Number(bridge.expires||0)>=Date.now()&&upper(bridge.family)===family;
@@ -184,6 +186,7 @@
       setDisplay('.v3964-customer-pref',can('edit_customers'));
       setDisplay('[data-assembly-open]',can('create_quotations'));
       setDisplay('[data-go="dpPriceList"]',canOpenPage('dpPriceList'));
+      setDisplay('[data-go="bdxPriceList"]',canOpenPage('bdxPriceList'));
       setDisplay('nav button[data-page="keyAiSettings"]',can('keyai_access'),'block');
       const recentAllowed=can('view_quotations');const recentButton=document.getElementById('dashboardRecentQuotesButton');if(recentButton)recentButton.style.display=recentAllowed?'':'none';const recentDialog=document.getElementById('recentQuotesDialog');if(recentDialog&&!recentAllowed&&recentDialog.open)recentDialog.close();
       const active=document.querySelector('.page.active');if(active&&!canOpenPage(active.id))window.KeySuiteApp?.showPage?.('dashboard');
