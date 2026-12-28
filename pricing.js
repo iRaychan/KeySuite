@@ -81,6 +81,7 @@
     if(code==='BSI'&&window.KeySuiteBSI)return window.KeySuiteBSI.rates();
     if(code==='BHI'&&window.KeySuiteBHI)return window.KeySuiteBHI.rates();
     if(code==='BRH'&&window.KeySuiteBRH)return window.KeySuiteBRH.rates();
+    if(['BGH','BGSH'].includes(code))return window.KeySuiteHorizontalPumps?.[code]?.rates()||{MYR:1};
     if(code==='BDX')return window.KeySuiteBDX?.rates()||{MYR:1};
     if(code==='BFI-A')return window.KeySuiteBFIA?.rates()||{MYR:1};
     if(window.KeySuiteDP?.isFamily(code))return window.KeySuiteDP.rates();
@@ -1055,6 +1056,7 @@
     if(family==='BSI')return window.KeySuiteBSI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BHI')return window.KeySuiteBHI?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,sealCode:source.variant});
     if(family==='BRH')return window.KeySuiteBRH?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
+    if(['BGH','BGSH'].includes(family))return window.KeySuiteHorizontalPumps?.[family]?.findPrice(source.product_id,source.variant,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
     if(family==='BDX')return window.KeySuiteBDX?.findPrice(source.product_id,source.variant,{...options,customer,category:cat,pricingMode,v391_brand_id:source.v391_brand_id});
     if(family==='BFI-A')return window.KeySuiteBFIA?.findPrice(source.product_id,{...options,customer,category:cat,pricingMode});
     if(window.KeySuiteDP?.isFamily(family))return window.KeySuiteDP.findPrice(source.product_id,{...options,customer,category:cat,pricingMode});

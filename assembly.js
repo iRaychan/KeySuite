@@ -674,12 +674,12 @@ function engineAssemblyProblem(d){
  return check(items)||items.map(item=>check(item.pumpsetData?.bom||[])).find(Boolean)||'';
 }
 function isCompleteCloseCoupled(item){
- return ['BHI','BSI','BDX'].includes(sourceObject(item).product_family);
+ return ['BHI','BSI','BDX','BGH','BGSH'].includes(sourceObject(item).product_family);
 }
 function systemPumpsetDefault(item){
  const source=sourceObject(item);
- return ['HU2','BDX'].includes(source.product_family)||
-   source.assembly_items?.some?.(part=>sourceObject(part).product_family==='BDX')?1:2;
+ return ['HU2','BDX','BGH','BGSH'].includes(source.product_family)||
+   source.assembly_items?.some?.(part=>['BDX','BGH','BGSH'].includes(sourceObject(part).product_family))?1:2;
 }
 function syncAutomaticComponents(d=current){
  const manual=d?.description_manual?d.description:null,before=bomDescriptionState(d);
@@ -1133,7 +1133,7 @@ async function toSystem(){
  read();if(type!=='pumpset')return;if(!current?.items?.length){alert('Add at least one component first.');return}if(!current.customer_id){alert('Select a customer for this Pumpset.');return}
  const engineProblem=engineAssemblyProblem(current);if(engineProblem){alert(engineProblem);return}
  const sourceDraft=current,description=normalizeDescriptionIndentation(String(sourceDraft.description||'')).trim(),unitPrice=quoteUnitPrice(sourceDraft),
-   qty=sourceDraft.items.some(item=>sourceObject(item).product_family==='BDX')?1:2;
+   qty=sourceDraft.items.some(item=>['BDX','BGH','BGSH'].includes(sourceObject(item).product_family))?1:2;
  const resolvedCouplings=(sourceDraft.items||[]).filter(item=>item.section==='coupling').map(item=>JSON.parse(JSON.stringify(item))),resolvedCoupling=resolvedCouplings.find(isAutoCouplingItem)||resolvedCouplings[0]||null,couplingSnapshot=resolvedCoupling?JSON.parse(JSON.stringify(resolvedCoupling)):null;
  const grouped={model:sourceDraft.model_item||sourceDraft.name||'Pumpset',bomDescription:sourceDraft.model_item||sourceDraft.name||'Pumpset',description,descriptionManuallyEdited:!!sourceDraft.description_manual,qty,unitPrice,assemblyLevel:'COMPLETE_PUMPSET',assemblySection:'pumpset',section:'pumpset',productFamily:'ASSEMBLY',pricingSource:{product_family:'MANUAL',source_kind:'PUMPSET_TO_SYSTEM',pricing_mode:'assembly',calculated_price:unitPrice,assembly_items:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolved_coupling:couplingSnapshot,resolved_couplings:resolvedCouplings},pumpsetData:{sourceAssemblyId:sourceDraft.id,modelItem:sourceDraft.model_item||'',qty,unitPrice,bom:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolvedCoupling:couplingSnapshot,resolvedCouplings,capacity:{displayCapacity:!!sourceDraft.display_capacity,capacityValue:sourceDraft.capacity_value||'',capacityUnit:sourceDraft.capacity_unit||'m³/hr',headValue:sourceDraft.head_value||'',headUnit:sourceDraft.head_unit||'Mtr'}}};
  if(blockAssemblyMargin(sourceDraft.items||[]))return;const added=await addItem(grouped,{type:'system',section:'pumpset'});if(!added)return;sourceDraft.status='system';try{await persist(sourceDraft)}catch(error){console.warn('Pumpset source status could not be saved.',error)}

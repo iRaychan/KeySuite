@@ -11,6 +11,17 @@
 }
 #productBdx .bdx-model-details h3 {margin: 0;}
 #productBdx .bdx-model-details span {white-space: nowrap; color: #52647e;}
+:is(#productBgh,#productBgsh) .product-model-row:has(> .product-action-slots) {
+  min-width: 620px;
+  grid-template-columns: minmax(250px, 1fr) minmax(320px, 500px);
+}
+.horizontal-pump-model-details {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.horizontal-pump-model-details span {color: #52647e;}
 #bfiPriceList .bfi-price-rarity {width: 110px;}
 #bfiPriceList .pricelist-table th:last-child,
 #bfiPriceList .pricelist-table td:last-child {text-align: right;}

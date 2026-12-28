@@ -766,19 +766,7 @@
         <td>${stockV105()?formatQty(missing):'—'}</td><td>${formatQty(total-(stockV105()?reserve+missing:0))}</td></tr>`;
     });
     const headers=['Model','Total','Reserve','Not Complete','On Hand'];
-    const bdxModels=new Map();
-    for(const model of models.filter(row=>row.family==='BDX')){
-      if(!bdxModels.has(model.key))bdxModels.set(model.key,[]);
-      bdxModels.get(model.key).push(model);
-    }
-    const displayed=new Set(), rows=models.flatMap(model=>{
-      if(model.family!=='BDX')return renderRows([model]);
-      if(displayed.has(model.key))return [];
-      displayed.add(model.key);
-      return [`<tr><td colspan="5"><details><summary>${esc(model.model.replace(/[MT]$/i,''))}</summary>
-        ${stockTable(headers,renderRows(bdxModels.get(model.key)),'No matching configurations.')}
-        </details></td></tr>`];
-    });
+    const rows=renderRows(models);
     return `<p class="stock-summary">${formatQty(models.length)} ${models.length===1?'model':'models'} shown</p>
       ${stockTable(headers,rows,'No stock matches these filters.','aria-label="Stock Check results"')}
       ${['phase','catalogue'].map(review=>{
@@ -1757,7 +1745,7 @@
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
   const needsCatalogue=family=>family==='GWS'||window.KeySuiteDP?.isFamily(family)||window.KeyStockPhaseDisplay.isPhaseFamily(family);
-  const isBfiStock=model=>['BFI','BFIN','BDX'].includes(model.family);
+  const isBfiStock=model=>['BFI','BFIN','BDX','BGH','BGSH'].includes(model.family);
   const bfiPhase=code=>window.KeyStockPhaseDisplay.configuration(code)?.phase||'';
   function bfiPhaseModels(model){
     return ['1Ph','3Ph'].flatMap(phase=>{
@@ -1765,7 +1753,7 @@
       return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
-  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','BDX'].includes(family)||window.KeySuiteDP?.isFamily(family);
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','BDX','BGH','BGSH'].includes(family)||window.KeySuiteDP?.isFamily(family);
   function skuPricelistConfigurations(family,members){
     if(window.KeySuiteDP?.isFamily(family)){
       const options=new Map();
@@ -1775,8 +1763,8 @@
       }
       return options;
     }
-    if(family==='BDX')return new Map([1,3].map(phase=>{
-      const id='BDX:'+phase+'Ph';
+    if(['BDX','BGH','BGSH'].includes(family))return new Map((family==='BGSH'?[1]:[1,3]).map(phase=>{
+      const id=family+':'+phase+'Ph';
       return [id,{id,label:id,material:'Stainless Steel 304',phase:phase+' Phase',
         models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}];
     }));
@@ -2878,8 +2866,8 @@
       if(candidates.length===1)return candidates[0].model;
     }
     function configurations(model,linked,mappings,optionIds,skuCode){
-      if(model.family==='BDX')return linked.length?[]:(model.choices||[])
-        .filter(choice=>['BDX:1Ph','BDX:3Ph'].includes(choice.code))
+      if(['BDX','BGH','BGSH'].includes(model.family))return linked.length?[]:(model.choices||[])
+        .filter(choice=>window.KeyStockPhaseDisplay.configuration(choice.code)?.series===model.family)
         .map(choice=>({variant:choice.code,label:choice.label,selections:{}}));
       const choices=model.choices||[];
       if(hasSkuPricelistLink(model.family)){

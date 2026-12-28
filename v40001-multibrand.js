@@ -73,7 +73,7 @@
     return priceGroupFor(group||family);
   };
   const customerAllowsProduct=(brandId,productGroup='',family='',cid=navigationCustomerId())=>{
-    if(['BSI','BHI','BRH','BFI-A','BDX'].includes(customerPriceGroup(productGroup,family)))return true;
+    if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGSH'].includes(customerPriceGroup(productGroup,family)))return true;
     cid=String(cid||'');
     if(!cid)return true;
     const api=customerPreferenceApi();if(!api)return false;
@@ -167,7 +167,7 @@
   function pumpDataOfRow(row){try{return JSON.parse(row?.dataset?.pumpData||'{}')}catch(_){return {}}}
   function sourceFamily(source,row=null){return String(source?.product_family||source?.family||source?.productFamily||row?.dataset?.productFamily||'').toUpperCase()}
   function inferFamilyFromPage(page=''){
-    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBfia:'BFI-A',productBdx:'BDX',productBgf:'BGF',productBGJ:'BGJ',productBrh:'BRH',productBsi:'BSI',productBhi:'BHI',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
+    const map={productHSC:'HSC',productEngine:'ENGINE',productB:'B',productBCP:'BCP',productChc:'CHC',productCr:'CR',productKv:'KV',productBfi:'BFI',productBfia:'BFI-A',productBdx:'BDX',productBgh:'BGH',productBgsh:'BGSH',productBgf:'BGF',productBGJ:'BGJ',productBrh:'BRH',productBsi:'BSI',productBhi:'BHI',productG:'G',productBsv:'BSV',productBsw:'BSW',productIso:'ISO',productEs:'ES',productMotor:'MOTOR',productGws:'GWS',productKeyplc:'KEYPLC',productManifold:'MANIFOLD',productCoupling:'COUPLING',productBaseplate:'BASEPLATE',selector:'CHC',selectorCr:'CR',selectorKv:'KV',selectorBfi:'BFI',selectorBgf:'BGF',selectorBsw:'BSW',selectorEs:'ES',selectorIso:'ISO'};
     return map[page]||'';
   }
   function inferSeries(model,source={}){
@@ -931,6 +931,8 @@
       {label:'CR',family:'CR',productGroup:'CR',page:'productCr'},
       {label:'KV',family:'KV',productGroup:'KV',page:'productKv'},
       {label:'BDX',family:'BDX',productGroup:'BDX',page:'productBdx'},
+      {label:'BGH',family:'BGH',productGroup:'BGH',page:'productBgh'},
+      {label:'BGSH',family:'BGSH',productGroup:'BGSH',page:'productBgsh'},
       {label:'BFI',family:'BFI',productGroup:'BFI',page:'productBfi'},
       {label:'BFI-A',family:'BFI-A',productGroup:'BFI-A',page:'productBfia'},
       {label:'BGF',family:'BGF',productGroup:'BGF',page:'productBgf'},
@@ -964,10 +966,10 @@
     try{sessionStorage.setItem('keysuite-v41412-product-chc-generation',code)}catch(_){}
     window.KeySuiteProduct?.setChcGeneration?.(code);
   }
-  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BDX:'productBdx',BFI:'productBfi','BFI-A':'productBfia',BGF:'productBgf',BGJ:'productBGJ',BRH:'productBrh',BSI:'productBsi',BHI:'productBhi',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
+  function familyPage(fam){return ({HSC:'productHSC',ENGINE:'productEngine',B:'productB',BCP:'productBCP',CHC:'productChc',CR:'productCr',KV:'productKv',BDX:'productBdx',BGH:'productBgh',BGSH:'productBgsh',BFI:'productBfi','BFI-A':'productBfia',BGF:'productBgf',BGJ:'productBGJ',BRH:'productBrh',BSI:'productBsi',BHI:'productBhi',BSV:'productBsv',BSW:'productBsw',ISO:'productIso',SO:'productSo',ES:'productEs',MOTOR:'productMotor',GWS:'productGws',KEYPLC:'productKeyplc',MANIFOLD:'productManifold',COUPLING:'productCoupling',BASEPLATE:'productBaseplate'})[baseFamily(fam)]||''}
   function brandFamilies(brand){
     const key=String(brand.brand_key||'').toLowerCase(),built=isMasterBrand(brand)?BUILTIN_FAMILIES['b.g.reich']:BUILTIN_FAMILIES[key];
-    if(built)return built.map(f=>{
+    if(built)return built.filter(f=>!['BGH','BGSH'].includes(f.family)||/^b\.g\.reich$/i.test(brand.brand_name?.trim())).map(f=>{
       const group=f.productGroup||f.family;
       // V4.15.14: visible Left Panel name follows the saved Brand Series.
       // Engineering family / Price Group remains the routing source of truth.

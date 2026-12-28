@@ -1,0 +1,22 @@
+# V5.02.25 local candidate acceptance
+
+| Bug | Test or requirement | Status | Evidence |
+|---|---|---|---|
+| 001 | 37 flat BDX/2BDX configurations in one Stock Check table | PASS | Chrome and automated WebKit fixture rendered the release's Stock Check renderer. Verified leading 2, M/T names, one header and exact row links. |
+| 001 | Existing per-phase metrics, sorting and filters | PASS | Fixture checked distinct Total, Reserve, Not Complete and On Hand values, natural order, model search and location filter. Production inventory was not accessed or changed. |
+| 001 | Stock Card entry point | PASS | Stock Check rendered the existing Stock Card button and the exact item key plus phase. Full Stock Card operation with actual inventory was not tested. |
+| 002 | BGH 39 base models, 36 single-phase, 39 three-phase; BGSH one single-phase | PASS | Workbook row-by-row reconciliation and PostgreSQL seed verification. Both BGH 8-50 variants and all four unsupported phase combinations checked. |
+| 002 | Product model group/search, ratings, ports, phase filter, stock badge and action slots | PASS | Chrome and automated WebKit fixture. Three-phase-only models excluded from single phase; Assembly stayed in slot 4 with no Curve button. |
+| 002 | Both pricelists, editable USD, fixed MYR/Stock, blank rates, independent persistence and BGSH single-phase columns | PASS | Browser fixtures used the shared hold-to-edit control, saved BGH USD via an intercepted API, reloaded context, saved BGSH source price separately and verified the other series' rates were isolated. Database fixture separately verified independent persisted rate rows, allowed currencies and tenant isolation. |
+| 002 | RMB editing and refresh/login in a signed-in Supabase client | NOT TESTED | Uses the shared rate control with an independent RMB key. Fixture covered USD through the UI, an invalid RMB rate at the database, and context reload. |
+| 002 | Shared cost calculation, Stock Cost highlights, highest enabled source and two pricing modes | PASS | Real pricing and audit code on fixture data. Unset USD excluded, then converted at saved rate. Valid reference was blue without stock eligibility. With stock enabled, the higher Stock Cost won and displayed the pink source and light-green converted highlights. |
+| 002 | Quotation description and complete-pump Assembly/Quote handoffs | PASS | Browser captured actual transfer payloads. Verified BGH three-phase and BGSH single-phase descriptions, exact Stock/Price Link identity, quantity one and complete-pump Assembly route. |
+| 002 | Fixed MYR pricing | PASS | Fixture saved a BGSH Fixed MYR price through Pricelist and transferred that exact selling price to Quotation. |
+| 002 | Generated selling PDF and historical quotation lifecycle | NOT TESTED | A signed-in save/reopen/edit/copy/revise cycle, real quotation PDF and historical pricing comparison remain for local acceptance. |
+| 002 | Flat Stock Check rows and Quick Stock exact linkage | PASS | Browser fixture showed 75 BGH rows and one BGSH row. Quick Stock distinguished BGH model/phase search, exact link, quantities, supported zero rows, no BGSH 3Ph, and retained the dashboard draft. |
+| 002 | DB migration and access controls | PASS | Isolated PostgreSQL fixture used installed V5.02.24 function definitions with stubbed account and ledger tables. Applied, verified, rolled back and reapplied. Tested catalogue RLS, wildcard and explicit assignments, tenant pricing isolation, view-only update denial, anon denial, phase validation, event scope and commercial identity. |
+| 002 | Signed-in end-to-end inventory and permissions | NOT TESTED | Full receive, Stock Card/location, Stock Summary, Stock Code, reservations, Stock Out/Return, movement/history, serial, repair and cannibalisation were not exercised against a complete isolated KeySuite deployment. API and browser-storage confidentiality require role-based integration acceptance. |
+| Both | Native Safari 27.0.1 | BLOCKED | SafariDriver was installed but its native session request timed out. Automated WebKit independently passed. |
+| Both | Production readiness | PENDING APPROVAL | Local candidate only. GitHub deployment and production database migration were outside this request. |
+
+The BDX change removes the rendering branch that wrapped already-projected rows. Its existing identities, totals, calculation inputs, and Stock Card link parameters are retained. The new database migration only seeds BGH and BGSH catalogue rows.
