@@ -7,6 +7,7 @@
     BWO:{prefix:'bwo',label:'BWO',material:'Stainless Steel 304',type:'SS Semi-Open Pump',pressure:10,slots:[1,3]},
     DIVERTRON:{prefix:'divertron',label:'Divertron',material:'SS304 (Technopolymer)',type:'Submersible Pump',pressure:5,slots:[1]},
     SLJ:{prefix:'slj',label:'SLJ',material:'SS (Technopolymer)',type:'Submersible Pump',pressure:2,slots:[1]},
+    SLK:{prefix:'slk',label:'SLK',material:'SS304 (Technopolymer)',type:'Submersible Pump',pressure:7,slots:[1]},
     DRAINAGE:{prefix:'drainage',label:'Drainage',material:'Stainless Steel 304',type:'SS Submersible Pump',pressure:2,slots:[1]}
   });
   const codes=Object.keys(families);
@@ -23,6 +24,12 @@
   const connection=(family,product,separator)=>[inlet(family,product),product.outlet].filter(Boolean).join(separator);
   const description=(family,product,slot)=>{
     const spec=families[family], supply=phase(slot);
+    if(family==='SLK')return [
+      'B.G.Reich Submersible Pump Model: '+product.model,
+      'c/w\t'+Number(product.hp).toFixed(2)+'HP Motor (240V / 1Ph / 50Hz)',
+      'Discharge: '+product.outlet,
+      'Material: '+spec.material+' / Cer / Cer / Mechanical Seal'
+    ].join('\n');
     const lines=[
       'B.G.Reich '+spec.type+' Model: '+productName(family,product.model,slot),
       'c/w\t'+Number(product.hp)+'HP 2Pole Motor ('+(supply===1?240:415)+'V / '+supply+'Ph / 50Hz)',

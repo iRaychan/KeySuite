@@ -4,7 +4,7 @@
   const FAMILY = {
     productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
-    productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',productBdx:'BDX',productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productDrainage:'DRAINAGE',
+    productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',productBdx:'BDX',productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productSlk:'SLK',productDrainage:'DRAINAGE',
     productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
     productBaseplate:'BASEPLATE',productManifold:'MANIFOLD',productKeyplc:'KEYPLC'
@@ -105,7 +105,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
+    if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
@@ -214,11 +214,11 @@
     const candidates=rows.filter(row=>row.family===family);
     const exactKey=productId&&(String(productId).startsWith(family+':')?productId:family+':'+productId);
     const byId=candidates.filter(row=>row.key===exactKey);
-    const models=byId.length||['BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family)?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
+    const models=byId.length||['BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family)?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
     if(models.length!==1)return null;
     let configurations=models[0].configurations||[];
     if(family==='BRH'&&byId.length===1&&variant==='BRH:1Ph'&&!configurationId&&!configurations.length)return 0;
-    if(['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(family)&&!configurationId&&(models[0].catalogue_variants||models[0].bdx_variants)?.includes(variant)&&
+    if(['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(family)&&!configurationId&&(models[0].catalogue_variants||models[0].bdx_variants)?.includes(variant)&&
       !configurations.some(c=>c.variant===variant))return 0;
     if(configurationId)configurations=configurations.filter(c=>c.id===configurationId);
     else {
@@ -226,7 +226,7 @@
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
-        if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
+        if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(family)||window.KeySuiteDP?.isFamily(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
       const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
       // A caller with no selection for a tracked dimension cannot choose between
@@ -356,7 +356,7 @@
       const recorded=row.configurations||[];
       const phases=bfi?bfiCatalogue.get(phaseDisplay.searchKey(phaseDisplay.bfiBase(row.model))):null;
       const configs=bfi?recorded.filter(config=>phaseDisplay.configuration(config.variant)||Number(config.total)>0):
-        ['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(row.family)?[...recorded,...(row.catalogue_variants||row.bdx_variants||[])
+        ['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(row.family)?[...recorded,...(row.catalogue_variants||row.bdx_variants||[])
           .filter(variant=>!recorded.some(config=>config.variant===variant))
           .map(variant=>({variant,total:0,reserve:0,incomplete:0,on_hand:0}))]:
           recorded.length?recorded:[null];
@@ -369,37 +369,36 @@
       }
       for(const [index,config] of configs.entries()){
         const variant=String(config?.variant??'').trim();
-        const phase=bfi||['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(row.family)?phaseDisplay.configuration(variant):null;
+        const phase=bfi||['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(row.family)?phaseDisplay.configuration(variant):null;
         const model=phase?phaseDisplay.bfiName(row.model,phase.phase,phase.series,phase.slot):
           bfi?row.model+' (historical phase review)':row.model;
         const preferred=phase?(phase.slot?variant:phase.series+':'+phase.phase):['BSI','BHI'].includes(row.family)?config?.id:variant;
         const key=JSON.stringify([row.key||[row.family,row.model],preferred||config?.id||index]);
         if(!groups.has(key))groups.set(key,{
-          model,family:row.family,variant:config?.placeholder?'':variant,
-          quantities:quantityFields.map(()=>null),seen:new Set(),searchText:[],
+          model,family:row.family,variant,
+          entries:[],
           modelKey:phaseDisplay.searchKey(model),stockCode:codes?.[row.key]
         });
         const group=groups.get(key);
-        const dimensions=Object.values(config?.dimensions||{}).map(({values})=>values.join(' / ')).filter(Boolean);
+        const dimensions=Object.values(config?.dimensions||{}).flatMap(({values})=>values||[]);
         const material=phase?.series==='BFI'?'SS304':phase?.series==='BFIN'?'SS316':'';
-        group.searchText.push([model,row.model,row.family,row.family==='BSI'?'B.G.Reich':row.brand,codes?.[row.key],variant,material,...dimensions].join(' ').toLowerCase());
-        if(config?.placeholder)continue;
-        group.variant=variant;
-        if(group.seen.has(config?.id??index))continue;
-        group.seen.add(config?.id??index);
-        for(const [column,field] of quantityFields.entries()){
-          const raw=config?.[field];
-          const count=raw==null||raw===''?NaN:Number(raw);
-          if(group.seen.size===1)group.quantities[column]=Number.isFinite(count)?count:null;
-          else if(group.quantities[column]!=null)group.quantities[column]=Number.isFinite(count)?group.quantities[column]+count:null;
-        }
+        group.entries.push({
+          base:[row.model, model, row.family, row.family==='BSI'?'B.G.Reich':row.brand, codes?.[row.key]],
+          configuration:[variant,material,...dimensions], id:config?.id??index,
+          placeholder:config?.placeholder, variant,
+          quantities:quantityFields.map(field=>{
+            const raw=config?.[field];
+            const count=raw==null||raw===''?NaN:Number(raw);
+            return Number.isFinite(count)?count:null;
+          })
+        });
       }
     }
     return [...groups.values()].sort((a,b)=>window.KeySuitePumpCatalogue.compare(a.family===b.family?a.family:'',a.model,b.model)||phaseDisplay.compare(a.variant,b.variant));
   }
 
   function paintDialog(rows,search='',hasStockData=true) {
-    const query=search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const match=window.KeyStockModelSearch.compile(search);
     const phaseModel=search.trim().match(/^(BFIN?|BHIN?|BSIN?|BRH|BGH|BGCH)\s*\d+(?:-\d+)+[A-Z]*$/i);
     const key=window.KeyStockPhaseDisplay.searchKey(search.trim());
     const exactVariant=rows.some(row=>window.KeySuitePumpCatalogue.isFamily(row.family)&&row.modelKey===key&&
@@ -414,10 +413,17 @@
         }else if(exactModel){
           if(row.modelKey!==exactModel&&row.modelKey!==exactModel+'T'&&
              String(row.stockCode??'').trim().toUpperCase()!==search.trim().toUpperCase())continue;
-        }else if(!row.searchText.some(searchable=>query.every(term=>searchable.includes(term))))continue;
+        }
+        const entries=row.entries.filter(entry=>match(entry.base,entry.configuration));
+        if(!entries.length)continue;
         if(++matches>limit)continue;
+        const unique=[...new Map(entries.filter(entry=>!entry.placeholder).map(entry=>[entry.id,entry])).values()];
+        const quantities=[0,1,2,3].map(column=>
+          unique.length&&unique.every(entry=>entry.quantities[column]!=null)
+            ?unique.reduce((sum,entry)=>sum+entry.quantities[column],0):null
+        );
         const element=document.createElement('tr');
-        for(const [index,text] of [row.model,row.variant||'—',...row.quantities].entries()){
+        for(const [index,text] of [row.model,unique.at(-1)?.variant||'—',...quantities].entries()){
           const cell=element.insertCell();
           cell.textContent=text==null?'—':String(text);
           if(index===5)cell.dataset.stockState=text==null?'unknown':Number(text)>0?'available':'zero';

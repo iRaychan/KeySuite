@@ -38,7 +38,7 @@ const stock=[
       }})};
       window.KeyStock={fetchStockCodes:async()=>({'BFI:BFI 4-4':'PUMP-304'})};
     },stock);
-    for(const name of ['bfi-data-v42302.js','pump-catalogue-v50226.js','stock-phase-display.js','phase01-stock.js'])
+    for(const name of ['bfi-data-v42302.js','pump-catalogue-v50226.js','stock-phase-display.js','stock-model-search-v50227.js','phase01-stock.js'])
       await page.addScriptTag({path:path.join(root,name)});
     await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
     const search=page.locator('#quickStockSearch');

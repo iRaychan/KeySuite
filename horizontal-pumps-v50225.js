@@ -135,8 +135,8 @@
         `<button type="button" data-horizontal-pump-group="${label}" aria-pressed="${label===group}" class="product-series-button ${label===group?'active':''}">${label}</button>`).join('');
       $('ProductGrid').innerHTML=visible.map(p=>{
         const model=productName(p,phase);
-        return `<div class="product-model-row" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
-          <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${Number(p.hp)} HP</span><span>${esc(catalogue.connection(family,p,' × '))}</span></div>
+        return `<div class="product-model-row${family==='SLK'?' slk-model-row':''}" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
+          <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${family==='SLK'?Number(p.hp).toFixed(2):Number(p.hp)} HP</span><span>${esc(catalogue.connection(family,p,' × '))}</span></div>
           <div class="product-model-actions product-action-slots">
             <button class="btn keysuite-cost-button" data-horizontal-pump-action="cost" data-product-action-slot="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
             <button class="btn action-assembly" data-horizontal-pump-action="assembly" data-product-action-slot="assembly" type="button" ${canQuote()?'':'disabled'}>Assembly</button>

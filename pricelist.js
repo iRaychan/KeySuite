@@ -37,7 +37,7 @@
   const validRarity=value=>['common','many','rare','fixed'].includes(String(value||'').toLowerCase())?String(value).toLowerCase():'common';
   const currencyStorageKey=prefix=>prefix==='chc'?`ks_chc_${selectedChcGeneration.toLowerCase()}_price_currency`:`ks_${prefix}_price_currency`;
   const currentCurrency=prefix=>validCurrency(el(`${prefix}PriceCurrency`)?.value||localStorage.getItem(currencyStorageKey(prefix))||(prefix==='chc'&&selectedChcGeneration==='G2'?localStorage.getItem('ks_chc_price_currency'):'')||'USD');
-  const familyCode=prefix=>{if(prefix==='bfia')return 'BFI-A';if(prefix==='bswg')return 'BSW-G';const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BDX','BFI','BGF','BGH','BGJ','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE','BRH','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
+  const familyCode=prefix=>{if(prefix==='bfia')return 'BFI-A';if(prefix==='bswg')return 'BSW-G';const family=String(prefix||'chc').toUpperCase();return ['CHC','B','BCP','BDX','BFI','BGF','BGH','BGJ','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BRH','G','BSV','BSW','ES','ISO','GWS','KEYPLC'].includes(family)?family:'CHC'};
   const multiplierFamilyCode=prefix=>prefix==='chc'?(selectedChcGeneration==='G1'?'CHC_G1':'CHC_G2'):familyCode(prefix);
   const multiplierFamilyLabel=prefix=>prefix==='chc'?`CHC ${selectedChcGeneration}`:familyCode(prefix);
   const multiplierStateKey=(prefix,currency)=>prefix==='chc'?`chc:${selectedChcGeneration}:${currency}`:`${prefix}:${currency}`;
@@ -318,7 +318,7 @@
     const family=multiplierFamilyCode(prefix),familyLabel=multiplierFamilyLabel(prefix);
     message(prefix,`Saving ${familyLabel} ${currency} rate…`,'info');
     try{
-      if(['BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE'].includes(family)){
+      if(['BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE'].includes(family)){
         await ({BRH:window.KeySuiteBRH,'BFI-A':window.KeySuiteBFIA,BDX:window.KeySuiteBDX,...window.KeySuiteHorizontalPumps})[family].saveRate(currency,value);
         originalMultiplierValues.delete(key);setMultiplierUnlocked(prefix,currency,false);
         el(multiplierInputId(prefix,currency)).value=value.toFixed(6);

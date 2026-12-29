@@ -1,0 +1,45 @@
+# V5.02.27 modified file inventory
+
+Exact additions and replacements over the V5.02.26 FULL archive. No paths are deleted.
+
+- `ACCEPTANCE_V50227.md`
+- `CHANGELOG_V50227.md`
+- `DATABASE_CHANGES_V50227.md`
+- `KNOWN_LIMITATIONS_V50227.md`
+- `MODIFIED_FILES_V50227.md`
+- `PACKAGE_VERIFICATION_V50227.md`
+- `README_UPGRADE_V50227.md`
+- `RELEASE.json`
+- `SLK_WORKBOOK_RECONCILIATION_V50227.md`
+- `VERSION.txt`
+- `app.js`
+- `assembly.js`
+- `auth.js`
+- `categories.js`
+- `chc-g2-product-data-v414122.js`
+- `horizontal-pumps-v50225.js`
+- `index.html`
+- `keystock-v100.js`
+- `manifest.json`
+- `phase01-stock.js`
+- `phase01-v50210.css`
+- `pricelist.js`
+- `product-family-registry-v50047.js`
+- `pump-catalogue-v50226.js`
+- `release-version.js`
+- `selector/index.html`
+- `selector/product.html`
+- `stock-model-search-v50227.js`
+- `stock-source-v50088.js`
+- `supabase/functions/shared-chc/chc-data.js`
+- `supabase/migrations/20261230100000_v50227_slk_and_c6_retirement.sql`
+- `supabase/preflight_v50227.sql`
+- `supabase/verify_v50227.sql`
+- `sw.js`
+- `tests/v50226-browser.cjs`
+- `tests/v50227-browser.cjs`
+- `tests/verify-v50220-quick-stock.cjs`
+- `tools/package_v50227.py`
+- `v40001-customer-brand-settings.js`
+- `v40001-multibrand.js`
+- `v40407-role-authority.js`

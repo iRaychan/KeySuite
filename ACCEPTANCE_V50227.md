@@ -1,0 +1,18 @@
+# V5.02.27 acceptance
+
+Local release candidate. Production migration is **PENDING APPROVAL**. No production writes or GitHub deployment were performed.
+
+| Bug | Status | Evidence and remaining checks |
+|---|---|---|
+| 001 Sidebar sort | PASS locally | Automated WebKit ran the sidebar sorter on out-of-order buttons and verified that it retained the selected button. The actual label order is SLJ, SLK, SO. Native Safari and signed-in staging navigation are NOT TESTED. |
+| 002 C6 retirement | PASS for isolated catalogue and integrity checks | Read-only production preflight identified C6 key `CHC_G2:CHCP0316`, 25 C6 CHC 45 models, no active quantity, reservations, serial references, incomplete units, stock events or stock codes, and zero current or archived quotation search hits. The C6 Pricelist source row exists, with zero positive source prices. Local PostgreSQL tested the 25 → 24 catalogue transition, same-name G1 retention, refusal when active stock exists, and preservation of the source and historical configuration records. Both active C6 frontend catalogues independently reconcile from 25 to 24, with their separate G1 data untouched. Full staging coverage of Product and engineering routes, old document/PDF opening, and every commercial and inventory entry point is BLOCKED pending authenticated staging. |
+| 003 Configuration search | PASS locally | Automated WebKit exercised actual Stock Check, Stock by Location and Quick Stock renderers with synthetic inventory from two brands. CHCN, CHCN 45-30, compact or hyphenated case-insensitive queries, OEM and partial queries worked. CHCN returned total 2, reserved 0, incomplete 0, on hand 2. Base model and OEM searches returned the combined 4. A 3,500-match synthetic Quick Stock run displayed 150 rows. Live throughput and native Safari are NOT TESTED. |
+| 004 SLK | PASS for workbook, isolated SQL and basic browser rendering. BLOCKED for full release acceptance | All eight models, full source HP precision, exact phase, blank source prices, and quotation description were reconciled. Local PostgreSQL verified wildcard versus restricted access, no unassigned rate writes, independent USD/RMB and MYR source-price writes, all eight Quick Stock variants, and receipt-status continuity. Automated WebKit verified eight Product and Pricelist rows, a single row with the shared five action positions, text formatting, and hidden Curve. Real customer commercial authorization, costing/assembly/System and quotation/PDF, and authenticated stock lifecycle need an isolated staging environment and are BLOCKED. |
+
+## Test boundaries
+
+- Automated WebKit results are from Playwright. Actual native Safari for V5.02.27 is **NOT TESTED**.
+- The local SQL fixture used isolated PostgreSQL (PGlite), tested the full migration, and ran the catalogue and Quick Stock SQL with synthetic inventory and permissions. It modeled the corrected V5.02.26 functions and supporting relations. The production schema and the 14 SQL patch anchors were verified separately with read-only queries.
+- The V5.02.26 browser regression passed for existing complete-pump Product/Pricelist, quotation and assembly handoffs, stock variants, ordering and permissions. These use synthetic authorization and are not production sign-in tests.
+- A staged local Pages build verified 759 runtime reference edges and copied 483 existing files byte-for-byte. The 72 unresolved literal references reported by the build are inherited.
+- Production verification of installed V5.02.27 function definitions and full authenticated Owner/restricted-user acceptance remain **PENDING APPROVAL**. The candidate is not production-ready while staging checks are outstanding.

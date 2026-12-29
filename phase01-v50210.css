@@ -22,6 +22,18 @@
   white-space: nowrap;
 }
 .horizontal-pump-model-details span {color: #52647e;}
+#productSlk .horizontal-pump-model-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 16px;
+  white-space: nowrap;
+}
+#productSlk .slk-model-row {
+  grid-template-columns: minmax(max-content, 1fr) auto;
+  min-width: max-content;
+}
+#productSlk .product-model-grid {overflow-x: auto;}
 #bfiPriceList .bfi-price-rarity {width: 110px;}
 #bfiPriceList .pricelist-table th:last-child,
 #bfiPriceList .pricelist-table td:last-child {text-align: right;}

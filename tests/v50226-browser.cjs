@@ -23,7 +23,7 @@ async function main(){
  try{
   const page=await browser.newPage();
   const mainHtml=read('index.html');
-  const sections=input.flatMap(([,name,prefix])=>['product'+name,prefix+'PriceList'])
+  const sections=[...input.flatMap(([,name,prefix])=>['product'+name,prefix+'PriceList']),'productSlk','slkPriceList']
     .map(id=>mainHtml.match(new RegExp('<section id="'+id+'"[\\s\\S]*?</section>'))[0]);
   await page.route('http://keysuite.test/',route=>route.fulfill({contentType:'text/html',
     body:'<main id="appView">'+sections.join('')+'</main><div id="quotationHistoryNotice"></div>'+
@@ -62,7 +62,7 @@ async function main(){
    window.KeySuitePriceList={renderBrhSettings:prefix=>window.KeySuiteHorizontalPumps[
     input.find(row=>row[2]===prefix)[0]].renderPrices()};
   },{input,chc});
-  for(const file of ['pump-catalogue-v50226.js','stock-phase-display.js','phase01-stock.js','horizontal-pumps-v50225.js'])
+  for(const file of ['pump-catalogue-v50226.js','stock-phase-display.js','stock-model-search-v50227.js','phase01-stock.js','horizontal-pumps-v50225.js'])
     await page.addScriptTag({path:path.join(root,file)});
   await page.evaluate(()=>document.dispatchEvent(new Event('DOMContentLoaded')));
   const select=async(family,id)=>page.evaluate(async({family,id})=>{

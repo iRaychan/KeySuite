@@ -571,6 +571,20 @@
     return name+(phase[2]==='3'?'T':'')+' · '+phase[2]+'Ph';
   }
   function configLabel(config){const terms=[];for(const [gid,oid] of Object.entries(config.selections||{})){const g=state.groups.find(g=>g.id===gid);terms.push(`${g?.label||'Retired group'}: ${optionLabel(oid)}`);}if(config.variant)terms.unshift(config.variant);return terms.join(' · ')||'Unconfigured';}
+  function stockSearch(term) {
+    const match=window.KeyStockModelSearch.compile(term);
+    const labels=new Map(state.options.map(option=>[option.id,option]));
+    return (model,config,projection)=> {
+      if(!model)return false;
+      const base=[model.model,stockCodes?.[model.key],model.brand,model.family,projection?.model];
+      if(!config)return match(base);
+      const selected=Object.values(config.selections||{}).flat().flatMap(id=>{
+        const option=labels.get(id);
+        return option?[option.label,option.prefix]:[];
+      });
+      return match(base,[config.variant,inventoryVariantLabel(model,config.variant),...selected]);
+    };
+  }
   function stockRows() {
     const active=new Map(), missing=new Map(), configs=new Map();
     for(const b of currentBatches()){
@@ -728,8 +742,9 @@
       &&(!stockFilter.serial.trim()||b.serials?.some(serial=>textMatch(serial,stockFilter.serial))));
   }
   function stockCheckResults(){
-    const configs=configById(), catalogue=new Set(state.catalog.map(i=>i.key));
+    const catalogue=new Set(state.catalog.map(i=>i.key));
     const visibleItems=items().filter(i=>!family||i.family===family);
+    const byKey=new Map(visibleItems.map(i=>[i.key,i]));
     const projections=new Map(visibleItems.map(i=>[i.key,
       isBfiStock(i)?bfiPhaseModels(i):needsCatalogue(i.family)&&!catalogue.has(i.key)?[]:[i]]));
     const metricKey=config=>{
@@ -740,7 +755,13 @@
       const phase=stockProjection(config.variant);
       return config.item_key+':'+(rows.some(row=>row.stockPhase===phase)?phase:'historical');
     };
-    const totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set(state.configurations.map(metricKey));
+    const search=stockSearch(query);
+    const configs=new Map(state.configurations.filter(config=>{
+      const phase=stockProjection(config.variant);
+      const projection=projections.get(config.item_key)?.find(row=>row.stockPhase===phase);
+      return search(byKey.get(config.item_key),config,projection);
+    }).map(config=>[config.id,config]));
+    const totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set([...configs.values()].map(metricKey));
     for(const b of batchesForCheck(configs)){
       const key=metricKey(configs.get(b.configuration_id));
       totals.set(key,(totals.get(key)||0)+(b.total??Number(b.quantity)));
@@ -749,8 +770,8 @@
     }
     const requireBatch=Boolean(stockFilter.location.trim()||stockFilter.supplier.trim()||stockFilter.serial.trim());
     const matches=i=>{
-      if(query&&![i.brand,i.family,i.model,stockCodes?.[i.key]].join(' ').toLowerCase().includes(query.toLowerCase()))return false;
       const key=i.stockPhase?i.key+':'+i.stockPhase:i.key;
+      if(!configured.has(key)&&!search(byKey.get(i.key),null,i))return false;
       const total=totals.get(key)||0;
       return (!requireBatch||totals.has(key))&&(status!=='positive'||total>0)
         &&(status!=='zero'||total===0)&&(status!=='unconfigured'||!configured.has(key));
@@ -946,7 +967,8 @@
     const model=item();
     if(!model)return '<p>This model is unavailable.</p>';
     const phases=isBfiStock(model)?bfiPhaseModels(model).map(row=>row.stockPhase):[];
-    const configs=new Map(state.configurations.filter(c=>c.item_key===selected&&
+    const filterSearch=['check','location'].includes(trail.at(-1)?.tab)?stockSearch(query):()=>true;
+    const configs=new Map(state.configurations.filter(c=>c.item_key===selected&&filterSearch(model,c)&&
       (!detailPhase||(detailPhase==='historical'?!phases.includes(stockProjection(c.variant)):stockProjection(c.variant)===detailPhase))).map(c=>[c.id,c]));
     const allBatches=batchesForCheck(configs).sort((a,b)=>(newestFirst?-1:1)*(
       (a.received_on||localDate(a.created_at)).localeCompare(b.received_on||localDate(b.created_at))
@@ -3195,9 +3217,11 @@
   }
   function table() {
     const models=new Map(), allowed=new Set(filtered().map(i=>i.key));
+    const locationSearch=tab==='location'?stockSearch(query):null;
     for(const row of stockRows()){
-      if(!allowed.has(row.item.key))continue;
-      if(tab==='location'&&(!row.config||row.location!==location))continue;
+      if(locationSearch){
+        if(!row.config||row.location!==location||(family&&row.item.family!==family)||!locationSearch(row.item,row.config))continue;
+      }else if(!allowed.has(row.item.key))continue;
       const exact=tab==='location'&&window.KeySuitePumpCatalogue.isFamily(row.item.family)&&row.config?.variant;
       const identity=exact?row.item.key+'|'+row.config.variant:row.item.key;
       const list=models.get(identity)||[];

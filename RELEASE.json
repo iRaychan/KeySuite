@@ -1,10 +1,10 @@
 {
-  "version": "5.02.26",
-  "package_version": "5.02.26",
-  "baseline": "5.02.25 FULL package",
-  "upgrade_supported_from": "5.02.25 FULL package",
+  "version": "5.02.27",
+  "package_version": "5.02.27",
+  "baseline": "5.02.26 FULL package and hosted corrective function migration",
+  "upgrade_supported_from": "5.02.26 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50226",
+  "package_revision": "v50227",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -29,14 +29,14 @@
     "BWO": "261229-V1.0 catalogue",
     "Divertron": "261229-V1.0 catalogue",
     "SLJ": "261229-V1.0 catalogue",
-    "Drainage": "261229-V1.0 catalogue"
+    "Drainage": "261229-V1.0 catalogue",
+    "SLK": "261229-V1.0 catalogue"
   },
   "changes": [
-    "Bug 001: Bounded quotation history cache and quota recovery.",
-    "Bug 002: Replace BGSH with BGCH.",
-    "Bug 003: Verify and recover uncertain receipts.",
-    "Bug 004: Shared multistage catalogue sorting.",
-    "Bug 005: Add five B.G.Reich complete-pump series."
+    "Bug 001: Sort the B.G.Reich Product sidebar by displayed series label.",
+    "Bug 002: Retire the C6 CHC 45-10-2 catalogue identity.",
+    "Bug 003: Match stock configuration and OEM identities before aggregation.",
+    "Bug 004: Add the independent SLK commercial and stock catalogue."
   ],
   "known_issues": [
     "BGCH and the five new series have no verified engineering curves or dimensions. The KeyStock timeout action and inner statement are unresolved.",
@@ -55,10 +55,9 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50226",
+  "asset_revision": "50227",
   "new_database_migrations": [
-    "20261229100000_v50226_pump_catalogue.sql",
-    "20261229100100_v50226_receipt_status.sql"
+    "20261230100000_v50227_slk_and_c6_retirement.sql"
   ],
   "carried_forward_database_migrations": [
     "20261228100000_v50225_horizontal_pumps.sql",
@@ -84,10 +83,11 @@
     "20261221140005",
     "20261221140606",
     "20261221140634",
-    "20261228152218"
+    "20261228152218",
+    "20261229150341"
   ],
   "local_acceptance": {
-    "report": "ACCEPTANCE_V50226.md"
+    "report": "ACCEPTANCE_V50227.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }
