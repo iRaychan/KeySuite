@@ -3,7 +3,7 @@
 if(window.__KEYSUITE_BFI_V42302__)return;window.__KEYSUITE_BFI_V42302__=true;
 const $=id=>document.getElementById(id),DB=()=>window.KeySuiteBFIProductData||{models:[]},esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=(v,d=2)=>Number(v||0).toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d});
 let data=null,access=null,selectedSeries='ALL',priceMaterial='SS304',brandContext={name:'B.G.Reich',brandSeries:'BFI',sellingSeries:'BFI'};
-function rows(){return (data?.bfiProducts?.length?data.bfiProducts:DB().models||[]).slice()}
+function rows(){return window.KeySuitePumpCatalogue.sort('BFI',data?.bfiProducts?.length?data.bfiProducts:DB().models||[])}
 function brandName(){return brandContext.name||'B.G.Reich'}
 function baseModelName(model){return String(model||'').trim().replace(/^BFIN\b/i,'BFI').replace(/[TE]+$/i,'').trim()}
 function materialCode(value){return /316|\bBFIN\b/i.test(String(value||''))?'SS316':'SS304'}

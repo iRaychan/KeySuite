@@ -153,7 +153,7 @@
     return false;
   }
   function renderModelsG2(){
-    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
+    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=products().filter(p=>seriesName(p.model)===selectedSeries);rows=window.KeySuitePumpCatalogue.sort('CHC',rows);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
     $('productSeriesTitle').textContent=selectedSeries?chcDisplayModel(selectedSeries):'Models';$('productModelCount').textContent=`${rows.length} model${rows.length===1?'':'s'}`;
     $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row"><h3>${esc(chcDisplayModel(p.model))}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC models.</div>';
     const grid=$('productModelGrid');
@@ -163,7 +163,7 @@
   }
 
   function renderModelsG1(){
-    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=g1Products().filter(p=>seriesName(p.model)===selectedSeries);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
+    const query=String($('productModelInput')?.value||'').trim().toLowerCase();let rows=g1Products().filter(p=>seriesName(p.model)===selectedSeries);rows=window.KeySuitePumpCatalogue.sort('CHC',rows);if(query)rows=rows.filter(p=>matchesChcModel(p.model,query));
     $('productSeriesTitle').textContent=selectedSeries?chcDisplayModel(selectedSeries):'Models';$('productModelCount').textContent=`${rows.length} C4 model${rows.length===1?'':'s'}`;
     $('productModelGrid').innerHTML=rows.length?rows.map(p=>`<div class="product-model-row" data-product-generation="G1"><h3>${esc(chcDisplayModel(p.model))}</h3><div class="product-model-actions"><button class="btn secondary product-action-button" type="button" data-product-g1-view="${esc(p.model)}">Curve</button><button class="btn action-assembly product-action-button" type="button" data-product-g1-assembly="${esc(p.model)}">Assembly</button><button class="btn action-quote product-action-button" type="button" data-product-g1-add="${esc(p.model)}">Quote</button></div></div>`).join(''):'<div class="product-empty">No matching CHC C4 models.</div>';
     const grid=$('productModelGrid');

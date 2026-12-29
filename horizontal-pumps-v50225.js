@@ -1,13 +1,15 @@
 (() => {
   'use strict';
 
-  function createSeries(family, prefix, productPage, groups, phases) {
+  const catalogue=window.KeySuitePumpCatalogue;
+  function createSeries(family, spec, groups) {
+    const {prefix,material,slots:phases}=spec;
+    const productPage='product'+prefix[0].toUpperCase()+prefix.slice(1);
     const $ = suffix => document.getElementById(prefix+suffix);
     const pricePage = prefix+'PriceList';
     const table = name => 'ks_horizontal_pump_'+name;
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-    const material = 'Stainless Steel 304';
     const currencies = ['MYR','USD','RMB'];
     const rarities = {many:'Many',common:'Common',rare:'Rare',fixed:'Fixed'};
     const context = () => window.KEYSUITE_SECURE_DATA;
@@ -16,8 +18,8 @@
     const canEdit = () => level('manage_price_list') === 'full';
     const canCost = () => ['view','full'].includes(level('view_costing_breakdown'));
     const canQuote = () => canCost() && level('create_quotations') === 'full';
-    const phaseCode = phase => family+':'+phase+'Ph';
-    const productName = (product,phase) => product.model+(phase===3?'T':'');
+    const phaseCode = slot => catalogue.slotCode(family,slot);
+    const productName = (product,slot) => catalogue.productName(family,product.model,slot);
     const key = (id,phase,currency) => [id,phase,currency].join('|');
     const searches = (name,input) => name.toLowerCase().replace(/\s+/g,'').includes(input.value.toLowerCase().replace(/\s+/g,''));
     let cache, pending, group = groups[0];
@@ -49,7 +51,7 @@
         if(pending!==request||context()!==current)return null;
         const products=models.map(model=>({...model,phases:configs.filter(c=>c.model_id===model.id).map(c=>c.phase)}));
         products.sort((a,b)=>groups.indexOf(a.product_group)-groups.indexOf(b.product_group)||
-          a.model.localeCompare(b.model,'en',{numeric:true}));
+          catalogue.compare(family,a.model,b.model));
         return cache={current,products,prices:new Map(prices.map(p=>[key(p.model_id,p.phase,p.currency),p])),
           multipliers:Object.fromEntries(multipliers.map(r=>[r.currency,Number(r.multiplier)]))};
       }).finally(()=>{if(pending===request)pending=null;});
@@ -80,16 +82,11 @@
         stockModel:model,stockVariant:variant,useSelectedBrand:false,v391_brand_id:String(master.id)
       });
       return calc?{family,product:{...product,model},customer,category,material,variant,calc,
-        sourceExtra:{model,stock_variant:variant,pump_material:material,motor_phase:phase+'Ph'}}:null;
+        sourceExtra:{model,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph'}}:null;
     }
 
     function description(product,phase){
-      return [
-        'B.G.Reich Horizontal Multistage Pump Model: '+productName(product,phase),
-        'c/w\t'+Number(product.hp)+'HP 2Pole Motor ('+(phase===1?240:415)+'V / '+phase+'Ph / 50Hz)',
-        'Suction & Discharge: '+product.inlet+' x '+product.outlet,
-        'Material: '+material+' / Mechanical Seal'
-      ].join('\n');
+      return catalogue.description(family,product,phase);
     }
 
     async function action(id,variant,type,assemblyAction){
@@ -111,7 +108,7 @@
       const item={model,description:description(product,phase),qty:1,unit:'unit',brand:'B.G.Reich',
         brandId:master.id,productFamily:family,unitPrice:found?.calc?.finalPrice??null,
         pricingSource:{...(found?pricing.sourceSnapshot(found):{}),product_family:family,product_id:id,
-          model,variant,stock_variant:variant,pump_material:material,motor_phase:phase+'Ph',
+          model,variant,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph',
           v391_brand_id:String(master.id),v41413_price_group_code:family,customer_id:customer.id}};
       const reason=pricing.quoteBlockReason(found?.calc);
       if(type==='cost'&&found)await window.KeySuiteCostingAudit?.open(item,model+' Costing Audit');
@@ -124,7 +121,13 @@
 
     function renderProduct(){
       if(!cache||cache.current!==context()||!brand())return;
-      const phase=Number($('Supply').value);
+      const supply=Number($('Supply').value),auto=$('Automatic');
+      if(auto){
+        if(supply===3)auto.value='no';
+        auto.disabled=supply===3;
+        auto.querySelector('option[value=yes]').disabled=supply===3;
+      }
+      const phase=supply===1&&auto?.value==='yes'?11:supply;
       const visible=cache.products.filter(p=>p.phases.includes(phase)&&(group===groups[0]||p.product_group===group)&&
         searches(productName(p,phase),$('ModelSearch')));
       $('Count').textContent=visible.length+' models';
@@ -133,7 +136,7 @@
       $('ProductGrid').innerHTML=visible.map(p=>{
         const model=productName(p,phase);
         return `<div class="product-model-row" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
-          <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${Number(p.hp)} HP</span><span>${esc(p.inlet)} × ${esc(p.outlet)}</span></div>
+          <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${Number(p.hp)} HP</span><span>${esc(catalogue.connection(family,p,' × '))}</span></div>
           <div class="product-model-actions product-action-slots">
             <button class="btn keysuite-cost-button" data-horizontal-pump-action="cost" data-product-action-slot="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
             <button class="btn action-assembly" data-horizontal-pump-action="assembly" data-product-action-slot="assembly" type="button" ${canQuote()?'':'disabled'}>Assembly</button>
@@ -146,7 +149,8 @@
     function renderPrices(){
       if(!cache||cache.current!==context()||!brand())return;
       const currency=$('PriceCurrency').value, disabled=canEdit()?'':'disabled';
-      $('PriceRows').innerHTML=cache.products.filter(p=>searches(p.model,$('PriceSearch'))).map(p=>{
+      $('PriceRows').innerHTML=cache.products.filter(p=>searches(p.model,$('PriceSearch'))||
+        p.phases.some(slot=>searches(productName(p,slot),$('PriceSearch')))).map(p=>{
         const cells=phases.map(phase=>{
           if(!p.phases.includes(phase))return '<td colspan="2" class="muted">Unavailable</td>';
           const row=cache.prices.get(key(p.id,phase,currency)), model=productName(p,phase);
@@ -217,6 +221,7 @@
       for(const id of ['UsdMultiplier','RmbMultiplier'])$(id).value='';
     }
     $('Supply').onchange=renderProduct;
+    if($('Automatic'))$('Automatic').onchange=renderProduct;
     $('ModelSearch').oninput=renderProduct;
     $('PriceSearch').oninput=renderPrices;
     $('Series').onclick=event=>{
@@ -254,9 +259,8 @@
     return {pageShown,findPrice,rates,saveRate,renderPrices};
   }
 
-  window.KeySuiteHorizontalPumps = {
-    BGH: createSeries('BGH','bgh','productBgh',
-      ['All BGH','BGH 2','BGH 4','BGH 8','BGH 12','BGH 16','BGH 20'], [1,3]),
-    BGSH: createSeries('BGSH','bgsh','productBgsh',['All BGSH'], [1])
-  };
+  window.KeySuiteHorizontalPumps=Object.fromEntries(Object.entries(catalogue.families).map(([family,spec])=>[
+    family,createSeries(family,spec,family==='BGH'
+      ? ['All BGH','BGH 2','BGH 4','BGH 8','BGH 12','BGH 16','BGH 20'] : ['All '+spec.label])
+  ]));
 })();

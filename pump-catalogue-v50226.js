@@ -1,0 +1,58 @@
+(() => {
+  'use strict';
+  const families=Object.freeze({
+    BGH:{prefix:'bgh',label:'BGH',material:'Stainless Steel 304',type:'Horizontal Multistage Pump',pressure:10,slots:[1,3]},
+    BGCH:{prefix:'bgch',label:'BGCH',material:'SS (CI Connection)',type:'Horizontal Multistage Pump',pressure:10,slots:[1]},
+    'BSW-G':{prefix:'bswg',label:'BSW-G',material:'CI / CI / CS',type:'Submersible Pump',pressure:2,slots:[11,1,3]},
+    BWO:{prefix:'bwo',label:'BWO',material:'Stainless Steel 304',type:'SS Semi-Open Pump',pressure:10,slots:[1,3]},
+    DIVERTRON:{prefix:'divertron',label:'Divertron',material:'SS304 (Technopolymer)',type:'Submersible Pump',pressure:5,slots:[1]},
+    SLJ:{prefix:'slj',label:'SLJ',material:'SS (Technopolymer)',type:'Submersible Pump',pressure:2,slots:[1]},
+    DRAINAGE:{prefix:'drainage',label:'Drainage',material:'Stainless Steel 304',type:'SS Submersible Pump',pressure:2,slots:[1]}
+  });
+  const codes=Object.keys(families);
+  const isFamily=family=>Object.hasOwn(families,family);
+  const slotCode=(family,slot)=>family+(family==='BSW-G'?({11:':MA',1:':M',3:':T'})[slot]:':'+slot+'Ph');
+  const phase=slot=>slot===3?3:1;
+  const productName=(family,base,slot)=>base+(family==='BSW-G'?({11:'MA',1:'M',3:'T'})[slot]:slot===3?'T':'');
+  const configuration=code=>{
+    const [series]=String(code||'').split(':');
+    const slot=families[series]?.slots.find(n=>slotCode(series,n).toUpperCase()===String(code).toUpperCase());
+    return slot?{series,slot,phase:phase(slot)+'Ph'}:null;
+  };
+  const inlet=(family,product)=>family==='SLJ'&&product.model==='SLJ 400'?'':product.inlet;
+  const connection=(family,product,separator)=>[inlet(family,product),product.outlet].filter(Boolean).join(separator);
+  const description=(family,product,slot)=>{
+    const spec=families[family], supply=phase(slot);
+    const lines=[
+      'B.G.Reich '+spec.type+' Model: '+productName(family,product.model,slot),
+      'c/w\t'+Number(product.hp)+'HP 2Pole Motor ('+(supply===1?240:415)+'V / '+supply+'Ph / 50Hz)',
+      (inlet(family,product)?'Suction & Discharge: ':'Discharge: ')+connection(family,product,' x '),
+      'Material: '+spec.material+' / Mechanical Seal'
+    ];
+    if(slot===11||['DIVERTRON','DRAINAGE'].includes(family))lines.push('* with Float switch *');
+    if(family==='SLJ'&&product.model==='SLJ 400V')lines.push('* with Vertical stand *');
+    return lines.join('\n');
+  };
+  const natural=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  const chcFamilies=new Set(['CHC','CHC_G1','CHC_G2','CHC C4','CHC C6']);
+  function impellerKey(model){
+    const match=/^CHC[NS]?\s+(\d+)-(\d+)(?:-(\d+))?([MTE]?)$/i.exec(model);
+    return match?[Number(match[1]),Number(match[2]),-Number(match[3]||0),match[4].toUpperCase()==='T'?1:0]:null;
+  }
+  function compare(family,left,right){
+    const a=String(left??''),b=String(right??'');
+    if(chcFamilies.has(family)){
+      const x=impellerKey(a),y=impellerKey(b);
+      if(x&&y)for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]-y[i];}
+      else if(x||y)return x?-1:1;
+    }
+    if(family==='BSW-G'){
+      const x=/^(.*\d)(MA|M|T)$/i.exec(a), y=/^(.*\d)(MA|M|T)$/i.exec(b);
+      const order=['MA','M','T'];
+      if(x&&y)return natural.compare(x[1],y[1])||order.indexOf(x[2].toUpperCase())-order.indexOf(y[2].toUpperCase());
+    }
+    return natural.compare(a,b)||a.localeCompare(b,'en');
+  }
+  const sort=(family,rows,key=row=>row.model)=>[...rows].sort((a,b)=>compare(family,key(a),key(b)));
+  window.KeySuitePumpCatalogue=Object.freeze({families,codes,isFamily,slotCode,phase,productName,configuration,connection,description,compare,sort});
+})();

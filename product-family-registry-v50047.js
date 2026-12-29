@@ -4,7 +4,7 @@
   if (window.KeySuiteProductFamilies) return;
   const families = Object.freeze([
     { code: 'BASEPLATE', label: 'Baseplate' }, { code: 'BDX', label: 'BDX' }, { code: 'BFI', label: 'BFI' }, { code: 'BFI-A', label: 'BFI-A' },
-    { code: 'BGH', label: 'BGH' }, { code: 'BGSH', label: 'BGSH' },
+    { code: 'BGH', label: 'BGH' }, { code: 'BGCH', label: 'BGCH' }, { code: 'BSW-G', label: 'BSW-G' }, { code: 'BWO', label: 'BWO' }, { code: 'DIVERTRON', label: 'Divertron' }, { code: 'SLJ', label: 'SLJ' }, { code: 'DRAINAGE', label: 'Drainage' },
     { code: 'B', label: 'B' }, { code: 'BCP', label: 'BCP' },
     { code: 'BGF', label: 'BGF' }, { code: 'BHI', label: 'BHI' }, { code: 'BGJ', label: 'BGJ' }, { code: 'BRH', label: 'BRH' }, { code: 'BSI', label: 'BSI' }, { code: 'G', label: 'G' }, { code: 'BSV', label: 'BSV' },
     { code: 'BSW', label: 'BSW' },

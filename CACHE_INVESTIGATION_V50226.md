@@ -1,0 +1,7 @@
+# Bug 001 — Quotation History browser storage
+
+V5.02.25 kept a company-and-user summary key, merged every fetched page into it, and imposed no size or row cap. Deduplication could only prevent repeat identifiers. The full-document backup also kept extending an unscoped legacy cache. The reported browser exception identifies the summary write that hit quota. Total browser use and unrelated keys on the operator's device were not measured. Drafts, preferences and tokens contribute to the same browser quota and have their own storage paths.
+
+The new cache stores verified online summaries and documents separately within each company-and-user entry. Each section is bounded to 100 records and 200,000 serialized characters. Up to three recent scopes are retained for 30 days, with the active scope cleared on authentication context reset. Obsolete V5.00.87 summary and sync keys can be removed after live retrieval. Legacy full-document caches, editable drafts, preferences, and authentication data are untouched by this cleanup. IndexedDB was unnecessary for the bounded backup. A full quota on unrelated data can still prevent a new backup. Live and unavailable notifications distinguish the two conditions.
+
+Automated WebKit exercised the actual cache functions with 4,000 inputs, simulated browser quota exhaustion, recovery, legacy summary cleanup, separate company and user identities, and draft/preference preservation. The isolated browser fixture did not authenticate against Supabase or exercise end-to-end quotation saving, offline opening, or native Safari.

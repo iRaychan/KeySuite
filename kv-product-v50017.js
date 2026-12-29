@@ -44,7 +44,7 @@
   function route(model,route){const payload=typeof model==='object'?model:payloadFor(model);if(payload)routeSelection(payload,route)}
   function render(){
     const natural=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
-    const all=catalogue().sort((a,b)=>natural(a.model,b.model));
+    const all=window.KeySuitePumpCatalogue.sort('KV',catalogue());
     const series=[...new Set(all.map(row=>row.series).filter(Boolean))].sort(natural);
     if(!series.includes(selectedSeries))selectedSeries=series[0]||'';
     const query=String($('kvProductModelInput')?.value||'').trim().toLowerCase();

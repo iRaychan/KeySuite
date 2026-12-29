@@ -1,10 +1,10 @@
 {
-  "version": "5.02.25",
-  "package_version": "5.02.25",
-  "baseline": "5.02.24 FULL package",
-  "upgrade_supported_from": "5.02.24 FULL package",
+  "version": "5.02.26",
+  "package_version": "5.02.26",
+  "baseline": "5.02.25 FULL package",
+  "upgrade_supported_from": "5.02.25 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50225",
+  "package_revision": "v50226",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -24,14 +24,22 @@
     "BRH": "261222-V1.0 catalogue",
     "BDX": "261227-V1.0 catalogue",
     "BGH": "261228-V1.0 catalogue",
-    "BGSH": "261228-V1.0 catalogue"
+    "BGCH": "261229-V1.1 catalogue",
+    "BSW-G": "261229-V1.0 catalogue",
+    "BWO": "261229-V1.0 catalogue",
+    "Divertron": "261229-V1.0 catalogue",
+    "SLJ": "261229-V1.0 catalogue",
+    "Drainage": "261229-V1.0 catalogue"
   },
   "changes": [
-    "Bug 001: Flatten BDX and 2BDX Stock Check rows.",
-    "Bug 002: Add independent B.G.Reich BGH and BGSH complete-pump series."
+    "Bug 001: Bounded quotation history cache and quota recovery.",
+    "Bug 002: Replace BGSH with BGCH.",
+    "Bug 003: Verify and recover uncertain receipts.",
+    "Bug 004: Shared multistage catalogue sorting.",
+    "Bug 005: Add five B.G.Reich complete-pump series."
   ],
   "known_issues": [
-    "BGH and BGSH have no verified engineering curves or dimensions. See ACCEPTANCE_V50225.md for local release checks.",
+    "BGCH and the five new series have no verified engineering curves or dimensions. The KeyStock timeout action and inner statement are unresolved.",
     "BDX has no verified engineering curve or dimension data. See ACCEPTANCE_V50224.md for remaining release checks.",
     "See the V5.02.23 acceptance report for signed-in and production checks still outstanding.",
     "Stock movement voiding refuses grouped or dependent transactions and movement types without a verified complete reversal.",
@@ -47,11 +55,13 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50225",
+  "asset_revision": "50226",
   "new_database_migrations": [
-    "20261228100000_v50225_horizontal_pumps.sql"
+    "20261229100000_v50226_pump_catalogue.sql",
+    "20261229100100_v50226_receipt_status.sql"
   ],
   "carried_forward_database_migrations": [
+    "20261228100000_v50225_horizontal_pumps.sql",
     "20261227100000_v50224_bdx_catalogue.sql",
     "20261224120000_v50223_dp_stock_and_complete_pumps.sql",
     "20261223121050_v50222_dp_and_mapped_stock.sql",
@@ -73,10 +83,11 @@
     "20261221135957",
     "20261221140005",
     "20261221140606",
-    "20261221140634"
+    "20261221140634",
+    "20261228152218"
   ],
   "local_acceptance": {
-    "report": "ACCEPTANCE_V50225.md"
+    "report": "ACCEPTANCE_V50226.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

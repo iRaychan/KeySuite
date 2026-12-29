@@ -70,7 +70,7 @@
       ]:[[],[],[]])
     ]).then(([models,skus,seals,prices,rates,adjustments])=>{
       if (data!==secure() || pending!==request) return null;
-      models.sort((a,b)=>a.source_row-b.source_row);
+      models.sort((a,b)=>window.KeySuitePumpCatalogue.compare('BSI',a.model,b.model)||a.source_row-b.source_row);
       const byModel = new Map(models.map(model=>[model.id,model]));
       for (const sku of skus) sku.base = byModel.get(sku.model_id);
       return current = {data,models,skus,seals:seals.map(seal=>({...seal,label:seal.label.replaceAll('Â·','·')})),
@@ -201,7 +201,7 @@
     const query = $('bsiModelSearch').value;
     const skus = data.skus.filter(sku=>sku.material===material && sku.phase===phase &&
       (series==='ALL'||String(sku.base.series)===series) &&
-      matching(query,sku.model,sku.base.id)).sort((a,b)=>a.base.source_row-b.base.source_row);
+      matching(query,sku.model,sku.base.id)).sort((a,b)=>window.KeySuitePumpCatalogue.compare('BSI',a.model,b.model)||a.base.source_row-b.base.source_row);
     $('bsiCount').textContent = skus.length+' models';
     $('bsiProductStatus').textContent = canQuote() ? '' : quoteRestriction;
     $('bsiProductGrid').innerHTML = skus.map(sku=>'<div class="product-model-row" data-stock-product-id="'+escape(sku.id)+

@@ -172,14 +172,15 @@ let lockedQuotePrefix='',quoteNumberSuffix='';
 let quotationSessionId=newUuid();
 let secureCustomers=[],customerSyncMode='local',customerSyncError='';
 let customerRequest=0,customerAccessScope='';
-let secureQuotes=null,quotationSyncMode='local',quotationSyncError='',quotationCacheError='',quotationHistoryLoading=false;
+let secureQuotes=null,quotationSyncMode='local',quotationSyncError='',quotationCacheError=false,quotationHistoryLoading=false;
+let liveQuotationHistoryScope='';
 
 document.querySelectorAll('nav button[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-nav-toggle]').forEach(button=>button.addEventListener('click',()=>{const group=document.querySelector(`[data-nav-group="${button.dataset.navToggle}"]`);group?.classList.toggle('open')}));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 const keyButton=document.getElementById('keyButton');
 if(keyButton){keyButton.addEventListener('click',()=>showPage('keyDashboard'));}
-const KEY_PAGE_PERMISSIONS={productBgh:'use_product',productBgsh:'use_product',bghPriceList:'manage_price_list',bgshPriceList:'manage_price_list',productBdx:'use_product',bdxPriceList:'manage_price_list',productDpva:'use_product',productDpvb:'use_product',productDphm:'use_product',productDrv:'use_product',productHu2:'use_product',dpPriceList:'manage_price_list',productHSC:'use_product',selectorHsc:'use_selector',hscPriceList:'manage_price_list',productEngine:'use_product',enginePriceList:'manage_price_list',productBGJ:'use_product',productBrh:'use_product',brhPriceList:'manage_price_list',productBfia:'use_product',bfiaPriceList:'manage_price_list',productBsi:'use_product',bsiPriceList:'manage_price_list',productBhi:'use_product',bhiPriceList:'manage_price_list',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',productSo:'use_product',soPriceList:'manage_price_list',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
+const KEY_PAGE_PERMISSIONS={productBgh:'use_product',productBgch:'use_product',productBswg:'use_product',productBwo:'use_product',productDivertron:'use_product',productSlj:'use_product',productDrainage:'use_product',bghPriceList:'manage_price_list',bgchPriceList:'manage_price_list',bswgPriceList:'manage_price_list',bwoPriceList:'manage_price_list',divertronPriceList:'manage_price_list',sljPriceList:'manage_price_list',drainagePriceList:'manage_price_list',productBdx:'use_product',bdxPriceList:'manage_price_list',productDpva:'use_product',productDpvb:'use_product',productDphm:'use_product',productDrv:'use_product',productHu2:'use_product',dpPriceList:'manage_price_list',productHSC:'use_product',selectorHsc:'use_selector',hscPriceList:'manage_price_list',productEngine:'use_product',enginePriceList:'manage_price_list',productBGJ:'use_product',productBrh:'use_product',brhPriceList:'manage_price_list',productBfia:'use_product',bfiaPriceList:'manage_price_list',productBsi:'use_product',bsiPriceList:'manage_price_list',productBhi:'use_product',bhiPriceList:'manage_price_list',bgjPriceList:'manage_price_list',productB:'use_product',productBCP:'use_product',bPriceList:'manage_price_list',bcpPriceList:'manage_price_list',selectorBgf:'use_selector',selectorBsw:'use_selector',productBsv:'use_product',bsvPriceList:'manage_price_list',productBsw:'use_product',bswPriceList:'manage_price_list',selectorIso:'use_selector',productIso:'use_product',productSo:'use_product',soPriceList:'manage_price_list',isoPriceList:'manage_price_list',kvPriceList:'manage_price_list',keyDashboard:'key_dashboard',roleManagement:'manage_roles',categoryManagement:'manage_categories',priceListDashboard:'manage_price_list',chcPriceList:'manage_price_list',bfiPriceList:'manage_price_list',gwsPriceList:'manage_price_list',esPriceList:'manage_price_list',keyplcPriceList:'manage_price_list',manifoldPriceList:'manage_price_list',baseplateSeriesList:'manage_price_list',baseplatePriceList:'manage_price_list',motorPriceList:'manage_price_list',couplingPriceList:'manage_price_list',keyLabPriceList:'manage_price_list',companySettings:'customer_settings',companyPricing:'company_pricing',keyAiSettings:'keyai_access'};
 function permissionLevel(key){return window.KeySuitePermissions?.level?.(key,currentRole())||(currentRole()==='owner'?'full':'none')}
 function hasPermission(key){return permissionLevel(key)!=='none'}
 function syncOwnerKeyVisibility(){
@@ -249,7 +250,7 @@ function showPage(id){
 }
 
 function customers(){return customerSyncMode==='local'?store.get('ks_customers',[]):secureCustomers}
-function quotes(){return visibleQuotationRows(Array.isArray(secureQuotes)?secureQuotes:store.get('ks_quotes',[]))}
+function quotes(){return visibleQuotationRows(Array.isArray(secureQuotes)?secureQuotes:cachedQuotationRows())}
 function activeCustomerId(){return localStorage.getItem('ks_active_customer')||''}
 function activeCustomer(){return customers().find(c=>c.id===activeCustomerId())}
 function customerName(id){return customers().find(c=>c.id===id)?.company||''}
@@ -346,7 +347,7 @@ function isAssemblyQuoteData(data={}){const source=quotePricingSource(data);retu
 function isCouplingQuoteData(data={}){return !isAssemblyQuoteData(data)&&!!(data.isCoupling||data.couplingData||quoteProductFamily(data)==='COUPLING'||/(?:Pin & Bush|Tyre|Flexible)?\s*Coupling Model:/i.test(String(data.model||'')))}
 function isMotorQuoteData(data={}){return !isAssemblyQuoteData(data)&&!!(data.isMotor||data.motorData||quoteProductFamily(data)==='MOTOR'||/^(?:B\.G\.Reich\s+)?Motor Model:/i.test(String(data.model||'').trim()))}
 function hasCompleteQuoteCapacity(data={}){const state=capacityStateFromData(data,data.description||'');return !!(state.displayCapacity&&String(state.capacityValue).trim()&&String(state.headValue).trim())}
-function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data)||isAssemblyQuoteData(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP','BGJ','BRH','BFI-A','BDX','BGH','BGSH','BSI','ENGINE'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
+function isNoCapacityQuoteData(data={}){if(hasCompleteQuoteCapacity(data)||isAssemblyQuoteData(data))return false;const family=quoteProductFamily(data),text=`${data.model||''} ${data.description||''}`;return ['MOTOR','KEYPLC','GWS','MANIFOLD','BASEPLATE','KEYLAB','B','BCP','BGJ','BRH','BFI-A','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','DRAINAGE','BSI','ENGINE'].includes(family)||/\b(?:Control Panel|KeyPLC|Manifold|Tank)\b/i.test(text)}
 function couplingQuoteType(data={}){const raw=String(data?.couplingData?.resolvedType||data?.couplingData?.type||data?.couplingData?.selectionMode||'').toLowerCase(),model=String(data?.model||'');return raw==='tyre'||/^\s*Tyre\s+Coupling Model:/i.test(model)?'Tyre':'Pin & Bush'}
 function normalizeCouplingQuoteModel(value,data={}){const raw=stripQuotationBrand(value);if(data.componentQuote)return raw;const code=(raw.match(/Coupling Model:\s*(.+)$/i)?.[1]||raw).trim();return code?`${couplingQuoteType(data)} Coupling Model: ${code}`:raw}
 function stripStandaloneCouplingType(value){return String(value||'').replace(/\r\n?/g,'\n').split('\n').filter(row=>!/^(?:Pin\s*&\s*Bush|Tyre|Flexible)\s+Coupling$/i.test(row.trim())).join('\n').replace(/^\n+|\n+$/g,'')}
@@ -420,7 +421,47 @@ function remoteQuotePayload(q={}){
  return {...clean,items:normalizeQuoteItemQuantities(clean.items),createdByEmail:creator,createdByName:creatorName,updatedByEmail:currentEmail(),updatedAt:new Date().toISOString()}
 }
 function visibleQuotationRows(rows=[]){return rows.filter(q=>window.KeySuitePermissions?.canViewQuotation?.(q,currentEmail(),currentCompanyId())===true)}
-const QUOTATION_BACKUP_KEY='ks_quotes_backup_v42920',QUOTATION_BACKUP_MAX_CHARS=500000,QUOTATION_BACKUP_MAX_ROWS=100;
+const QUOTATION_BACKUP_MAX_CHARS=200000,QUOTATION_BACKUP_MAX_ROWS=100;
+const HISTORY_CACHE_PREFIX='ks_history_cache_v50226:';
+const disposableHistoryKey=/^ks_history_(?:summary_v50087|sync_v50087|cache_v50226):[^|]+\|[^|]+$/;
+const HISTORY_CACHE_MAX_SCOPES=3,HISTORY_CACHE_MAX_AGE=30*24*60*60*1000;
+const historyScope=()=>currentCompanyId()&&currentEmail()?`${currentCompanyId()}|${currentEmail()}`:'';
+function readHistoryCache(scope=historyScope()){
+ if(!scope)return {};
+ try{
+  const backup=store.get(HISTORY_CACHE_PREFIX+scope,{});
+  return backup?.scope===scope&&Date.now()-Date.parse(backup.cachedAt)<HISTORY_CACHE_MAX_AGE?backup:{};
+ }catch{return {}}
+}
+function writeHistoryCache(scope,change){
+ if(!scope||scope!==historyScope())return false;
+ const key=HISTORY_CACHE_PREFIX+scope,previous=readHistoryCache(scope);
+ const backup={...previous,...change,scope,cachedAt:new Date().toISOString()};
+ try{
+  // Only these namespaces were populated from successful online history responses.
+  const other=[];
+  for(const name of Object.keys(localStorage)){
+   if(name===key||!disposableHistoryKey.test(name))continue;
+   if(!name.startsWith(HISTORY_CACHE_PREFIX)){localStorage.removeItem(name);continue}
+   const entry=readHistoryCache(name.slice(HISTORY_CACHE_PREFIX.length));
+   if(!entry.cachedAt)localStorage.removeItem(name);
+   else other.push([name,entry.cachedAt]);
+  }
+  other.sort((a,b)=>b[1].localeCompare(a[1]));
+  for(const [name] of other.splice(HISTORY_CACHE_MAX_SCOPES-1))localStorage.removeItem(name);
+  for(;;){
+   try{store.set(key,backup);break}
+   catch(error){
+    if(error?.name!=='QuotaExceededError'||!other.length)throw error;
+    localStorage.removeItem(other.pop()[0]);
+   }
+  }
+  return true;
+ }catch(error){
+  console.warn('Quotation History browser cache could not be updated.',error?.name==='QuotaExceededError'?'quota':'storage');
+  return false;
+ }
+}
 function compactQuotationBackupValue(value,depth=0){
  if(depth>12)return null;
  if(typeof value==='string'){
@@ -442,24 +483,30 @@ function compactQuotationBackup(rows=[]){
  const backup=[];
  for(const quote of (Array.isArray(rows)?rows:[]).slice(0,QUOTATION_BACKUP_MAX_ROWS)){
   const compact=compactQuotationBackupValue(quote),candidate=[...backup,compact];
-  if(JSON.stringify(candidate).length>QUOTATION_BACKUP_MAX_CHARS)break;
-  backup.push(compact)
+  if(JSON.stringify(candidate).length<=QUOTATION_BACKUP_MAX_CHARS)backup.push(compact)
  }
  return backup
 }
 function cacheSecureQuotes(rows){
  const deduped=dedupeQuotationRows(rows);secureQuotes=visibleQuotationRows(deduped.rows);
- try{
-  const existing=cachedQuotationRows().filter(q=>!q.summaryOnly),full=secureQuotes.filter(q=>!q.summaryOnly);
-  const byId=new Map(existing.map(q=>[String(q.id),q]));
-  for(const q of full){const old=byId.get(String(q.id));if(!old||quotationHistoryUpdatedTimestamp(q)>=quotationHistoryUpdatedTimestamp(old))byId.set(String(q.id),q)}
-  // Never remove older/unsynchronised backups to fit a page. If storage is full, retain the previous backup.
-  const backup=[...byId.values()].map(q=>compactQuotationBackupValue(q));
-  store.set(QUOTATION_BACKUP_KEY,backup);quotationCacheError='';
- }catch(error){quotationCacheError=String(error?.message||error);console.warn('Quotation backup retained; update could not be stored.',error)}
+ const existing=cachedQuotationRows(),full=secureQuotes.filter(q=>!q.summaryOnly);
+ const merged=dedupeQuotationRows([...full,...existing]).rows.sort(compareQuotationHistoryNewest);
+ quotationCacheError=!writeHistoryCache(historyScope(),{documents:compactQuotationBackup(merged)});
  return secureQuotes
 }
 let quotationHistoryService=null,historyCursor=null,historyCursorStack=[],historyRequestSerial=0,historyFilterTimer,historyLoadedScope='';
+window.addEventListener('KEYSUITE_AUTH_CONTEXT_CLEARED',()=>{
+ ++historyRequestSerial;
+ clearTimeout(historyFilterTimer);
+ const priorScope=historyLoadedScope||liveQuotationHistoryScope;
+ if(priorScope){try{localStorage.removeItem(HISTORY_CACHE_PREFIX+priorScope)}catch{}}
+ quotationHistoryService=null;
+ secureQuotes=null;
+ historyLoadedScope=liveQuotationHistoryScope='';
+ quotationSyncMode='local';quotationSyncError='';quotationCacheError=false;quotationHistoryLoading=false;
+ historyCursor=null;historyCursorStack=[];
+ renderQuotationHistoryNotice();
+});
 function quotationHistoryApi(){
  if(!quotationHistoryService)quotationHistoryService=new window.KeySuiteQuotationHistoryV50087(()=>({client:quotationClient(),company:currentCompanyId(),email:currentEmail()}));
  return quotationHistoryService;
@@ -534,10 +581,13 @@ function purgeDeletedQuoteCaches(id,no=''){
  const tombstones=historyDeletionTombstones.get(scope)||[];
  tombstones.push({id:logical,number:canonicalNo});
  historyDeletionTombstones.set(scope,tombstones);
- const local=store.get('ks_quotes',[]),backup=store.get(QUOTATION_BACKUP_KEY,[]);
- if(Array.isArray(local))store.set('ks_quotes',local.filter(keep));
- if(Array.isArray(backup))store.set(QUOTATION_BACKUP_KEY,backup.filter(keep));
- const summaryKey=`ks_history_summary_v50087:${currentCompanyId()}|${currentEmail()}`,summary=store.get(summaryKey,[]);if(Array.isArray(summary))store.set(summaryKey,summary.filter(keep));
+ const cache=readHistoryCache();
+ quotationCacheError=!writeHistoryCache(scope,{
+  documents:(cache.documents||[]).filter(keep),summary:(cache.summary||[]).filter(keep)
+ });
+ if(quotationCacheError&&scope===historyScope()){
+  try{localStorage.removeItem(HISTORY_CACHE_PREFIX+scope)}catch{}
+ }
  if(Array.isArray(secureQuotes))secureQuotes=secureQuotes.filter(keep);
  const history=historyServerState();
  if(history){
@@ -581,7 +631,7 @@ async function deleteQuoteRemote(id,targetNo){
  assertScope();
  purgeDeletedQuoteCaches(id,targetNo);
 }
-function cachedQuotationRows(){const backup=store.get(QUOTATION_BACKUP_KEY,[]),legacyBackup=store.get('ks_quotes_backup_v236',[]),local=store.get('ks_quotes',[]),rows=[...(Array.isArray(backup)?backup:[]),...(Array.isArray(legacyBackup)?legacyBackup:[]),...(Array.isArray(local)?local:[])];return dedupeQuotationRows(rows).rows}
+function cachedQuotationRows(){const rows=readHistoryCache().documents;return Array.isArray(rows)?visibleQuotationRows(rows):[]}
 async function loadSecureQuotes(){
  const serial=++historyRequestSerial,scope=`${currentCompanyId()}|${currentEmail()}`,client=quotationClient();quotationHistoryLoading=true;renderQuotationHistoryNotice();renderHistoryPagination();
  const priorDeletes=(historyDeletionTombstones.get(scope)||[]).length;
@@ -594,16 +644,19 @@ async function loadSecureQuotes(){
   result.rows=result.rows.filter(keep);
   result.recent=result.recent.filter(keep);
   quotationSyncMode='supabase';quotationSyncError='';
+  liveQuotationHistoryScope=scope;
   const documents=(historyLoadedScope===scope?secureQuotes||[]:[]).filter(q=>!q.summaryOnly&&visibleQuotationRows([q]).length);historyLoadedScope=scope;
   const fullIds=new Set(documents.map(q=>String(q.id)));
   secureQuotes=visibleQuotationRows([...documents,...dedupeQuotationRows([...result.rows,...result.recent]).rows.filter(q=>!fullIds.has(String(q.id)))]);
-  // Summary backup is separate: it cannot overwrite full local documents or pending drafts.
-  try{const key=`ks_history_summary_v50087:${scope}`,old=store.get(key,[]),byNo=new Map(old.map(q=>[canonicalQuotationNumber(q.no)||q.id,q]));for(const q of [...result.rows,...result.recent])byNo.set(canonicalQuotationNumber(q.no)||q.id,q);store.set(key,[...byNo.values()]);store.set(`ks_history_sync_v50087:${scope}`,new Date().toISOString());quotationCacheError=''}catch(error){quotationCacheError=String(error.message||error)}
+  const summary=dedupeQuotationRows(visibleQuotationRows([...result.rows,...result.recent,...(readHistoryCache(scope).summary||[])])).rows;
+  quotationCacheError=!writeHistoryCache(scope,{summary:compactQuotationBackup(summary.sort(compareQuotationHistoryNewest)),retrievedAt:new Date().toISOString()});
  }catch(error){
   if(serial!==historyRequestSerial||scope!==`${currentCompanyId()}|${currentEmail()}`)return secureQuotes;
   quotationSyncMode='error';quotationSyncError=String(error?.message||error);
-  const summary=store.get(`ks_history_summary_v50087:${scope}`,[]),full=cachedQuotationRows(),ids=new Set(full.map(q=>String(q.id)));
-  secureQuotes=visibleQuotationRows([...full,...summary.filter(q=>!ids.has(String(q.id)))]);
+  const tombstones=historyDeletionTombstones.get(scope)||[];
+  const summary=readHistoryCache(scope).summary||[],full=cachedQuotationRows(),ids=new Set(full.map(q=>String(q.id)));
+  secureQuotes=visibleQuotationRows([...full,...summary.filter(q=>!ids.has(String(q.id)))])
+   .filter(q=>!tombstones.some(target=>target.id===String(q.id)&&target.number===canonicalQuotationNumber(q.no)));
  }finally{
   if(serial===historyRequestSerial){quotationHistoryLoading=false;renderQuotationHistoryNotice();refreshQuotes();refreshNewQuotationReference()}
  }
@@ -612,8 +665,13 @@ async function loadSecureQuotes(){
 function renderQuotationHistoryNotice(){
  const node=$('quotationHistoryNotice');if(!node)return;
  if(quotationHistoryLoading){node.textContent='Loading Supabase quotation history…';node.className='auth-message show info';return}
- if(quotationSyncError){const last=store.get(`ks_history_sync_v50087:${currentCompanyId()}|${currentEmail()}`,'');node.innerHTML=`<span>Supabase history unavailable — local backup may be incomplete or outdated. ${last?`Last successful history retrieval: ${esc(new Date(last).toLocaleString())}. `:''}${esc(quotationSyncError)}</span> <button type="button" class="btn secondary sync-retry-button" id="retryQuotationHistorySync">Retry</button>`;node.className='auth-message show';$('retryQuotationHistorySync')?.addEventListener('click',()=>{historyCursor=null;historyCursorStack=[];loadSecureQuotes()});return}
- if(quotationCacheError){node.textContent=`Quotation History is live from Supabase. Local backup update failed: ${quotationCacheError}`;node.className='auth-message show info';return}
+ if(quotationSyncError){const last=readHistoryCache().retrievedAt;node.innerHTML=`<span>Supabase history unavailable — local backup may be incomplete or outdated. ${last?`Last successful history retrieval: ${esc(new Date(last).toLocaleString())}. `:''}</span> <button type="button" class="btn secondary sync-retry-button" id="retryQuotationHistorySync">Retry</button>`;node.className='auth-message show';$('retryQuotationHistorySync')?.addEventListener('click',()=>{historyCursor=null;historyCursorStack=[];loadSecureQuotes()});return}
+ if(liveQuotationHistoryScope&&liveQuotationHistoryScope===historyScope()){
+  node.innerHTML=quotationCacheError
+   ? '<span aria-hidden="true">⚠</span> Quotation History is live from Supabase. Local backup temporarily unavailable.'
+   : '<span aria-hidden="true" style="color:#15803d">✓</span> Quotation History is live from Supabase.';
+  node.className=quotationCacheError?'auth-message show history-cache-warning':'auth-message show info';return
+ }
  node.textContent='';node.className='auth-message'
 }
 const HISTORY_MONTHS=[['01','January'],['02','February'],['03','March'],['04','April'],['05','May'],['06','June'],['07','July'],['08','August'],['09','September'],['10','October'],['11','November'],['12','December']];

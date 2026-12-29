@@ -139,7 +139,7 @@
       const motorOrder=natural.compare(x.unit,y.unit) || x.value-y.value;
       if (motorOrder) return motorOrder;
     } else if (x || y) return x ? -1 : 1;
-    return natural.compare(a.model,b.model) || natural.compare(a.key,b.key);
+    return window.KeySuitePumpCatalogue.compare(a.family,a.model,b.model) || natural.compare(a.key,b.key);
   }
   let authContext=0;
   let editMode=false, editKey='', status='';
@@ -149,6 +149,7 @@
   const scrollRoot=()=>document.querySelector('main');
   function moveTo(next,key,phase='') {
     if (next===tab && (!key || key===selected) && phase===detailPhase) return;
+    if(activeReceiptForm||busyReceiptForm())return;
     if(!approveLeavingCodes())return;
     if(next==='check')checkWorkflow=true;
     movementDraft=null;
@@ -353,7 +354,7 @@
   const options=g=>state.options.filter(o=>o.group_id===g.id&&!o.retired).sort(sort);
   const choices=()=>orderConfigurations(item()?.choices||[],item()?.family);
   const choiceOptions=value=>'<option value="">Unmapped — select exact configuration</option>'+choices().map(v=>`<option value="${esc(v.code)}" ${v.code===value?'selected':''}>${esc(inventoryVariantLabel(item(),v.code)===v.code?v.label:inventoryVariantLabel(item(),v.code))}</option>`).join('');
-  function message(text,error=false){$('stockMessage').textContent=text;$('stockMessage').className='stock-message'+(error?' error':'');}
+  function message(text,error=false,tone=''){$('stockMessage').textContent=text;$('stockMessage').className='stock-message'+(error?' error':tone?' '+tone:'');}
   async function rpc(action,payload={}){
     const client=window.KeySuiteAuth?.getClient?.();
     if(!client)throw Error('Sign in to connect KeyStock.');
@@ -395,9 +396,8 @@
       return true;
     }catch(e){
       if(token!==request)return false;
-      state=null;
-      clearStockView();
-      message(`KeyStock is unavailable. ${e.message}`,true);
+      if(!state)clearStockView();
+      message(isStockTimeout(e)?'KeyStock took too long to load. Use Refresh to try again.':'KeyStock is unavailable. Use Refresh to try again.',true);
       return false;
     }
   }
@@ -737,7 +737,7 @@
       if(!rows)return config.item_key;
       if(!rows.length)return config.item_key+':historical';
       if(!rows[0].stockPhase)return config.item_key;
-      const phase=bfiPhase(config.variant);
+      const phase=stockProjection(config.variant);
       return config.item_key+':'+(rows.some(row=>row.stockPhase===phase)?phase:'historical');
     };
     const totals=new Map(), reserves=new Map(), incomplete=new Map(), configured=new Set(state.configurations.map(metricKey));
@@ -848,7 +848,8 @@
       select.required=false;
       if(select.dataset.entryColor) input.dataset.entryColor=select.dataset.entryColor;
       input.placeholder=select.querySelector('option[value=""]')?.textContent||'Search location';
-      const options=()=>[...select.options].filter(o=>o.value&&!o.disabled).sort((a,b)=>natural.compare(a.text,b.text));
+      const options=()=>[...select.options].filter(o=>o.value&&!o.disabled).sort((a,b)=>
+        window.KeySuitePumpCatalogue.compare(/^CHC/i.test(a.text)&&/^CHC/i.test(b.text)?'CHC':'',a.text,b.text));
       const normalize=value=>value.trim().toLowerCase();
       const match=()=>options().find(o=>normalize(o.text)===normalize(input.value));
       const hide=()=>{results.hidden=true;results.replaceChildren();};
@@ -946,7 +947,7 @@
     if(!model)return '<p>This model is unavailable.</p>';
     const phases=isBfiStock(model)?bfiPhaseModels(model).map(row=>row.stockPhase):[];
     const configs=new Map(state.configurations.filter(c=>c.item_key===selected&&
-      (!detailPhase||(detailPhase==='historical'?!phases.includes(bfiPhase(c.variant)):bfiPhase(c.variant)===detailPhase))).map(c=>[c.id,c]));
+      (!detailPhase||(detailPhase==='historical'?!phases.includes(stockProjection(c.variant)):stockProjection(c.variant)===detailPhase))).map(c=>[c.id,c]));
     const allBatches=batchesForCheck(configs).sort((a,b)=>(newestFirst?-1:1)*(
       (a.received_on||localDate(a.created_at)).localeCompare(b.received_on||localDate(b.created_at))
       ||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)));
@@ -1026,7 +1027,7 @@
       </table></div>`;
     const code=stockCodes?.[model.key];
     const detailModel=detailPhase==='historical'?model.model+(model.family==='GWS'?' (historical catalogue review)':' (historical phase review)'):
-      detailPhase?window.KeyStockPhaseDisplay.bfiName(model.model,detailPhase,model.family):model.model;
+      detailPhase?phaseModelName(model,detailPhase):model.model;
     return `<div class="stock-detail-head"><button class="btn secondary" id="stockDetailBack">Back</button><h2>${esc(detailModel)}${code?` (${esc(code)})`:''}</h2></div>
       <div class="stock-detail-metrics">${[['Total',formatQty(modelStock.total)],['Reserve',ledger()?formatQty(modelStock.reserved):'—'],['Not Complete',stockV105()?formatQty(modelStock.incomplete):'—'],['On Hand',formatQty(modelStock.available)]].map(([label,value],i)=>
         `<div><b>${label}</b>${i===1||i===2?`<button class="stock-link" data-stock-metric="${i}">${value}<span class="stock-sr"> View ${label} details</span></button>`:`<strong>${value}</strong>`}</div>`).join('')}</div>
@@ -1745,15 +1746,24 @@
 
   const groupingLabels={linked:'Pricelist Link',critical:'Critical Group',normal:'Normal Group',parts:'Critical Components / Quantity Link'};
   const needsCatalogue=family=>family==='GWS'||window.KeySuiteDP?.isFamily(family)||window.KeyStockPhaseDisplay.isPhaseFamily(family);
-  const isBfiStock=model=>['BFI','BFIN','BDX','BGH','BGSH'].includes(model.family);
+  const isBfiStock=model=>['BFI','BFIN','BDX'].includes(model.family)||window.KeySuitePumpCatalogue.isFamily(model.family);
   const bfiPhase=code=>window.KeyStockPhaseDisplay.configuration(code)?.phase||'';
+  const stockProjection=code=>window.KeySuitePumpCatalogue.configuration(code)?code:bfiPhase(code);
+  function phaseModelName(model,choice){
+    const config=window.KeySuitePumpCatalogue.configuration(choice);
+    return window.KeyStockPhaseDisplay.bfiName(model.model,config?.phase||choice,model.family,config?.slot);
+  }
   function bfiPhaseModels(model){
+    if(window.KeySuitePumpCatalogue.isFamily(model.family))return (model.choices||[]).map(choice=>({
+      ...model,choices:[choice],stockPhase:choice.code,model:phaseModelName(model,choice.code)
+    }));
     return ['1Ph','3Ph'].flatMap(phase=>{
       const choices=(model.choices||[]).filter(choice=>bfiPhase(choice.code)===phase);
       return choices.length?[{...model,choices,stockPhase:phase,model:window.KeyStockPhaseDisplay.bfiName(model.model,phase,model.family)}]:[];
     });
   }
-  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','BDX','BGH','BGSH'].includes(family)||window.KeySuiteDP?.isFamily(family);
+  const hasSkuPricelistLink=family=>['BHI','BSI','BRH','BFI-A','GWS','BDX'].includes(family)||
+    window.KeySuitePumpCatalogue.isFamily(family)||window.KeySuiteDP?.isFamily(family);
   function skuPricelistConfigurations(family,members){
     if(window.KeySuiteDP?.isFamily(family)){
       const options=new Map();
@@ -1763,9 +1773,11 @@
       }
       return options;
     }
-    if(['BDX','BGH','BGSH'].includes(family))return new Map((family==='BGSH'?[1]:[1,3]).map(phase=>{
-      const id=family+':'+phase+'Ph';
-      return [id,{id,label:id,material:'Stainless Steel 304',phase:phase+' Phase',
+    const spec=window.KeySuitePumpCatalogue.families[family];
+    if(family==='BDX'||spec)return new Map((spec?.slots||[1,3]).map(slot=>{
+      const id=spec?window.KeySuitePumpCatalogue.slotCode(family,slot):family+':'+slot+'Ph';
+      const phase=window.KeySuitePumpCatalogue.phase(slot);
+      return [id,{id,label:id,material:spec?.material||'Stainless Steel 304',phase:phase+' Phase',
         models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}];
     }));
     if(family==='GWS'){
@@ -2143,10 +2155,95 @@
     `<label>Serial numbers<textarea name="serials" placeholder="${esc(help)}"></textarea></label>`;
   const serialValues=value=>String(value||'').split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
   const requestDrafts=new WeakMap();
+  let uncertainReceiptForm=null,activeReceiptForm=null;
+  const busyReceiptForm=()=>uncertainReceiptForm?.isConnected&&requestDrafts.get(uncertainReceiptForm)?.uncertain;
+  const isStockTimeout=error=>String(error?.code)==='57014'||/timeout|timed out/i.test(String(error?.message||''));
+  const isUncertainReceipt=error=>isStockTimeout(error)||['502','503','504','PGRST000','PGRST001','PGRST002','PGRST003']
+    .includes(String(error?.code))||!error?.code&&/failed to fetch|network|abort|connection|load failed/i.test(String(error?.message||''));
+  async function submitReceipt(form,draft,after,verify=false){
+    if(busy)return;
+    const context=authContext;
+    const controls=[...form.querySelectorAll('input,button,select,textarea')].filter(control=>!control.disabled);
+    const refresh=$('stockRefresh');
+    const previousRefresh=refresh?.disabled;
+    busy=true;
+    activeReceiptForm=form;
+    controls.forEach(control=>control.disabled=true);
+    if(refresh)refresh.disabled=true;
+    form.querySelector('[data-receipt-status]')?.remove();
+    message(verify?'Checking the stock transaction status…':'Saving stock records. Please wait...',false,'saving');
+    let confirmed=false;
+    try{
+      if(verify){
+        const {data,error}=await window.KeySuiteAuth.getClient().rpc('keysuite_receipt_status_v50226',{p_request_id:draft.id});
+        if(error)throw error;
+        if(data==='committed')confirmed=true;
+        else if(data!=='absent'){
+          if(context===authContext&&form.isConnected)renderReceiptStatus(form,draft,after);
+          return;
+        }
+      }
+      if(!confirmed){
+        const result=await rpc('ledger_receive',{...draft.payload,request_id:draft.id});
+        if(result?.saved!==true||String(result.request_id)!==draft.id){
+          if(context===authContext&&form.isConnected)renderReceiptStatus(form,draft,after);
+          return;
+        }
+        confirmed=true;
+      }
+      if(context!==authContext)return;
+      requestDrafts.delete(form);
+      uncertainReceiptForm=null;
+      after?.();
+      await Promise.allSettled([load(),window.KeySuiteStockCost?.refresh()]);
+      if(context!==authContext)return;
+      if(form.isConnected){
+        // A confirmed receipt must not leave a resubmittable form after a failed refresh.
+        render();
+      }
+      message('Stock records saved successfully.',false,'success');
+    }catch(error){
+      if(context!==authContext||!form.isConnected)return;
+      console.warn('KeyStock receipt request failed.',String(error?.code||'transport'));
+      if(verify||isUncertainReceipt(error))renderReceiptStatus(form,draft,after);
+      else {
+        const detail=error?.code==='42501'?'Check your KeyStock permissions.':
+          error?.code==='23505'?'Review the entries for an existing stock or serial record.':
+          'Check the selected models, configurations, supplier, and locations before retrying.';
+        message('Stock records could not be saved. Your entries have been retained. '+detail,true);
+      }
+    }finally{
+      if(!draft.uncertain){
+        for(const control of controls)control.disabled=false;
+        if(refresh)refresh.disabled=previousRefresh;
+      }else if(confirmed&&refresh)refresh.disabled=false;
+      if(activeReceiptForm===form)activeReceiptForm=null;
+      busy=false;
+    }
+  }
+  function renderReceiptStatus(form,draft,after){
+    draft.uncertain=true;
+    uncertainReceiptForm=form;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn secondary';
+    button.dataset.receiptStatus='';
+    button.textContent='Verify and recover this submission';
+    form.append(button);
+    button.onclick=()=>submitReceipt(form,draft,after,true);
+    message('Stock saving timed out. Your entries have been retained. Please verify the transaction status before retrying.',true);
+  }
   function submitRequest(form,action,p,after){
     if(busy)return;
     const signature=JSON.stringify([action,p]);
     const previous=requestDrafts.get(form);
+    if(action==='ledger_receive'){
+      if(previous?.uncertain)return;
+      const draft={signature,id:previous?.signature===signature?previous.id:uid(),payload:p,uncertain:false};
+      requestDrafts.set(form,draft);
+      void submitReceipt(form,draft,after);
+      return;
+    }
     const requestId=previous?.signature===signature?previous.id:uid();
     requestDrafts.set(form,{signature,id:requestId});
     save(action,{...p,request_id:requestId},after);
@@ -2866,7 +2963,7 @@
       if(candidates.length===1)return candidates[0].model;
     }
     function configurations(model,linked,mappings,optionIds,skuCode){
-      if(['BDX','BGH','BGSH'].includes(model.family))return linked.length?[]:(model.choices||[])
+      if(model.family==='BDX'||window.KeySuitePumpCatalogue.isFamily(model.family))return linked.length?[]:(model.choices||[])
         .filter(choice=>window.KeyStockPhaseDisplay.configuration(choice.code)?.series===model.family)
         .map(choice=>({variant:choice.code,label:choice.label,selections:{}}));
       const choices=model.choices||[];
@@ -2998,7 +3095,7 @@
     if(defaults)for(const [name,value] of Object.entries(defaults.general))form.elements[name].value=value;
     changeSeries(defaults);
     $('stockResetReceipt').onclick=()=>{
-      if(busy)return;
+      if(busy||busyReceiptForm())return;
       receiptDefaults=null;
       render();
     };
@@ -3101,12 +3198,17 @@
     for(const row of stockRows()){
       if(!allowed.has(row.item.key))continue;
       if(tab==='location'&&(!row.config||row.location!==location))continue;
-      const list=models.get(row.item.key)||[];
-      list.push(row);models.set(row.item.key,list);
+      const exact=tab==='location'&&window.KeySuitePumpCatalogue.isFamily(row.item.family)&&row.config?.variant;
+      const identity=exact?row.item.key+'|'+row.config.variant:row.item.key;
+      const list=models.get(identity)||[];
+      list.push(row);models.set(identity,list);
     }
     const cards=[];
-    for(const [key,rows] of models){
+    const projected=([,rows])=>({...rows[0].item,model:tab==='location'&&window.KeySuitePumpCatalogue.isFamily(rows[0].item.family)&&rows[0].config
+      ?phaseModelName(rows[0].item,rows[0].config.variant):rows[0].item.model});
+    for(const [key,rows] of [...models].sort((a,b)=>modelCompare(projected(a),projected(b)))){
       const i=rows[0].item, configs=rows.filter(r=>r.config);
+      const exact=tab==='location'&&window.KeySuitePumpCatalogue.isFamily(i.family)&&configs[0]?.config.variant;
       const total=rows.reduce((n,r)=>n+r.quantity,0), assemblable=rows.reduce((n,r)=>n+r.assemblable,0);
       const reserved=rows.reduce((n,r)=>n+(r.reserved||0),0);
       if(tab==='check' && ((status==='positive'&&total<=0)||(status==='zero'&&total!==0)||(status==='unconfigured'&&configs.length)))continue;
@@ -3114,7 +3216,7 @@
       const count=new Set(configs.map(r=>r.config.id)).size;
       cards.push(`<article class="stock-model">
         <div class="stock-model-row">
-          <div><button class="stock-link" data-item="${esc(key)}">${esc(i.model)}</button>
+          <div><button class="stock-link" ${exact?`data-stock-detail="${esc(i.key)}" data-stock-phase="${esc(exact)}"`:`data-item="${esc(i.key)}"`}>${esc(exact?phaseModelName(i,exact):i.model)}</button>
             <small>${esc(i.brand)} · ${esc(i.family)}${i.unavailable?' · Source unavailable':''}</small></div>
           <div class="stock-rating">${power?`<small>Rating</small>${power.value} ${power.unit}`:''}</div>
           <div><small>Physical On Hand</small><strong>${formatQty(total)}</strong></div>
@@ -3266,7 +3368,7 @@
     edit.hidden=tab==='codes'||tab==='history'||!canViewStock()||(!editMode&&(tab==='references'?!(caps('manage_stock_locations')||caps('manage_stock_suppliers')):tab==='detail'?!(mayEdit()||ledgerCap('delete_stock_batch')||ledgerCap('edit_stock_batch')):tab==='dropdowns'?!canDropdowns():!(mayEdit()||canEditMovements)));
   }
   function render() {
-    if(!state)return;
+    if(!state||busyReceiptForm())return;
     if(!canViewStock()&&canSummary())tab='summary';
     if((tab==='summary'&&!canSummary())||(tab==='input'&&!ledger()&&!state.can_manage)||(tab==='dropdowns'&&!canDropdowns())
       ||(tab==='receive'&&!ledgerCap('receive_stock')))tab='check';
@@ -3343,6 +3445,7 @@
   }
   function bindRows() {
     $('stockContent').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>moveTo(state.can_manage?'input':'detail',b.dataset.item));
+    $('stockContent').querySelectorAll('[data-stock-detail]').forEach(b=>b.onclick=()=>moveTo('detail',b.dataset.stockDetail,b.dataset.stockPhase));
     $('stockContent').querySelectorAll('[data-expand-model]').forEach(b=>b.onclick=()=>{
       const key=b.dataset.expandModel;
       if(expanded.has(key))expanded.delete(key);else expanded.add(key);
@@ -3389,7 +3492,7 @@
     $('keyAiNavButton')?.before(nav);
     const refreshVisibility=()=>{nav.hidden=!canViewStock()&&!canSummary();};
     refreshVisibility();
-    $('stockRefresh').onclick=()=>{if(!approveLeavingCodes())return;clearSharedDispatch();actionContext=null;movementDraft=null;load();};
+    $('stockRefresh').onclick=()=>{if(busyReceiptForm()||!approveLeavingCodes())return;clearSharedDispatch();actionContext=null;movementDraft=null;load();};
     window.addEventListener('KEYSUITE_PAGE_CHANGED',e=>{
       if(e.detail?.page!=='keyStock'){clearSharedDispatch();checkWorkflow=false;actionContext=null;movementDraft=null;return;}
       if(tab==='detail')back();
