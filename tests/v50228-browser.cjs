@@ -24,10 +24,10 @@ const inventory = {
     {id:'unassigned',label:'Unassigned Supplier',quantity:1,value:0,unvalued_quantity:1}
   ],
   details:[
-    {family:'CHC_G2',supplier:'id:a',model:'CHC 45-6 · SVM 45-6',quantity:2,cost:'3200',value:'6400'},
-    {family:'CHC_G2',supplier:'id:b',model:'CHC 45-6 · SVM 45-6',quantity:2,cost:'3500',value:'7000'},
-    {family:'CHC_G2',supplier:'id:b',model:'CHCN 45-6 · SVM 45-6',quantity:1,cost:'3500',value:'3500'},
-    {family:'BSS',supplier:'unassigned',model:'BSS G200MA',quantity:1,cost:null,value:null}
+    {family:'CHC_G2',supplier:'id:a',model:'CHC 45-6 · SVM 45-6',export_model:'CHC 45-6',quantity:2,cost:'3200',value:'6400'},
+    {family:'CHC_G2',supplier:'id:b',model:'CHC 45-6 · SVM 45-6',export_model:'CHC 45-6',quantity:2,cost:'3500',value:'7000'},
+    {family:'CHC_G2',supplier:'id:b',model:'CHCN 45-6 · SVM 45-6',export_model:'CHCN 45-6',quantity:1,cost:'3500',value:'3500'},
+    {family:'BSS',supplier:'unassigned',model:'BSS G200MA',export_model:'BSS G200MA',quantity:1,cost:null,value:null}
   ],
   unvalued:[{model:'BSS G200MA',kind:'Complete stock',quantity:1,record_id:'synthetic'}]
 };
@@ -130,8 +130,24 @@ async function main() {
     await dialog.getByRole('button',{name:'Download Excel'}).click();
     const download=await pending;
     assert.match(download.suggestedFilename(),/^\d{6} \d{4}\.xlsx$/);
+    const verifyDownload=async(file,mode)=>{
+      const workbook=fs.readFileSync(await file.path()).toString('utf8');
+      assert.match(workbook,new RegExp('Export mode: '+mode));
+      assert.match(workbook,/>CHCN 45-6<\/t>/);
+      assert.doesNotMatch(workbook,/SVM 45-6/);
+    };
+    await verifyDownload(download,'Supplier');
     if(process.argv[2])await download.saveAs(path.join(process.argv[2],'supplier-download.xlsx'));
     await dialog.getByRole('button',{name:'Close'}).click();
+    for(const mode of ['Series','All']){
+      await page.getByRole('button',{name:'Export',exact:true}).click();
+      await dialog.getByRole('radio',{name:mode}).check();
+      if(mode==='Series')await dialog.getByRole('checkbox',{name:'Select All matching results'}).check();
+      const downloading=page.waitForEvent('download');
+      await dialog.getByRole('button',{name:'Download Excel'}).click();
+      await verifyDownload(await downloading,mode);
+      await dialog.getByRole('button',{name:'Close'}).click();
+    }
     await page.evaluate(()=>{window.signedInCost=false;return window.testSummary();});
     assert.equal(await page.getByRole('button',{name:'Export',exact:true}).count(),0);
     assert.doesNotMatch(await page.locator('#stockSummaryResults').innerText(),/16,900/);
@@ -160,10 +176,10 @@ async function main() {
     const sample=valuation.workbook(valuation.report(inventory,'All',null,id=>id==='CHC_G2'?'CHC C6':id),new Date('2026-12-30T13:30:00Z'));
     if(process.argv[2])fs.writeFileSync(path.join(process.argv[2],sample.filename),Buffer.from(await sample.blob.arrayBuffer()));
     const started=performance.now();
-    const large={...inventory,details:Array.from({length:20000},(_,i)=>({...inventory.details[i%4],model:'Synthetic '+i}))};
+    const large={...inventory,details:Array.from({length:20000},(_,i)=>({...inventory.details[i%4],model:'Synthetic '+i,export_model:'Synthetic '+i}))};
     const largeFile=valuation.workbook(valuation.report(large,'All',null,id=>id));
     assert.ok(largeFile.blob.size>1000000);
-    console.log('PASS WebKit product and pricelist for all 41 configurations, BSV and BSS float wording, supplier export, restricted UI and Malaysia filename boundaries');
+    console.log('PASS WebKit product and pricelist for all 41 configurations, BSV and BSS float wording, all three Excel downloads, restricted UI and Malaysia filename boundaries');
     console.log('PASS synthetic 20,000-row workbook generation in '+Math.round(performance.now()-started)+' ms');
   }finally{await browser.close();}
 }

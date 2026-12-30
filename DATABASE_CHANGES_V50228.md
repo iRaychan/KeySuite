@@ -16,3 +16,9 @@ The catalogue adds 23 models and 41 configuration slots. BSS allows unspecified 
 The reporting RPC returns a tenant-scoped snapshot. Its valuation branch groups physical stock by actual supplier, exact stock configuration and acquisition cost. The separate stock-cost gate protects numeric valuation, per-cost details and the missing-cost breakdown. The report keeps the existing physical quantity definitions and series-level rounding.
 
 The migration compares existing and final ACLs and owners, preserves current RLS policies, and checks the receipt-status wrapper. Global B.G.Reich wildcard authority continues through the existing selection-scope check. The explicit Owner rule covers the four newly added families only. Customer price authority remains a separate server-side check.
+
+## Bug 001 forward migration
+
+`supabase/migrations/20261230233000_stock_valuation_export_model.sql` adds `export_model` to authorized valuation detail rows while retaining the original `model` field. It replaces only `keystock.reporting_v50205(text)`, verifies the existing function owner and grants, and leaves the public wrapper, other functions, tables, policies and business rows intact.
+
+Production recorded this migration as `20261230163416_stock_valuation_export_model`. The applied file SHA-256 is `dd5b6c85e072e69192774cd7d1f7e644413fc3039fa565bc7d5f01a758d040b7`.

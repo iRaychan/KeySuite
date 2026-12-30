@@ -26,3 +26,5 @@
 | Matching hosted frontend and database | PENDING APPROVAL | The user owns GitHub publication. Production migration requires separate approval. |
 
 No production stock movements or quotations were created for acceptance.
+
+Bug 001 was verified locally with the exact forward SQL and synthetic inventory. Series, Supplier and All downloaded successfully in WebKit. Comparing the workbooks before and after showed changes only in Model cells, with row counts, quantities, values, subtotals, grand totals and styles preserved. The production database records the forward migration. Signed-in export verification on the matching frontend remains pending.

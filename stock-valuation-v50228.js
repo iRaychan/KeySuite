@@ -152,7 +152,7 @@
       add([group.label,null,null,null],[2,2,2,2],true,21);
       add(['Model','Qty','Unit Value (RM)','Total Value (RM)'],[3,3,3,3],false,19);
       for (const row of group.rows) add([
-        row.model, Number(row.quantity), amount(row.cost), amount(row.value)
+        row.export_model ?? row.model, Number(row.quantity), amount(row.cost), amount(row.value)
       ],[0,0,4,4]);
       subtotal('Subtotal',group.quantity,group.value);
     }

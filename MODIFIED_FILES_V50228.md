@@ -31,6 +31,7 @@ Additions and replacements over the exact V5.02.27 FULL archive. No paths are de
 - `stock-source-v50088.js`
 - `stock-valuation-v50228.js`
 - `supabase/migrations/20261230210000_v50228_complete_pumps_and_valuation.sql`
+- `supabase/migrations/20261230233000_stock_valuation_export_model.sql`
 - `supabase/preflight_v50228.sql`
 - `supabase/verify_v50228.sql`
 - `sw.js`
