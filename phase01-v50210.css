@@ -22,18 +22,18 @@
   white-space: nowrap;
 }
 .horizontal-pump-model-details span {color: #52647e;}
-#productSlk .horizontal-pump-model-details {
+.complete-pump-model-row .horizontal-pump-model-details {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 16px;
   white-space: nowrap;
 }
-#productSlk .slk-model-row {
+.page .product-model-row.complete-pump-model-row:has(> .product-action-slots) {
   grid-template-columns: minmax(max-content, 1fr) auto;
   min-width: max-content;
 }
-#productSlk .product-model-grid {overflow-x: auto;}
+.product-model-grid:has(.complete-pump-model-row) {overflow-x: auto;}
 #bfiPriceList .bfi-price-rarity {width: 110px;}
 #bfiPriceList .pricelist-table th:last-child,
 #bfiPriceList .pricelist-table td:last-child {text-align: right;}
@@ -155,7 +155,7 @@
   .selected-component-details {grid-template-columns: minmax(0, 1fr);}
 }
 @media(max-width: 840px){
-  .page:not(.dp-product) .product-model-row:has(> .product-action-slots) {grid-template-columns: minmax(0, 1fr);}
+  .page:not(.dp-product) .product-model-row:not(.complete-pump-model-row):has(> .product-action-slots) {grid-template-columns: minmax(0, 1fr);}
   .page .product-action-slots {gap: 5px !important;}
 }
 .quote-item .quote-item-head:has(.phase-stock-badge) {

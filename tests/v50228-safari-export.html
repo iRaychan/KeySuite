@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>V5.02.28 native Safari export check</title>
+<h1>V5.02.28 native Safari export check</h1>
+<p>Synthetic inventory. Expected download: <strong>270101 0000.xlsx</strong>.</p>
+<button id="export" type="button">Download Excel test report</button>
+<p id="result" role="status"></p>
+<script src="../stock-valuation-v50228.js"></script>
+<script>
+  document.querySelector('#export').onclick=()=>{
+    const model=KeyStockValuation.report({
+      can_cost:true,detail_limit:false,suppliers:[],
+      details:[{family:'BSS',model:'BSS G200MA',quantity:2,cost:'3200',value:'6400'}]
+    },'All',null,series=>series);
+    const exportFile=KeyStockValuation.workbook(model,new Date('2026-12-31T16:00:00Z'));
+    const url=URL.createObjectURL(exportFile.blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download=exportFile.filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    document.querySelector('#result').textContent='Download requested: '+exportFile.filename;
+  };
+</script>
+</html>

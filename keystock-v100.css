@@ -386,6 +386,12 @@
 @media(max-width:400px){#keyStock .stock-summary-value {white-space:normal}}
 #keyStock .stock-summary-cards button,#keyStock .stock-summary-totals {display:grid;text-align:left;gap:5px;padding:12px 16px}
 #keyStock .stock-summary-totals {background:#edf3fa;border-radius:10px}
+#keyStock [data-summary-mode][aria-pressed="true"] {background:#17365d;color:#fff}
+#keyStock .stock-valuation-export {background:#167841;color:#fff;display:inline-flex;align-items:center;gap:8px}
+#keyStock .stock-valuation-export svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+#keyStock .stock-valuation-dialog {width:min(32rem, calc(100% - 32px));border:1px solid #dbe4ee;border-radius:12px;padding:20px}
+#keyStock .stock-valuation-dialog::backdrop {background:#10213e66}
+#keyStock .stock-valuation-modes {display:flex;flex-wrap:wrap;gap:12px;border:0;padding:4px 0 12px}
 #keyStock .stock-reservation-form label :is(input:not([type=hidden]),select,textarea),
 #keyStock .stock-reservation-form .stock-date-editor {height:40px;min-height:40px;max-height:40px}
 #keyStock .stock-reservation-form .stock-inline-footer {display:flex;align-items:center;gap:10px}

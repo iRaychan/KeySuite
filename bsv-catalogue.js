@@ -29,7 +29,7 @@
       `c/w ${hp}HP ${poles}Pole Motor (${ma ? '240V / 1Ph' : '415V / 3Ph'} / 50Hz)`,
       'Discharge: ' + row.discharge,
       'Pump Material: CI / CI / 45C / Mech Seal',
-      ...(ma ? ['c/w Float switch'] : []),
+      ...(ma ? ['* with Float switch *'] : []),
     ].join('\n');
     return { name, hp, catalogueKw: row.kw, discharge: row.discharge, poles, rpm, description };
   };

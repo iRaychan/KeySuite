@@ -152,6 +152,7 @@
     if(activeReceiptForm||busyReceiptForm())return;
     if(!approveLeavingCodes())return;
     if(next==='check')checkWorkflow=true;
+    if(next==='summary'&&tab!=='summary')stockSummaryMode='Series';
     movementDraft=null;
     trail.push({tab,selected,family,query,location,status,detailPhase,scroll:scrollRoot()?.scrollTop||0,y:window.scrollY});
     if (trail.length>40) trail.shift();
@@ -1695,27 +1696,149 @@
     $('stockHistorySelection').onchange=e=>{historyFilter.selected=e.target.value;refresh();};
     bindTimeFrame('stockHistoryTime',historyFilter,refresh);
   }
+  let stockSummaryMode='Series';
+  function openValuationExport(host,data){
+    const dialog=document.createElement('dialog');
+    dialog.className='stock-valuation-dialog';
+    const sets={Series:new Set(),Supplier:new Set()};
+    const options={
+      Series:orderSeries(data.series,row=>row.family).map(row=>({id:row.family,label:seriesLabel(row.family)})),
+      Supplier:summarySuppliers(data.suppliers)
+    };
+    const radio=(mode)=>`<label><input type="radio" name="valuationMode" value="${mode}" ${mode==='All'?'checked':''}> ${mode}</label>`;
+    dialog.innerHTML=`<h3 id="valuationExportTitle">Export Stock Valuation</h3>
+      <fieldset class="stock-valuation-modes"><legend>Group the report by</legend>
+        ${['Series','Supplier','All'].map(radio).join('')}
+      </fieldset>
+      <div data-valuation-selection hidden>
+        <label>Search <input type="search" data-valuation-search></label>
+        <label><input type="checkbox" data-valuation-all> Select All matching results</label>
+        <div class="stock-targets" data-valuation-options></div>
+      </div>
+      <p role="status" data-valuation-message></p>
+      <div class="stock-actions"><button type="button" class="btn secondary" data-valuation-close>Close</button>
+      <button type="button" class="btn stock-valuation-export" data-valuation-download>Download Excel</button></div>`;
+    dialog.setAttribute('aria-labelledby','valuationExportTitle');
+    host.append(dialog);
+    const find=selector=>dialog.querySelector(selector);
+    const search=find('[data-valuation-search]'), all=find('[data-valuation-all]');
+    const list=find('[data-valuation-options]'), download=find('[data-valuation-download]');
+    const message=find('[data-valuation-message]');
+    const mode=()=>find('input[name="valuationMode"]:checked').value;
+    const visible=()=>options[mode()]?.filter(row=>textMatch(row.label,search.value))||[];
+    let busy=false;
+    function updateSelection(){
+      const selected=sets[mode()], rows=visible();
+      find('[data-valuation-selection]').hidden=!selected;
+      list.innerHTML=rows.map((row,i)=>`<label><input type="checkbox" data-valuation-option="${i}" ${selected.has(row.id)?'checked':''}> ${esc(row.label)}</label>`).join('')||
+        '<p>No matching groups.</p>';
+      syncSelection(rows);
+    }
+    function syncSelection(rows){
+      const selected=sets[mode()];
+      const checked=selected?rows.filter(row=>selected.has(row.id)).length:0;
+      all.disabled=!rows.length;
+      all.checked=rows.length>0&&checked===rows.length;
+      all.indeterminate=checked>0&&checked<rows.length;
+      download.disabled=busy||!data.details.length||(selected&&!selected.size);
+    }
+    search.oninput=updateSelection;
+    all.onchange=()=>{
+      for(const row of visible())all.checked?sets[mode()].add(row.id):sets[mode()].delete(row.id);
+      updateSelection();
+    };
+    dialog.onchange=event=>{
+      const input=event.target;
+      if(input.name==='valuationMode'){
+        search.value='';
+        updateSelection();
+      }else if(input.dataset.valuationOption!==undefined){
+        const rows=visible(), id=rows[Number(input.dataset.valuationOption)].id;
+        if(input.checked)sets[mode()].add(id);
+        else sets[mode()].delete(id);
+        syncSelection(rows);
+      }
+    };
+    find('[data-valuation-close]').onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    download.onclick=()=>{
+      if(busy||!canSummary()||!stockSummaryCanCost())return;
+      busy=true;
+      syncSelection(visible());
+      message.textContent='Generating Excel report…';
+      try{
+        const valuation=window.KeyStockValuation;
+        const {filename,blob}=valuation.workbook(valuation.report({...data,suppliers:options.Supplier},mode(),sets[mode()],seriesLabel));
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(blob);
+        link.download=filename;
+        dialog.append(link);
+        link.click();
+        link.remove();
+        const url=link.href;
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        message.textContent='Download started.';
+      }catch(error){message.textContent=error.message;}
+      finally{
+        // Keep the button guarded until this user gesture has finished.
+        setTimeout(()=>{busy=false;syncSelection(visible());},400);
+      }
+    };
+    updateSelection();
+    dialog.showModal();
+  }
+  function summarySuppliers(suppliers){
+    const counts=new Map();
+    for(const row of suppliers)counts.set(row.label,(counts.get(row.label)||0)+1);
+    return suppliers.map(row=>counts.get(row.label)>1&&row.id!=='unassigned'?
+      {...row,label:row.label+' · '+(row.id.startsWith('id:')?row.id.slice(-8):'Historical name')}:row);
+  }
+  const stockSummaryCanCost=()=>window.KeySuitePermissions?.level('view_stock_cost')==='full';
   async function bindStockSummary(){
     const host=$('stockSummaryResults');
     try{
-      const {data,error}=await window.KeySuiteAuth.getClient().rpc('keysuite_stock_reporting_v50205',{p_report:'summary'});
+      const {data,error}=await window.KeySuiteAuth.getClient().rpc('keysuite_stock_reporting_v50205',{p_report:'valuation'});
       if(error)throw error;
       if(!host.isConnected||!canSummary())return;
-      const cards=orderSeries(data.series,x=>x.family);
-      const sum=field=>cards.reduce((n,row)=>n+Number(row[field]),0);
-      const money=value=>'RM '+Number(value).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
-      const total=(label,qty,value)=>`<strong>${esc(label)}</strong><span>Total Qty: ${formatQty(qty)}</span><span class="stock-summary-value">Total Value: ${money(value)}</span>`;
-      host.innerHTML=`<div class="stock-summary-totals">${total('Grand total',sum('quantity'),sum('value'))}</div>
-        <div class="stock-summary-cards">${cards.map(row=>`<button type="button" class="btn secondary" data-summary-series="${esc(row.family)}">
-          ${total(seriesLabel(row.family),row.quantity,row.value)}</button>`).join('')}</div>
-        ${data.unvalued.length?`<details><summary>${formatQty(sum('unvalued_quantity'))} units without a reliable landed value</summary>
-          <p>Incomplete pumps, retained spares and lots with missing costs are counted as physical units. Their values are excluded from the MYR totals.</p>
-          ${stockTable(['Model','Inventory Type','Quantity','Record'],data.unvalued.map(row=>textRow([row.model,row.kind,formatQty(row.quantity),row.record_id])),'')}</details>`:''}`;
-      host.querySelectorAll('[data-summary-series]').forEach(button=>button.onclick=()=>{
-        moveTo('check');
-        family=button.dataset.summarySeries;query='';selected='';status='';stockFilter=emptyStockFilter();
-        render();
-      });
+      const money=value=>window.KeyStockValuation.moneyFormat.format(value);
+      const sum=(rows,field)=>rows.reduce((n,row)=>n+Number(row[field]),0);
+      const allowed=data.can_cost&&stockSummaryCanCost();
+      const series=orderSeries(data.series,row=>row.family);
+      const grand=sum(series,'value');
+      const total=(label,qty,value)=>`<strong>${esc(label)}</strong><span>Total Qty: ${formatQty(qty)}</span>
+        ${allowed?`<span class="stock-summary-value">Total Value: ${money(value)}</span>`:''}`;
+      function display(){
+        const bySeries=stockSummaryMode==='Series', cards=bySeries?series:summarySuppliers(data.suppliers);
+        const rounding=Math.round((grand-sum(cards,'value'))*100)/100;
+        host.innerHTML=`<div class="stock-actions">
+          ${['Supplier','Series'].map(mode=>`<button type="button" class="btn secondary" data-summary-mode="${mode}"
+            aria-pressed="${mode===stockSummaryMode}">${mode}</button>`).join('')}
+          ${allowed?`<button type="button" class="btn stock-valuation-export" data-summary-export ${data.detail_limit||!data.details.length?'disabled':''}>
+            ${navIcon('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4')} Export</button>`:''}
+          </div>
+          ${allowed&&data.detail_limit?'<p>The inventory exceeds the Excel export limit.</p>':''}
+          <div class="stock-summary-totals">${total('Grand total',sum(series,'quantity'),grand)}</div>
+          <div class="stock-summary-cards">${cards.map(row=>bySeries&&canViewStock()?
+            `<button type="button" class="btn secondary" data-summary-series="${esc(row.family)}">${total(seriesLabel(row.family),row.quantity,row.value)}</button>`:
+            `<div class="stock-summary-totals">${total(bySeries?seriesLabel(row.family):row.label,row.quantity,row.value)}</div>`).join('')}</div>
+          ${allowed&&rounding?`<p>Series valuation rounding adjustment: ${money(rounding)}</p>`:''}
+          ${allowed&&data.unvalued.length?`<details><summary>${formatQty(sum(series,'unvalued_quantity'))} units without a reliable landed value</summary>
+            <p>Units with an unknown acquisition cost are counted in quantity. Their values are excluded from the MYR totals.</p>
+            ${stockTable(['Model','Inventory Type','Quantity','Record'],data.unvalued.map(row=>textRow([row.model,row.kind,formatQty(row.quantity),row.record_id])),'')}</details>`:''}`;
+        host.querySelectorAll('[data-summary-mode]').forEach(button=>button.onclick=()=>{
+          stockSummaryMode=button.dataset.summaryMode;
+          display();
+          host.querySelector('[data-summary-mode="'+stockSummaryMode+'"]').focus();
+        });
+        const exportButton=host.querySelector('[data-summary-export]');
+        if(exportButton)exportButton.onclick=()=>openValuationExport(host,data);
+        host.querySelectorAll('[data-summary-series]').forEach(button=>button.onclick=()=>{
+          moveTo('check');
+          family=button.dataset.summarySeries;query='';selected='';status='';stockFilter=emptyStockFilter();
+          render();
+        });
+      }
+      display();
     }catch(error){
       if(host.isConnected)host.textContent='Stock Summary is unavailable. '+(error.message||'Try Refresh again.');
     }

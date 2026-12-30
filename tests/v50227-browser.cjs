@@ -12,7 +12,7 @@ async function main() {
   try {
     const page=await browser.newPage({viewport:{width:1440,height:900}});
     const html=read('index.html');
-    const prefixes=['bgh','bgch','bswg','bwo','divertron','slj','slk','drainage'];
+    const prefixes=['bgh','bgch','bswg','bwo','divertron','slj','slk','drainage','bkpa','bpf','bss','jet'];
     const sections=prefixes.flatMap(prefix=>['product'+prefix[0].toUpperCase()+prefix.slice(1),prefix+'PriceList']).map(id=>
       html.match(new RegExp('<section id="'+id+'"[\\s\\S]*?</section>'))[0]
     );

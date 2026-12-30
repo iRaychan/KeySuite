@@ -1,0 +1,44 @@
+# V5.02.28 modified file inventory
+
+Additions and replacements over the exact V5.02.27 FULL archive. No paths are deleted.
+
+- `ACCEPTANCE_V50228.md`
+- `CHANGELOG_V50228.md`
+- `DATABASE_CHANGES_V50228.md`
+- `KNOWN_LIMITATIONS_V50228.md`
+- `MODIFIED_FILES_V50228.md`
+- `PACKAGE_VERIFICATION_V50228.md`
+- `README_UPGRADE_V50228.md`
+- `RELEASE.json`
+- `SOURCE_RECONCILIATION_V50228.md`
+- `VERSION.txt`
+- `app.js`
+- `assembly.js`
+- `auth.js`
+- `bsv-catalogue.js`
+- `categories.js`
+- `horizontal-pumps-v50225.js`
+- `index.html`
+- `keystock-v100.css`
+- `keystock-v100.js`
+- `manifest.json`
+- `phase01-stock.js`
+- `phase01-v50210.css`
+- `pricelist.js`
+- `product-family-registry-v50047.js`
+- `pump-catalogue-v50226.js`
+- `release-version.js`
+- `stock-source-v50088.js`
+- `stock-valuation-v50228.js`
+- `supabase/migrations/20261230210000_v50228_complete_pumps_and_valuation.sql`
+- `supabase/preflight_v50228.sql`
+- `supabase/verify_v50228.sql`
+- `sw.js`
+- `tests/v50227-browser.cjs`
+- `tests/v50228-browser.cjs`
+- `tests/v50228-db.cjs`
+- `tests/v50228-safari-export.html`
+- `tools/package_v50228.py`
+- `v40001-customer-brand-settings.js`
+- `v40001-multibrand.js`
+- `v40407-role-authority.js`

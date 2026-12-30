@@ -135,7 +135,8 @@
         `<button type="button" data-horizontal-pump-group="${label}" aria-pressed="${label===group}" class="product-series-button ${label===group?'active':''}">${label}</button>`).join('');
       $('ProductGrid').innerHTML=visible.map(p=>{
         const model=productName(p,phase);
-        return `<div class="product-model-row${family==='SLK'?' slk-model-row':''}" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
+        const layout=family==='SLK'?' slk-model-row complete-pump-model-row':spec.singleRow?' complete-pump-model-row':'';
+        return `<div class="product-model-row${layout}" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
           <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${family==='SLK'?Number(p.hp).toFixed(2):Number(p.hp)} HP</span><span>${esc(catalogue.connection(family,p,' × '))}</span></div>
           <div class="product-model-actions product-action-slots">
             <button class="btn keysuite-cost-button" data-horizontal-pump-action="cost" data-product-action-slot="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
@@ -261,6 +262,6 @@
 
   window.KeySuiteHorizontalPumps=Object.fromEntries(Object.entries(catalogue.families).map(([family,spec])=>[
     family,createSeries(family,spec,family==='BGH'
-      ? ['All BGH','BGH 2','BGH 4','BGH 8','BGH 12','BGH 16','BGH 20'] : ['All '+spec.label])
+      ? ['All BGH','BGH 2','BGH 4','BGH 8','BGH 12','BGH 16','BGH 20'] : ['All '+spec.label,...(spec.groups||[])])
   ]));
 })();

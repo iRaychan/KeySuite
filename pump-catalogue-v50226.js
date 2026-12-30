@@ -8,13 +8,19 @@
     DIVERTRON:{prefix:'divertron',label:'Divertron',material:'SS304 (Technopolymer)',type:'Submersible Pump',pressure:5,slots:[1]},
     SLJ:{prefix:'slj',label:'SLJ',material:'SS (Technopolymer)',type:'Submersible Pump',pressure:2,slots:[1]},
     SLK:{prefix:'slk',label:'SLK',material:'SS304 (Technopolymer)',type:'Submersible Pump',pressure:7,slots:[1]},
-    DRAINAGE:{prefix:'drainage',label:'Drainage',material:'Stainless Steel 304',type:'SS Submersible Pump',pressure:2,slots:[1]}
+    DRAINAGE:{prefix:'drainage',label:'Drainage',material:'Stainless Steel 304',type:'SS Submersible Pump',pressure:2,slots:[1]},
+    'BKP-A':{prefix:'bkpa',label:'BKP-A',material:'CI / Copper / SS',type:'Peripheral Pump',pressure:8,slots:[1],singleRow:true},
+    BPF:{prefix:'bpf',label:'BPF',material:'CI / Copper / SS',type:'Peripheral Pump',pressure:8,slots:[1,3],singleRow:true},
+    BSS:{prefix:'bss',label:'BSS',material:'Stainless Steel 304',type:'SS Submersible Pump',slots:[11,3],groups:['BSS G','BSS F'],singleRow:true},
+    JET:{prefix:'jet',label:'JET',material:'CI / Alu / SS',type:'Self Priming Pump',pressure:8,slots:[1,3],singleRow:true}
   });
   const codes=Object.keys(families);
   const isFamily=family=>Object.hasOwn(families,family);
-  const slotCode=(family,slot)=>family+(family==='BSW-G'?({11:':MA',1:':M',3:':T'})[slot]:':'+slot+'Ph');
+  const namedSuffixFamily=family=>['BSW-G','BSS','JET'].includes(family);
+  const suffix=slot=>({11:'MA',1:'M',3:'T'})[slot];
+  const slotCode=(family,slot)=>family+':'+(namedSuffixFamily(family)?suffix(slot):slot+'Ph');
   const phase=slot=>slot===3?3:1;
-  const productName=(family,base,slot)=>base+(family==='BSW-G'?({11:'MA',1:'M',3:'T'})[slot]:slot===3?'T':'');
+  const productName=(family,base,slot)=>base+(namedSuffixFamily(family)?suffix(slot):slot===3?'T':'');
   const configuration=code=>{
     const [series]=String(code||'').split(':');
     const slot=families[series]?.slots.find(n=>slotCode(series,n).toUpperCase()===String(code).toUpperCase());
@@ -34,7 +40,7 @@
       'B.G.Reich '+spec.type+' Model: '+productName(family,product.model,slot),
       'c/w\t'+Number(product.hp)+'HP 2Pole Motor ('+(supply===1?240:415)+'V / '+supply+'Ph / 50Hz)',
       (inlet(family,product)?'Suction & Discharge: ':'Discharge: ')+connection(family,product,' x '),
-      'Material: '+spec.material+' / Mechanical Seal'
+      (family==='BSS'?'Pump Material: ':'Material: ')+spec.material+' / Mechanical Seal'
     ];
     if(slot===11||['DIVERTRON','DRAINAGE'].includes(family))lines.push('* with Float switch *');
     if(family==='SLJ'&&product.model==='SLJ 400V')lines.push('* with Vertical stand *');
@@ -53,7 +59,7 @@
       if(x&&y)for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]-y[i];}
       else if(x||y)return x?-1:1;
     }
-    if(family==='BSW-G'){
+    if(namedSuffixFamily(family)){
       const x=/^(.*\d)(MA|M|T)$/i.exec(a), y=/^(.*\d)(MA|M|T)$/i.exec(b);
       const order=['MA','M','T'];
       if(x&&y)return natural.compare(x[1],y[1])||order.indexOf(x[2].toUpperCase())-order.indexOf(y[2].toUpperCase());
