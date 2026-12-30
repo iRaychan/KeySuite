@@ -27,7 +27,14 @@ async function main(){
     create role authenticated;
     create role service_role;
     set check_function_bodies=off;
-    create table public.ks_oem_brands (id uuid,company_id text,brand_name text,active boolean);
+    create table auth.users (id uuid,email text,deleted_at timestamptz);
+    create table public.ks_user_access (company_id text,email text,role text,active boolean);
+    create table public.ks_oem_brands (id uuid,company_id text,brand_name text,active boolean,brand_key text,brand_type text);
+    create table public.ks_oem_brand_family_map (company_id text,brand_id uuid,master_family text,active boolean);
+    create table public.ks_customers (id uuid,company_id text,status text,staff_pricing_mode text,staff_pricing_profile_id uuid);
+    create table public.ks_customer_brand_price_preference_v41710 (company_id text,customer_id text,selection jsonb);
+    create table keysuite_staff.profiles (company_id text,id uuid,user_id uuid);
+    create function keysuite_staff.oem_price_groups() returns text[] language sql stable as $$select array[]::text[]$$;
     create table public.ks_user_selection_scope_v41706 (company_id text,email text,selection_scope jsonb);
     create table public.ks_role_permissions (company_id text,role text,permissions jsonb);
     create table public.ks_products_gws (id text,model text,series_code text,pressure_bar numeric,status text);
@@ -57,6 +64,10 @@ async function main(){
       returns table(key text,family text,model text,brand text,choices jsonb) language sql stable as
       $$values ('CHC_G2:CHCP0316','CHC_G2','CHC 45-10-2','B.G.Reich','[]'::jsonb)$$;
     create function keystock.bfia_in_scope() returns boolean language sql stable as $$select false$$;
+    create function keystock.bsi_cost_has_stock(jsonb) returns boolean language sql stable as $$select false$$;
+    create function keystock.bsi_can_stock_cost(text) returns boolean language sql stable as $$select false$$;
+    create function keystock.quote_cost_scope_v50218(jsonb,text) returns boolean language sql stable as $$select false$$;
+    create function keystock.quote_public_value_v50218(jsonb,boolean) returns jsonb language sql stable as $$select $1$$;
     create function keystock.bdx_in_scope() returns boolean language sql stable as $$select false$$;
     create function keystock.brh_in_scope() returns boolean language sql stable as $$select false$$;
     create function keystock.dp_in_scope(text) returns boolean language sql stable as $$select false$$;
@@ -105,6 +116,8 @@ async function main(){
     create trigger fixture_configuration_guard before insert or update on keystock.configurations
       for each row execute function keystock.horizontal_pump_configuration_guard();
   `);
+  // Match production DDL validation. Only the synthetic fixture setup may skip it.
+  await exec('set check_function_bodies=on');
   await exec(migration);
   const counts=async (role,email)=>{
     await query("select set_config('test.role',$1,false),set_config('test.email',$2,false)",[role,email]);

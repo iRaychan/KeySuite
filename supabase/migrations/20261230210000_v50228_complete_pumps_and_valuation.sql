@@ -102,9 +102,11 @@ cross join lateral unnest(case m.family when 'BKP-A' then array[1] when 'BSS' th
 where m.family in ('BKP-A','BPF','BSS','JET');
 
 do $patch$
-declare target record; definition text;
+declare target record; edit record; definition text;
 begin
-  for target in select * from (values
+  for target in
+    select signature, jsonb_agg(jsonb_build_object('anchor',anchor,'replacement',replacement)) as edits
+    from (values
     ('keystock.pump_model_name_v50226(text,text,integer)', $a$family='BSW-G'$a$, $b$family in ('BSW-G','BSS','JET')$b$),
     ('keystock.pump_slot_code_v50226(text,integer)', $a$family='BSW-G'$a$, $b$family in ('BSW-G','BSS','JET')$b$),
     ('keystock.horizontal_pump_check_commercial(jsonb,jsonb,text,text,text)',
@@ -126,12 +128,18 @@ begin
       $a$b.id::text||'|*']
     )$a$, $b$b.id::text||'|*']
     ))$b$)
-  ) patches(signature,anchor,replacement) loop
+    ) patches(signature,anchor,replacement)
+    group by signature
+  loop
     definition:=pg_get_functiondef(to_regprocedure(target.signature));
-    if (length(definition)-length(replace(definition,target.anchor,'')))/length(target.anchor) <> 1 then
-      raise exception 'Unexpected replacement anchor for %',target.signature;
-    end if;
-    execute replace(definition,target.anchor,target.replacement);
+    -- Validate the complete definition only after applying all edits for this function.
+    for edit in select * from jsonb_to_recordset(target.edits) as e(anchor text,replacement text) loop
+      if (length(definition)-length(replace(definition,edit.anchor,'')))/length(edit.anchor) <> 1 then
+        raise exception 'Unexpected replacement anchor for %',target.signature;
+      end if;
+      definition:=replace(definition,edit.anchor,edit.replacement);
+    end loop;
+    execute definition;
   end loop;
 end $patch$;
 
