@@ -1,5 +1,5 @@
-/* KeySuite V5.02.28 Service Worker. */
-const CACHE='keysuite-v50228';
+/* KeySuite V5.02.29 Service Worker. */
+const CACHE='keysuite-v50229';
 const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50213"></script>';
 const SHELL=[
  './stock-valuation-v50228.js?v=50228','./bsv-catalogue.js?v=50228',
@@ -46,6 +46,9 @@ SHELL.push('./staff-customer-pricing-v50100.js','./bgj-v50100.js','./price-list-
 SHELL.push('./g-data-v50068.js','./g-pdf-v50068.js','./g-series-v50068.js?v=50227','./cr-product.js?v=50227','./bfi-v42302.js?v=50227','./assets/v50068/g-dimension.png','./selector-bgf/bgreich-logo.png');
 SHELL.push('./g-performance-v50072.js','./g-performance-v50072.css','./supabase/functions/shared-bfi/bfi-selector-core.js');
 SHELL.push('./commercial-identity.js','./release-v50089.css');
+SHELL.push('./pump-seal-description-v50229.js?v=50229','./stock-valuation-v50228.js?v=50228-model-label',
+ './horizontal-pumps-v50225.js?v=50229','./pump-catalogue-v50226.js?v=50229',
+ './pricing.js?v=50229','./assembly.js?v=50229','./iso-v50011.js?v=50229','./hsc.js?v=50229');
 SHELL.push('./bfi-curve-layout.css','./bfi-curve-view.js','./bfi-report-template.js');
 SHELL.push('./pump-pdf-report.html','./technical-pdf.js','./selector-iso/iso-pumpset-dimension.png');
 SHELL.push('./technical-pdf.js?v=50074-gpdf','./g-pdf-v50068.js?v=50074-gpdf');

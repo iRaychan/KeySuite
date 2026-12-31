@@ -12,7 +12,8 @@
     'BKP-A':{prefix:'bkpa',label:'BKP-A',material:'CI / Copper / SS',type:'Peripheral Pump',pressure:8,slots:[1],singleRow:true},
     BPF:{prefix:'bpf',label:'BPF',material:'CI / Copper / SS',type:'Peripheral Pump',pressure:8,slots:[1,3],singleRow:true},
     BSS:{prefix:'bss',label:'BSS',material:'Stainless Steel 304',type:'SS Submersible Pump',slots:[11,3],groups:['BSS G','BSS F'],singleRow:true},
-    JET:{prefix:'jet',label:'JET',material:'CI / Alu / SS',type:'Self Priming Pump',pressure:8,slots:[1,3],singleRow:true}
+    JET:{prefix:'jet',label:'JET',material:'CI / Alu / SS',type:'Self Priming Pump',pressure:8,slots:[1,3],singleRow:true},
+    BWD:{prefix:'bwd',label:'BWD',material:'Technopolymer (CS)',type:'Automatic Booster Pump',pressure:5,slots:[1],singleRow:true}
   });
   const codes=Object.keys(families);
   const isFamily=family=>Object.hasOwn(families,family);
@@ -43,6 +44,7 @@
       (family==='BSS'?'Pump Material: ':'Material: ')+spec.material+' / Mechanical Seal'
     ];
     if(slot===11||['DIVERTRON','DRAINAGE'].includes(family))lines.push('* with Float switch *');
+    if(family==='BWD')lines.push('* Built-in pressure switch *');
     if(family==='SLJ'&&product.model==='SLJ 400V')lines.push('* with Vertical stand *');
     return lines.join('\n');
   };

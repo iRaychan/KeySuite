@@ -1,0 +1,43 @@
+# V5.02.29 modified file inventory
+
+Paths added or replaced over the corrected V5.02.28 FULL.
+
+- `ACCEPTANCE_V50229.md`
+- `CHANGELOG_V50229.md`
+- `DATABASE_CHANGES_V50229.md`
+- `KNOWN_LIMITATIONS_V50229.md`
+- `MODIFIED_FILES_V50229.md`
+- `PACKAGE_VERIFICATION_V50229.md`
+- `README_UPGRADE_V50229.md`
+- `RELEASE.json`
+- `app.js`
+- `assembly.js`
+- `auth.js`
+- `categories.js`
+- `horizontal-pumps-v50225.js`
+- `hsc.js`
+- `index.html`
+- `iso-v50011.js`
+- `manifest.json`
+- `phase01-stock.js`
+- `pricelist.js`
+- `pricing.js`
+- `product-family-registry-v50047.js`
+- `pump-catalogue-v50226.js`
+- `pump-seal-description-v50229.js`
+- `release-version.js`
+- `selector-es/index.html`
+- `selector-iso/index.html`
+- `stock-source-v50088.js`
+- `supabase/migrations/20261231210000_v50229_brand_mapping_bwd.sql`
+- `supabase/preflight_v50229.sql`
+- `supabase/verify_v50229.sql`
+- `sw.js`
+- `tests/v50228-browser.cjs`
+- `tests/v50228-db.cjs`
+- `tests/v50229-db-checks.cjs`
+- `tests/v50229-seal-descriptions.cjs`
+- `tools/package_v50229.py`
+- `v40001-customer-brand-settings.js`
+- `v40001-multibrand.js`
+- `v40407-role-authority.js`

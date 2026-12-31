@@ -29,6 +29,23 @@
       return row&&window.KeySuiteAuthority?.isBrandSeriesAllowed(row.id,family)?row:null;
     }
 
+    function commercialBrand(master, productModel, requestedId){
+      const state=window.KeySuiteV391?.state;
+      const id=requestedId||(state?.selectedFamily===family?state.selectedBrandId:'')||master.id;
+      if(String(id)===String(master.id))return master;
+      const selling=state?.brands?.find(row=>String(row.id)===String(id)&&row.active!==false);
+      if(!selling||/^(master|independent)$/i.test(selling.brand_type||'')||
+        /^(keylargo|gws|dp|b\.g\.reich)$/i.test(String(selling.brand_key||'').trim())||
+        !window.KeySuiteAuthority?.isBrandSeriesAllowed(selling.id,family))return null;
+      const model=productModel.trim().toUpperCase();
+      return state.mappings?.some(mapping=>{
+        const series=String(mapping.master_series||'').trim().toUpperCase();
+        return series&&String(mapping.brand_id)===String(selling.id)&&mapping.active!==false&&
+          String(mapping.master_family||'').trim().toUpperCase()===family&&
+          (model===series||model.startsWith(series+' ')||model.startsWith(series+'-'));
+      })?selling:null;
+    }
+
     async function select(table,columns){
       const {data,error}=await client().from(table).select(columns).eq('family',family);
       if(error)throw error;
@@ -66,8 +83,10 @@
       const phase=phases.find(p=>variant===phaseCode(p));
       const customer=options.customer||window.KeySuiteApp?.getPricingCustomer?.();
       const category=options.category||context()?.categories?.find(c=>String(c.id)===String(customer?.pricingCategoryId));
-      if(!canCost()||cache?.current!==context()||!product?.phases.includes(phase)||!customer||!category||!master||
-        (options.v391_brand_id&&String(options.v391_brand_id)!==String(master.id)))return null;
+      if(!canCost()||cache?.current!==context()||!product?.phases.includes(phase)||!customer||!category||!master)return null;
+      const model=productName(product,phase);
+      const selling=commercialBrand(master,model,options.v391_brand_id);
+      if(!selling)return null;
       const book={},rarityBook={}, multipliers=rates();
       for(const currency of currencies){
         const row=cache.prices.get(key(id,phase,currency));
@@ -76,10 +95,9 @@
       }
       const stockRarity=currencies.map(currency=>rarityBook[currency][variant])
         .find(rarity=>rarity==='common'||rarity==='rare')||'many';
-      const model=productName(product,phase);
       const calc=window.KeySuitePricing.calculatePrice(book,variant,category,family,{
         ...options,customer,rarityBook,perCurrencyRarity:true,stockRarity,stockProductId:id,
-        stockModel:model,stockVariant:variant,useSelectedBrand:false,v391_brand_id:String(master.id)
+        stockModel:model,stockVariant:variant,useSelectedBrand:false,v391_brand_id:String(selling.id)
       });
       return calc?{family,product:{...product,model},customer,category,material,variant,calc,
         sourceExtra:{model,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph'}}:null;
@@ -96,20 +114,27 @@
       if(!product?.phases.includes(phase)||!master||!canCost()||
         (type!=='cost'&&(!canQuote()||!app?.canEditQuotation?.(true)))||
         !app?.ensureQuotationPricingContext?.('price a '+family+' pump'))return;
+      const model=productName(product,phase),selling=commercialBrand(master,model);
       const customer=app.getPricingCustomer();
-      if(!customer||!await window.KeySuiteV40001CustomerBrandSettings?.checkPriceAccess(master.id,family,customer.id)){
+      if(!selling||!customer||!await window.KeySuiteV40001CustomerBrandSettings?.checkPriceAccess(selling.id,family,customer.id)){
         $('ProductStatus').textContent=family+' pricing is unavailable for this customer.';
         return;
       }
       await window.KeySuiteStockCost?.refresh();
-      if(cache!==data||context()!==data.current||app.getPricingCustomer()?.id!==customer.id||!brand())return;
-      const found=findPrice(id,variant,{customer,auditOnly:type==='cost',pricingMode:type==='assembly'?'assembly':'quotation'});
-      const pricing=window.KeySuitePricing, model=productName(product,phase);
-      const item={model,description:description(product,phase),qty:1,unit:'unit',brand:'B.G.Reich',
-        brandId:master.id,productFamily:family,unitPrice:found?.calc?.finalPrice??null,
+      if(cache!==data||context()!==data.current||app.getPricingCustomer()?.id!==customer.id||
+        String(commercialBrand(master,model)?.id)!==String(selling.id)||!brand())return;
+      const found=findPrice(id,variant,{customer,v391_brand_id:selling.id,auditOnly:type==='cost',pricingMode:type==='assembly'?'assembly':'quotation'});
+      const pricing=window.KeySuitePricing, presentation=window.KeySuiteCommercialIdentity;
+      const oem=String(selling.id)!==String(master.id);
+      const identity=oem?presentation?.captureSelection({family,model,base_model:model,keysuite_selling_brand_id:selling.id}).commercialIdentity:null;
+      if(oem&&(!identity||String(identity.brandId)!==String(selling.id)))return;
+      const rawDescription=description(product,phase);
+      const item={model:identity?.model||model,description:identity?presentation.description(rawDescription,identity):rawDescription,
+        qty:1,unit:'unit',brand:selling.brand_name,brandId:selling.id,productFamily:family,unitPrice:found?.calc?.finalPrice??null,
+        ...(identity?{commercialIdentity:identity}:{}),
         pricingSource:{...(found?pricing.sourceSnapshot(found):{}),product_family:family,product_id:id,
           model,variant,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph',
-          v391_brand_id:String(master.id),v41413_price_group_code:family,customer_id:customer.id}};
+          v391_brand_id:String(selling.id),v41413_price_group_code:family,customer_id:customer.id}};
       const reason=pricing.quoteBlockReason(found?.calc);
       if(type==='cost'&&found)await window.KeySuiteCostingAudit?.open(item,model+' Costing Audit');
       else if(type==='cost')$('ProductStatus').textContent=reason||family+' costing is unavailable.';
@@ -120,7 +145,8 @@
     }
 
     function renderProduct(){
-      if(!cache||cache.current!==context()||!brand())return;
+      const master=brand();
+      if(!cache||cache.current!==context()||!master)return;
       const supply=Number($('Supply').value),auto=$('Automatic');
       if(auto){
         if(supply===3)auto.value='no';
@@ -128,16 +154,27 @@
         auto.querySelector('option[value=yes]').disabled=supply===3;
       }
       const phase=supply===1&&auto?.value==='yes'?11:supply;
-      const visible=cache.products.filter(p=>p.phases.includes(phase)&&(group===groups[0]||p.product_group===group)&&
-        searches(productName(p,phase),$('ModelSearch')));
+      const visible=cache.products.flatMap(p=>{
+        if(!p.phases.includes(phase)||(group!==groups[0]&&p.product_group!==group))return [];
+        const model=productName(p,phase),selling=commercialBrand(master,model);
+        if(!selling)return [];
+        const display=String(selling.id)===String(master.id)?model:window.KeySuiteCommercialIdentity?.captureSelection({
+          family,model,base_model:model,keysuite_selling_brand_id:selling.id
+        }).commercialIdentity?.model;
+        if(!display||(!searches(display,$('ModelSearch'))&&!searches(model,$('ModelSearch'))))return [];
+        return [{p,model,display}];
+      });
       $('Count').textContent=visible.length+' models';
       $('Series').innerHTML=groups.map(label=>
         `<button type="button" data-horizontal-pump-group="${label}" aria-pressed="${label===group}" class="product-series-button ${label===group?'active':''}">${label}</button>`).join('');
-      $('ProductGrid').innerHTML=visible.map(p=>{
-        const model=productName(p,phase);
+      $('ProductGrid').innerHTML=visible.map(({p,model,display})=>{
         const layout=family==='SLK'?' slk-model-row complete-pump-model-row':spec.singleRow?' complete-pump-model-row':'';
+        const connection=esc(catalogue.connection(family,p,' × '));
+        const specifications=family==='BWD'
+          ? `<span>${Number(p.kw).toFixed(2)} kW / ${Number(p.hp).toFixed(2)} HP · 2 Pole · 1Ph · ${connection}</span>`
+          : `<span>${Number(p.kw)} kW / ${family==='SLK'?Number(p.hp).toFixed(2):Number(p.hp)} HP</span><span>${connection}</span>`;
         return `<div class="product-model-row${layout}" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
-          <div class="horizontal-pump-model-details"><h3>${esc(model)}</h3><span>${Number(p.kw)} kW / ${family==='SLK'?Number(p.hp).toFixed(2):Number(p.hp)} HP</span><span>${esc(catalogue.connection(family,p,' × '))}</span></div>
+          <div class="horizontal-pump-model-details"><h3>${esc(display)}</h3>${specifications}</div>
           <div class="product-model-actions product-action-slots">
             <button class="btn keysuite-cost-button" data-horizontal-pump-action="cost" data-product-action-slot="cost" type="button" ${canCost()?'':'disabled'}>Cost</button>
             <button class="btn action-assembly" data-horizontal-pump-action="assembly" data-product-action-slot="assembly" type="button" ${canQuote()?'':'disabled'}>Assembly</button>

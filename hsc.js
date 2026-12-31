@@ -50,11 +50,11 @@
     return calc?{product,customer:c,category,material,variant:material,calc,family:'HSC'}:null;
   }
   const dn=value=>String(value||'').split(' ')[0];
-  function description(product,material,bare,identity){
+  function description(product,material,bare,identity,selection={}){
     const d=product.dimensions,packing=material.endsWith('GP');
     return [`${identity?.brand&&identity.brand!=='-'?identity.brand+' ':''}Horizontal Split Case Pump Model: ${identity?.model||product.model}`,
       `Suction & Discharge: ${dn(d.suction)} x ${dn(d.discharge)}`,
-      `Pump Material: ${material.slice(0,-3)} ${packing?'Gland Packing':'Mechanical Seal'}`,
+      `Pump Material: ${material.replace(/\s*\/\s*(?:MS|GP)$/i,'')} / ${packing?'Gland Packing':window.KeySuitePumpSealDescription.mechanicalSeal(selection.keysuite_seal,selection.keysuite_elastomer)}`,
       bare?'(Bare shaft pump only)':''].filter(Boolean).join('\n');
   }
   function makePump(payload,pricingMode){
@@ -68,7 +68,7 @@
     const cap=Number(payload.required_flow_m3h)>0&&Number(payload.required_head_m)>0?esSelectionCapacity(payload):null;
     const pumpData={...payload,commercialIdentity,model:product.model,product:'HSC',base_model:product.model,
       shaft_mm:product.dimensions.shaft_mm};
-    const note=description(product,material,bare,commercialIdentity);
+    const note=description(product,material,bare,commercialIdentity,payload);
     const item={commercialIdentity,model:commercialIdentity.model||product.model,description:note,
       qty:1,unit:bare?'unit':'set',productFamily:'HSC',assemblyLevel:'PUMPSET_COMPONENT',assemblySection:'pump',
       section:'pump',brandId:context.id,brand:commercialIdentity.brand,pumpData,...(cap||{}),

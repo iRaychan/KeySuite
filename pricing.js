@@ -1465,17 +1465,18 @@ BOM item: ${item?.model||'Unnamed item'}`,total:0,items:priced};
   function esMaterialDescription(material){
     if(isEsDsConfiguration(material))return window.KeySuiteESConfigurationOrder?.dynamic.description||'Cast Iron / Cast Iron / SS420 / Dynamic Seal';
     const raw=String(material||'').trim(),parts=raw.split('/').map(x=>x.trim()).filter(Boolean);
-    if(parts.length>=4){const ending=/^GP$/i.test(parts[3])?'Gland Packing':'Mech Seal';return `${parts[0]} / ${parts[1]} / ${parts[2]} / ${ending}`}
+    if(parts.length>=4){const ending=/^GP$/i.test(parts[3])?'Gland Packing':'Mechanical Seal';return `${parts[0]} / ${parts[1]} / ${parts[2]} / ${ending}`}
     if(/^SS\s*304$/i.test(raw))return 'SS304';if(/^SS\s*316$/i.test(raw))return 'SS316';
-    return raw.replace(/\bMS\b/gi,'Mech Seal').replace(/\bGP\b/gi,'Gland Packing');
+    return raw.replace(/\bMS\b/gi,'Mechanical Seal').replace(/\bGP\b/gi,'Gland Packing');
   }
   function esDescription(product,material,options={}){
-    const seal=normalizeEsSeal(options.seal),elastomer=String(options.elastomer||ES_DEFAULT_ELASTOMER),sizes=esConnectionSizes(product?.model),isGland=/\bGP\b/i.test(String(material||''));
-    const lines=[`${window.KeySuiteCommercialIdentity?.cleanBrand(options.commercialIdentity?.brand??options.sellingBrand?.name??'')||''} End Suction Pump Model: ${String(product?.model||'').trim()}`.trim(),`Suction & Discharge: DN${sizes.suction} x DN${sizes.discharge}`,`Pump Material: ${esMaterialDescription(material)}`];
-
-    const dynamic=isEsDsConfiguration(material);
-    if(!dynamic&&!isGland&&seal!==ES_DEFAULT_SEAL)lines.push(`Mech Seal Material: ${seal}`);
-    if(!dynamic&&elastomer!==ES_DEFAULT_ELASTOMER)lines.push(`Elastomer: ${elastomer}`);
+    const sizes=esConnectionSizes(product?.model);
+    let materialText=esMaterialDescription(material);
+    if(!isEsDsConfiguration(material)&&!/\b(?:GP|Gland Packing)\b/i.test(String(material||''))){
+      const seal=window.KeySuitePumpSealDescription.mechanicalSeal(options.seal,options.elastomer);
+      materialText=/Mechanical Seal$/i.test(materialText)?materialText.replace(/Mechanical Seal$/i,seal):[materialText,seal].filter(Boolean).join(' / ');
+    }
+    const lines=[`${window.KeySuiteCommercialIdentity?.cleanBrand(options.commercialIdentity?.brand??options.sellingBrand?.name??'')||''} End Suction Pump Model: ${String(product?.model||'').trim()}`.trim(),`Suction & Discharge: DN${sizes.suction} x DN${sizes.discharge}`,`Pump Material: ${materialText}`];
     if(options.bareShaft!==false)lines.push('(Bare shaft pump only)');return lines.join('\n');
   }
   function defaultPricingBrandForEs(){

@@ -8,8 +8,6 @@ const dirtyDraftIds=new Set(),autoSaveRetries=new Map();
 const sections={system:['pumpset','control_panel','manifold','tank'],pumpset:['pump','motor','coupling','baseplate']};
 const labels={pumpset:'Pumpset',control_panel:'Control Panel',manifold:'Manifold',tank:'Tank',pump:'Pump',motor:'Motor',coupling:'Coupling',baseplate:'Baseplate'};
 const CAPACITY_UNITS=['m³/hr','US gpm','Imp gpm','L/s','L/min'],HEAD_UNITS=['Mtr','bar','kPa','psi','Ft'];
-const ES_DEFAULT_SEAL='Carbon Ceramic (Ca Ce)',ES_DEFAULT_ELASTOMER='Viton';
-function normalizeEsSeal(value){const raw=String(value||'').trim();if(!raw||/^Carbon\s*Ceramic(?:\s*\(Ca\s*Ce\))?$/i.test(raw)||/^Car\s*\/\s*Cer$/i.test(raw))return ES_DEFAULT_SEAL;if(/^Silicon\s*Carbide(?:\s*\(Sic\s*Sic\))?$/i.test(raw))return 'Silicon Carbide';if(/^Tungsten(?:\s*\(Tuc\s*Tuc\))?$/i.test(raw))return 'Tungsten';return raw}
 const key=()=>`ks_v201_assembly_${window.KEYSUITE_PROFILE?.company_id||'company'}`;
 const uid=()=>crypto.randomUUID?.()||`asm-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const customers=()=>window.KeySuiteApp?.getCustomers?.()||[];
@@ -288,8 +286,10 @@ function completedPumpsetDescription(d=current){
    components.push(indent+(baseplate&&!coupling?'Motor & Flexible Coupling supply by customer':'Motor supply by customer'));
  }
  return pumps.map((pump,index)=>{
+  if(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()==='BWD')
+    return stripCapacityDescription(pump.description||pump.model||'');
   const pumpText={...pump,pricingSource:{...sourceObject(pump)}};
-  if(!pump.descriptionManuallyEdited&&['ES','ISO'].includes(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()))sanitizeEsPumpDescription(pumpText);
+  if(!pump.descriptionManuallyEdited&&['ES','ISO','SO','HSC'].includes(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()))sanitizeEsPumpDescription(pumpText);
   const part=pumpDescriptionParts(pumpText);
   let lines=pump.descriptionManuallyEdited?[stripCapacityDescription(pump.description)]:[part.model,part.suction.replace(/^Suction\s*x\s*Discharge:/i,'Suction & Discharge:'),part.material,...part.extras.filter(line=>!(/^c\/w\b/i.test(line.trim())&&
     /\b(?:motor|coupling|baseplate)\b/i.test(line))&&!/supply by Customer$/i.test(line.trim()))];
@@ -674,12 +674,12 @@ function engineAssemblyProblem(d){
  return check(items)||items.map(item=>check(item.pumpsetData?.bom||[])).find(Boolean)||'';
 }
 function isCompleteCloseCoupled(item){
- return ['BHI','BSI','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET'].includes(sourceObject(item).product_family);
+ return ['BHI','BSI','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(item).product_family);
 }
 function systemPumpsetDefault(item){
  const source=sourceObject(item);
- return ['HU2','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET'].includes(source.product_family)||
-   source.assembly_items?.some?.(part=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET'].includes(sourceObject(part).product_family))?1:2;
+ return ['HU2','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(source.product_family)||
+   source.assembly_items?.some?.(part=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(part).product_family))?1:2;
 }
 function syncAutomaticComponents(d=current){
  const manual=d?.description_manual?d.description:null,before=bomDescriptionState(d);
@@ -759,21 +759,20 @@ function currentSessionDrafts(t=type){const session=quoteSessionId();return draf
 function renderList(){const list=$('assemblyDraftList');if(!list)return;const rows=currentSessionDrafts(type);list.innerHTML=rows.map(d=>`<button type="button" class="${d.id===current?.id?'active':''}" data-draft="${esc(d.id)}"><b>${esc(d.model_item||d.name)}</b><br><small>${esc(d.status)} · ${engineAssemblyProblem(d)?"Pricing incomplete":money(quoteUnitPrice(d))}</small></button>`).join('')||'<div class="muted">No saved drafts.</div>';list.querySelectorAll('[data-draft]').forEach(b=>b.onclick=()=>{current=drafts.find(x=>x.id===b.dataset.draft);currentPinned=true;render()})}
 function sanitizeEsPumpDescription(item){
  const source=sourceObject(item);
- const dynamic=window.KeySuiteESConfigurationOrder?.isDynamic(source.variant||source.material||item?.pumpData?.keysuite_material);
- if(dynamic){
-   item.description=normalizeDescriptionIndentation(String(item?.description||'').replace(/\r\n?/g,'\n')
-     .split('\n').filter(line=>!/^\s*(Mech Seal Material|Elastomer):/i.test(line)).join('\n'));
-   item.pricingSource={...source,seal_type:'Dynamic Seal',seal_material:null,elastomer:null};
-   return item.description;
- }
- const seal=normalizeEsSeal(source.seal_material||item?.pumpData?.keysuite_seal||item?.pumpData?.keysuite_seal_material||item?.pumpData?.sealMaterial),elastomer=String(source.elastomer||item?.pumpData?.keysuite_elastomer||item?.pumpData?.elastomer||ES_DEFAULT_ELASTOMER);
- const lines=String(item?.description||'').replace(/\r\n?/g,'\n').split('\n').filter(line=>{const t=line.trim();if(/^Mech Seal Material:/i.test(t))return seal!==ES_DEFAULT_SEAL;if(/^Elastomer:/i.test(t))return elastomer!==ES_DEFAULT_ELASTOMER;return true});
- if(seal===ES_DEFAULT_SEAL){for(let i=lines.length-1;i>=0;i--)if(/^Mech Seal Material:\s*Carbon\s*Ceramic/i.test(lines[i].trim()))lines.splice(i,1)}
- item.description=normalizeDescriptionIndentation(lines.join('\n'));source.seal_material=seal;source.elastomer=elastomer;item.pricingSource=source;return item.description;
+ const fields=item?.pumpData||{};
+ const text=String(item?.description||'').replace(/\r\n?/g,'\n');
+ const face=source.seal_material||fields.keysuite_seal||fields.keysuite_seal_material||fields.sealMaterial;
+ const elastomer=source.elastomer||fields.keysuite_elastomer||fields.elastomer;
+ const seal=window.KeySuitePumpSealDescription.mechanicalSeal(face,elastomer);
+ const lines=text.split('\n').filter(line=>!/^\s*(Mech Seal Material|Elastomer):/i.test(line));
+ item.description=normalizeDescriptionIndentation(lines.map(line=>
+   /^\s*Pump Material:/i.test(line)&&(/\bMech Seal\s*$/i.test(line)||/\bMechanical Seal\s*$/i.test(line)&&(face||elastomer))
+     ?line.replace(/\b(?:Mech|Mechanical) Seal\s*$/i,seal):line).join('\n'));
+ return item.description;
 }
 function pumpOptions(item){
  // V4.04.12: ES seal and elastomer are selected in ES. They are no longer editable in the Pumpset BOM.
- sanitizeEsPumpDescription(item);return '';
+ return '';
 }
 
 function motorHpOptions(selected){
@@ -1133,7 +1132,7 @@ async function toSystem(){
  read();if(type!=='pumpset')return;if(!current?.items?.length){alert('Add at least one component first.');return}if(!current.customer_id){alert('Select a customer for this Pumpset.');return}
  const engineProblem=engineAssemblyProblem(current);if(engineProblem){alert(engineProblem);return}
  const sourceDraft=current,description=normalizeDescriptionIndentation(String(sourceDraft.description||'')).trim(),unitPrice=quoteUnitPrice(sourceDraft),
-   qty=sourceDraft.items.some(item=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET'].includes(sourceObject(item).product_family))?1:2;
+   qty=sourceDraft.items.some(item=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(item).product_family))?1:2;
  const resolvedCouplings=(sourceDraft.items||[]).filter(item=>item.section==='coupling').map(item=>JSON.parse(JSON.stringify(item))),resolvedCoupling=resolvedCouplings.find(isAutoCouplingItem)||resolvedCouplings[0]||null,couplingSnapshot=resolvedCoupling?JSON.parse(JSON.stringify(resolvedCoupling)):null;
  const grouped={model:sourceDraft.model_item||sourceDraft.name||'Pumpset',bomDescription:sourceDraft.model_item||sourceDraft.name||'Pumpset',description,descriptionManuallyEdited:!!sourceDraft.description_manual,qty,unitPrice,assemblyLevel:'COMPLETE_PUMPSET',assemblySection:'pumpset',section:'pumpset',productFamily:'ASSEMBLY',pricingSource:{product_family:'MANUAL',source_kind:'PUMPSET_TO_SYSTEM',pricing_mode:'assembly',calculated_price:unitPrice,assembly_items:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolved_coupling:couplingSnapshot,resolved_couplings:resolvedCouplings},pumpsetData:{sourceAssemblyId:sourceDraft.id,modelItem:sourceDraft.model_item||'',qty,unitPrice,bom:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolvedCoupling:couplingSnapshot,resolvedCouplings,capacity:{displayCapacity:!!sourceDraft.display_capacity,capacityValue:sourceDraft.capacity_value||'',capacityUnit:sourceDraft.capacity_unit||'m³/hr',headValue:sourceDraft.head_value||'',headUnit:sourceDraft.head_unit||'Mtr'}}};
  if(blockAssemblyMargin(sourceDraft.items||[]))return;const added=await addItem(grouped,{type:'system',section:'pumpset'});if(!added)return;sourceDraft.status='system';try{await persist(sourceDraft)}catch(error){console.warn('Pumpset source status could not be saved.',error)}

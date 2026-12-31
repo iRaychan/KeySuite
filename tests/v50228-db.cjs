@@ -315,6 +315,7 @@ async function main(){
   assert.deepEqual(afterRestricted.details,[]);
   assert.equal(afterRestricted.can_cost,false);
   assert.equal((await query("select has_function_privilege('anon','public.keysuite_stock_reporting_v50205(text)','EXECUTE') allowed"))[0].allowed,false);
+  if(process.argv[3]) await require('./v50229-db-checks.cjs')({query,exec,counts,report,fixturePath:process.argv[3]});
   await db.close();
 }
 

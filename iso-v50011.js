@@ -15,7 +15,7 @@ function mountIsoProductFamily(family) {
  function description(p,material,o={}){
   const d=p.dimensions||{},sealType=o.sealType||(/\/\s*GP\s*$/i.test(material)?'Gland Packing':'Mechanical Seal');
   const flange=value=>String(value||'').replace(/\s+PN\s*\d+(?:\.\d+)?\b/gi,'').trim();
-  const finish=sealType==='Mechanical Seal'?'Mech Seal':sealType;
+  const finish=sealType==='Mechanical Seal'?window.KeySuitePumpSealDescription.mechanicalSeal(o.seal,o.elastomer):sealType;
   const materials=String(material||'').replace(/\s*\/\s*(?:MS|GP|Mech Seal|Gland Packing)\s*$/i,'');
   const bare=o.bareShaft!==false;
   return [`B.G.Reich ${isSO?'Semi-Open Pump':'ISO End Suction Pump'} Model: ${commercialModel(p.model)}`,
@@ -45,14 +45,14 @@ function mountIsoProductFamily(family) {
    voltage:payload.motor_voltage,phase:payload.motor_phase,frequency:payload.motor_frequency_hz??payload.frequency_hz};
   const components=payload.assembly_components||[],mode=assemblyMode(payload);
   const completeAssembly=components.some(part=>part.type==='baseplate')&&components.some(part=>part.type==='coupling');
-  const options={sealType,bareShaft:bare},withDuty=desc=>[capacity?capacityLine(capacity):'',desc].filter(Boolean).join('\n');
+  const options={sealType,seal,elastomer,bareShaft:bare},withDuty=desc=>[capacity?capacityLine(capacity):'',desc].filter(Boolean).join('\n');
   const item={commercialIdentity:payload.commercialIdentity,model:payload.commercialIdentity?.model||commercialModel(p.model),description:withDuty(description(p,material,options)),qty:1,...(capacity||{}),pricingSource:{product_family:family,product_id:p.id,material,seal_type:sealType,seal_material:seal,elastomer},productFamily:family,pumpData:isSO?{...payload,dimensions:p.dimensions}:payload,assemblySection:'pump',section:'pump',assemblyLevel:'PUMPSET_COMPONENT'};
   const offer=reason=>window.KeySuiteManualPrice.offer({...item,unit:bare?'unit':'set',description:withDuty(description(p,material,{
    ...options,motorLine:window.KeySuiteMotor.assemblyMotorLine(motorData),
    couplingLine:completeAssembly?window.KeySuiteCoupling.assemblyDescription(mode):''
   }))},reason,isSO&&target==='assembly'?{addToAssembly:entry=>window.KeySuiteAssembly.addItem(entry,{type:'pumpset',section:'pump',replacePumpset:true,couplingMode:mode})}:{});
   if(payload.driver_type==='engine'){
-    item.description=withDuty(description(p,material,{sealType,bareShaft:false}));
+    item.description=withDuty(description(p,material,{...options,bareShaft:false}));
     if(found)Object.assign(item,{unitPrice:found.calc.finalPrice,pricingSource:window.KeySuitePricing.sourceSnapshot(found)});
     return window.KeySuiteEngine.routeSet(item,payload,target,capacity);
   }

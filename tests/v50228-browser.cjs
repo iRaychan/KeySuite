@@ -7,13 +7,16 @@ const {webkit} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-const families = {'BKP-A':['bkpa',5,[1]], BPF:['bpf',3,[1,3]], BSS:['bss',12,[11,3]], JET:['jet',3,[1,3]]};
+const families = {'BKP-A':['bkpa',5,[1]], BPF:['bpf',3,[1,3]], BSS:['bss',12,[11,3]], JET:['jet',3,[1,3]], BWD:['bwd',3,[1]]};
 const source = read('supabase/migrations/20261230210000_v50228_complete_pumps_and_valuation.sql');
 const catalogue = [...source.matchAll(/\('(BKP-A|BPF|BSS|JET)','([^']+)','([^']+)',([\d.]+),([\d.]+),(\d+|null),('G[^']+'|null),'([^']+)'\)/g)]
   .map(([,family,model,product_group,kw,hp,pressure,inlet,outlet]) => ({
     family,model,product_group,kw:+kw,hp:+hp,max_pressure:pressure==='null'?null:+pressure,
     id:model.toLowerCase().replaceAll(' ','-'),inlet:inlet==='null'?null:inlet.slice(1,-1),outlet
   }));
+const bwdSql=read('supabase/migrations/20261231210000_v50229_brand_mapping_bwd.sql');
+for(const [,id,model,kw,hp,inlet,outlet,stages,weight] of bwdSql.matchAll(/\('BWD','([^']+)','([^']+)','BWD',([\d.]+),([\d.]+),5,'([^']+)','([^']+)',(\d+),([\d.]+)\)/g))
+  catalogue.push({family:'BWD',id,model,product_group:'BWD',kw:+kw,hp:+hp,max_pressure:5,inlet,outlet,stages:+stages,weight_kg:+weight});
 
 const inventory = {
   can_cost:true,detail_limit:false,
@@ -33,8 +36,8 @@ const inventory = {
 };
 
 async function main() {
-  assert.equal(catalogue.length,23);
-  assert.equal(catalogue.reduce((n,m)=>n+families[m.family][2].length,0),41);
+  assert.equal(catalogue.length,26);
+  assert.equal(catalogue.reduce((n,m)=>n+families[m.family][2].length,0),44);
   const browser=await webkit.launch();
   try {
     const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
@@ -69,7 +72,7 @@ async function main() {
         (controller,i)=>{if(Object.values(window.KeySuitePumpCatalogue.families)[i].prefix===prefix)controller.renderPrices();})};
     },{catalogue,families,inventory});
     for(const file of ['pump-catalogue-v50226.js','stock-phase-display.js','stock-model-search-v50227.js',
-      'horizontal-pumps-v50225.js','bsv-catalogue.js','stock-valuation-v50228.js'])
+      'horizontal-pumps-v50225.js','bsv-catalogue.js','stock-valuation-v50228.js','pump-seal-description-v50229.js'])
       await page.addScriptTag({path:path.join(root,file)});
     await page.addScriptTag({content:read('keystock-v100.js').replace('  async function bindStockSummary(){',
       '  window.testSummary=bindStockSummary;\n  async function bindStockSummary(){')});
@@ -102,11 +105,36 @@ async function main() {
         await page.getByRole('button',{name:'BSS F',exact:true}).click();
         assert.equal(await rows.count(),6);
       }
+      if(family==='BWD'){
+        assert.deepEqual(await rows.locator('.horizontal-pump-model-details span').allTextContents(),
+          ['0.20 kW / 0.27 HP · 2 Pole · 1Ph · G¾ × G¾','0.40 kW / 0.55 HP · 2 Pole · 1Ph · G1 × G1','0.55 kW / 0.75 HP · 2 Pole · 1Ph · G1 × G1']);
+        assert.deepEqual(await page.locator('#bwdSupply option').allTextContents(),['1 Phase']);
+        const details=await rows.first().evaluate(row=>{
+          const actions=row.querySelector('.product-action-slots');
+          return Array.from(actions.children,button=>[button.dataset.productActionSlot,button.getBoundingClientRect().width,button.getBoundingClientRect().height,getComputedStyle(button).backgroundColor]);
+        });
+        assert.deepEqual(details.map(x=>x[0]),['cost','assembly','quote']);
+        assert.equal(new Set(details.map(x=>x.slice(1,3).join('/'))).size,1);
+        assert.equal(new Set(details.map(x=>x[3])).size,3);
+      }
       await open(family,prefix+'PriceList');
       assert.equal(await page.locator('#'+prefix+'PriceRows input[data-horizontal-pump-price]').count(),count*slots.length);
+      if(family==='BWD'){
+        assert.deepEqual(await page.locator('#bwdPriceRows input[data-horizontal-pump-price]').evaluateAll(rows=>rows.map(row=>row.value)),['','','']);
+        assert.deepEqual(await page.locator('#bwdPriceRows select[data-horizontal-pump-rarity]').evaluateAll(rows=>rows.map(row=>row.value)),['many','many','many']);
+      }
     }
     await page.evaluate(()=>{
       const families=window.KeySuitePumpCatalogue;
+      const seals=window.KeySuitePumpSealDescription;
+      if(seals.mechanicalSeal('Carbon Ceramic','Viton')!=='Mechanical Seal'||
+        seals.mechanicalSeal('Silicon Carbide','EPDM')!=='Mechanical Seal (SiC v SiC / EPDM)'||
+        seals.mechanicalSeal('Tungsten','NBR')!=='Mechanical Seal (TC v TC / NBR)'||
+        seals.mechanicalSeal('Silicon Carbide')!=='Mechanical Seal (SiC v SiC)')
+        throw Error('Seal formatting must follow the recorded configuration');
+      if(families.description('BWD',{model:'BWD 270',hp:0.27,inlet:'G¾',outlet:'G¾'},1)!==
+        'B.G.Reich Automatic Booster Pump Model: BWD 270\nc/w\t0.27HP 2Pole Motor (240V / 1Ph / 50Hz)\nSuction & Discharge: G¾ x G¾\nMaterial: Technopolymer (CS) / Mechanical Seal\n* Built-in pressure switch *')
+        throw Error('BWD 270 description');
       if(!families.description('BSS',{model:'BSS G200',hp:2,outlet:'G2'},11).endsWith('Pump Material: Stainless Steel 304 / Mechanical Seal\n* with Float switch *'))
         throw Error('BSS MA description');
       if(families.description('BSS',{model:'BSS F300',hp:3,outlet:'DN50'},3).match(/float switch/i))
@@ -179,7 +207,7 @@ async function main() {
     const large={...inventory,details:Array.from({length:20000},(_,i)=>({...inventory.details[i%4],model:'Synthetic '+i,export_model:'Synthetic '+i}))};
     const largeFile=valuation.workbook(valuation.report(large,'All',null,id=>id));
     assert.ok(largeFile.blob.size>1000000);
-    console.log('PASS WebKit product and pricelist for all 41 configurations, BSV and BSS float wording, all three Excel downloads, restricted UI and Malaysia filename boundaries');
+    console.log('PASS WebKit Product and Pricelist for 44 configurations, BWD descriptions and shared action layout, seal formatting, all three Excel downloads, restricted UI and Malaysia filename boundaries');
     console.log('PASS synthetic 20,000-row workbook generation in '+Math.round(performance.now()-started)+' ms');
   }finally{await browser.close();}
 }

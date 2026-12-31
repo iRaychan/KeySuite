@@ -1,10 +1,10 @@
 {
-  "version": "5.02.28",
-  "package_version": "5.02.28",
-  "baseline": "5.02.27 FULL and installed corrected production schema",
-  "upgrade_supported_from": "5.02.27 FULL package",
+  "version": "5.02.29",
+  "package_version": "5.02.29",
+  "baseline": "Corrected 5.02.28 FULL including the Stock Valuation export-label amendment",
+  "upgrade_supported_from": "Corrected 5.02.28 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50228",
+  "package_revision": "v50229",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -35,16 +35,20 @@
     "BKP-A": "261230-V1.0 catalogue",
     "BPF": "261230-V1.0 catalogue",
     "BSS": "261230-V1.0 catalogue",
-    "JET": "261230-V1.0 catalogue"
+    "JET": "261230-V1.0 catalogue",
+    "BWD": "261231-V1.0 catalogue"
   },
   "changes": [
     "Bug 001: Update BSV MA float-switch wording in new descriptions.",
     "Bug 002: Integrate BKP-A, BPF, BSS and JET as independent complete-pump catalogues.",
     "Bug 003: Add supplier grouping to Stock Summary.",
-    "Bug 004: Export authorized acquisition-cost valuation to Excel."
+    "Bug 004: Export authorized acquisition-cost valuation to Excel.",
+    "V5.02.29 Bug 001a: Align eligible OEM Price Groups with the catalogue.",
+    "V5.02.29 Bug 002a: Standardise ES, ISO, SO and HSC mechanical seal descriptions.",
+    "V5.02.29 Bug 003: Add three single-phase BWD complete-pump configurations."
   ],
   "known_issues": [
-    "V5.02.28 authenticated staging acceptance remains pending. New families have no engineering curves or dimensions.",
+    "V5.02.29 integrated authenticated staging acceptance remains pending. BWD has no engineering curves or dimensions.",
     "BGCH and the five new series have no verified engineering curves or dimensions. The KeyStock timeout action and inner statement are unresolved.",
     "BDX has no verified engineering curve or dimension data. See ACCEPTANCE_V50224.md for remaining release checks.",
     "See the V5.02.23 acceptance report for signed-in and production checks still outstanding.",
@@ -61,11 +65,13 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50228",
+  "asset_revision": "50229",
   "new_database_migrations": [
-    "20261230210000_v50228_complete_pumps_and_valuation.sql"
+    "20261231210000_v50229_brand_mapping_bwd.sql"
   ],
   "carried_forward_database_migrations": [
+    "20261230233000_stock_valuation_export_model.sql",
+    "20261230210000_v50228_complete_pumps_and_valuation.sql",
     "20261230100000_v50227_slk_and_c6_retirement.sql",
     "20261228100000_v50225_horizontal_pumps.sql",
     "20261227100000_v50224_bdx_catalogue.sql",
@@ -94,10 +100,12 @@
     "20261229143452",
     "20261229143510",
     "20261229150341",
-    "20261229170541"
+    "20261229170541",
+    "20261230153059",
+    "20261230163416"
   ],
   "local_acceptance": {
-    "report": "ACCEPTANCE_V50228.md"
+    "report": "ACCEPTANCE_V50229.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

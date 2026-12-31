@@ -1,0 +1,6 @@
+# KeySuite & KeyStock V5.02.29 changelog
+
+1. Bug 001a aligns OEM Price Group validation with the Product family registry and populated horizontal catalogue. It protects cross-company brand IDs and preserves the independent DP restriction. Existing assignments are not seeded or rewritten. Horizontal OEM quoting requires a visible master catalogue, an applicable active OEM mapping, staff authorization and separate customer price authorization.
+2. Bug 002a standardises new ES, ISO, SO and HSC descriptions to the CHC-style Mechanical Seal label. Non-default descriptions use the recorded faces and elastomer. Gland packing and ES dynamic seals retain their descriptions. The formatter does not participate in costing or historical quotation loading.
+3. Bug 003 adds BWD 270, 550 and 750 as single-phase complete pumps with independent source prices, multipliers and stock identities. BWD uses the shared five-position Product layout, stable BWD:1Ph variants and the built-in pressure-switch description. Engineering selection, curves and drawings are deferred.
+4. Carries forward the resolved V5.02.28 Stock Valuation export-label amendment, prior catalogue identities and JET/Plurijet substring search.

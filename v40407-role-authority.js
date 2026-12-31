@@ -5,7 +5,7 @@
   window.__KEYSUITE_V40407_ROLE_AUTHORITY__=true;
 
   const VERSION='4.22.03';
-  const FAMILIES=['CHC','CR','KV','BDX','BFI','BFI-A','BSI','BGF','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
+  const FAMILIES=['CHC','CR','KV','BDX','BFI','BFI-A','BSI','BGF','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BHI','BRH','BSV','BSW','ES','HSC','ISO','SO'];
   const PRODUCT_PAGE_FAMILY={productBdx:'BDX',bdxPriceList:'BDX',productHSC:'HSC',hscPriceList:'HSC',productChc:'CHC',productCr:'CR',crPriceList:'CR',productKv:'KV',kvPriceList:'KV',productBfi:'BFI',productBfia:'BFI-A',bfiaPriceList:'BFI-A',productBsi:'BSI',productBhi:'BHI',bhiPriceList:'BHI',productBrh:'BRH',brhPriceList:'BRH',productBgf:'BGF',productBsv:'BSV',bsvPriceList:'BSV',productBsw:'BSW',bswPriceList:'BSW',productIso:'ISO',productSo:'SO',soPriceList:'SO',productEs:'ES'};
   // V4.17.02: Product → Keylargo is an Owner-assigned role scope.
   const KEYLARGO_PRODUCT_PAGE_FAMILY={
@@ -89,7 +89,7 @@
   function isBrandSeriesAllowed(brandId,family){
     if(!scopeEnforced())return true;
     const bid=norm(brandId),requested=normalizeProductGroup(family),fam=familyOf(requested)||requested,set=scopeSet();
-    if(role()==='owner'&&['BKP-A','BPF','BSS','JET'].includes(requested)&&
+    if(role()==='owner'&&['BKP-A','BPF','BSS','JET','BWD'].includes(requested)&&
       brandApi()?.state?.brands?.some(brand=>norm(brand.id)===bid&&brand.active!==false&&
         /^b\.g\.reich$/i.test(String(brand.brand_name||'').trim())))return true;
     if(requested==='G'&&role()!=='owner')return set.has(keyOf(bid,'G'));
@@ -130,7 +130,7 @@
     const dpPage={productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2'}[id];
     if(dpPage)return can('use_product')&&window.KeySuiteDP?.allowed(dpPage)===true;
     if(id==='dpPriceList')return can('manage_price_list')&&['DPV_A','DPV_B','DPHM','DRV','HU2'].some(family=>window.KeySuiteDP?.allowed(family));
-    const horizontalFamily={productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productSlk:'SLK',productDrainage:'DRAINAGE',productBkpa:'BKP-A',productBpf:'BPF',productBss:'BSS',productJet:'JET',bghPriceList:'BGH',bgchPriceList:'BGCH',bswgPriceList:'BSW-G',bwoPriceList:'BWO',divertronPriceList:'DIVERTRON',sljPriceList:'SLJ',slkPriceList:'SLK',drainagePriceList:'DRAINAGE',bkpaPriceList:'BKP-A',bpfPriceList:'BPF',bssPriceList:'BSS',jetPriceList:'JET'}[id];
+    const horizontalFamily={productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productSlk:'SLK',productDrainage:'DRAINAGE',productBkpa:'BKP-A',productBpf:'BPF',productBss:'BSS',productJet:'JET',productBwd:'BWD',bghPriceList:'BGH',bgchPriceList:'BGCH',bswgPriceList:'BSW-G',bwoPriceList:'BWO',divertronPriceList:'DIVERTRON',sljPriceList:'SLJ',slkPriceList:'SLK',drainagePriceList:'DRAINAGE',bkpaPriceList:'BKP-A',bpfPriceList:'BPF',bssPriceList:'BSS',jetPriceList:'JET',bwdPriceList:'BWD'}[id];
     if(horizontalFamily)return can(id.startsWith('product')?'use_product':'manage_price_list')&&brandApi()?.state?.brands?.some(brand=>
       brand.active!==false&&/^b\.g\.reich$/i.test(brand.brand_name)&&isBrandSeriesAllowed(brand.id,horizontalFamily));
     if(id==='bdxPriceList')return can('manage_price_list')&&brandApi()?.state?.brands?.some(brand=>
