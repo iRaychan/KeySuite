@@ -1,6 +1,11 @@
 (() => {
   'use strict';
   const data=window.KeySuiteHscData, geometry=window.KeySuiteHscGeometry;
+  // HSC V1.1, HSC Dimension rows 67–70. Commercial connection data only.
+  for(const [name,suction,discharge] of [
+    ['150-38',200,150],['200-30',250,200],['200-38',250,200],['250-30',300,250]
+  ])data.products.push({id:'hsc-'+name,model:'HSC '+name,manualOnly:true,
+    dimensions:{suction:'DN'+suction,discharge:'DN'+discharge},rarity:'many',usd:{}});
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const defaultMaterial='CI / SS / SS / MS';
@@ -80,6 +85,10 @@
   }
   async function route(payload,target){
     if(!payload)return;
+    const product=geometry.pumpFor(payload.hsc_product_id||payload.model);
+    if(product?.manualOnly&&(payload.driver_type==='engine'||payload.keysuite_bare_shaft===false)){
+      return alert('Engineering and motor sizing data are unavailable. Select this model as a bare shaft pump.');
+    }
     if(!window.KeySuiteApp.ensureQuotationPricingContext('price an HSC pump'))return;
     const customerId=customer()?.id, selectedBrand=brand(payload);
     if(!await window.KeySuiteManualPrice.check({productFamily:'HSC',brandId:selectedBrand.id},customerId)||

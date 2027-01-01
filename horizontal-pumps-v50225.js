@@ -19,6 +19,8 @@
     const canCost = () => ['view','full'].includes(level('view_costing_breakdown'));
     const canQuote = () => canCost() && level('create_quotations') === 'full';
     const phaseCode = slot => catalogue.slotCode(family,slot);
+    const configurationSource = slot => spec.tank ? {} :
+      {pump_material:material,motor_phase:catalogue.phase(slot)+'Ph'};
     const productName = (product,slot) => catalogue.productName(family,product.model,slot);
     const key = (id,phase,currency) => [id,phase,currency].join('|');
     const searches = (name,input) => name.toLowerCase().replace(/\s+/g,'').includes(input.value.toLowerCase().replace(/\s+/g,''));
@@ -60,7 +62,7 @@
       const request={current};
       const readPrices=canCost()||level('manage_price_list')!=='none';
       request.promise=Promise.all([
-        select(table('models'),'id,model,product_group,kw,hp,inlet,outlet,max_pressure,inlet_pressure,stages,weight_kg'),
+        select(table('models'),'id,model,product_group,kw,hp,inlet,outlet,max_pressure,inlet_pressure,stages,weight_kg'+(spec.tank?',capacity_l':'')),
         select(table('configurations'),'model_id,phase'),
         readPrices?select(table('prices'),'model_id,phase,currency,price,rarity'):[],
         readPrices?select(table('rates'),'currency,multiplier'):[]
@@ -100,7 +102,7 @@
         stockModel:model,stockVariant:variant,useSelectedBrand:false,v391_brand_id:String(selling.id)
       });
       return calc?{family,product:{...product,model},customer,category,material,variant,calc,
-        sourceExtra:{model,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph'}}:null;
+        sourceExtra:{model,stock_variant:variant,...configurationSource(phase)}}:null;
     }
 
     function description(product,phase){
@@ -113,7 +115,7 @@
       const phase=phases.find(p=>variant===phaseCode(p));
       if(!product?.phases.includes(phase)||!master||!canCost()||
         (type!=='cost'&&(!canQuote()||!app?.canEditQuotation?.(true)))||
-        !app?.ensureQuotationPricingContext?.('price a '+family+' pump'))return;
+        !app?.ensureQuotationPricingContext?.('price a '+family+' '+(spec.tank?'tank':'pump')))return;
       const model=productName(product,phase),selling=commercialBrand(master,model);
       const customer=app.getPricingCustomer();
       if(!selling||!customer||!await window.KeySuiteV40001CustomerBrandSettings?.checkPriceAccess(selling.id,family,customer.id)){
@@ -133,7 +135,7 @@
         qty:1,unit:'unit',brand:selling.brand_name,brandId:selling.id,productFamily:family,unitPrice:found?.calc?.finalPrice??null,
         ...(identity?{commercialIdentity:identity}:{}),
         pricingSource:{...(found?pricing.sourceSnapshot(found):{}),product_family:family,product_id:id,
-          model,variant,stock_variant:variant,pump_material:material,motor_phase:catalogue.phase(phase)+'Ph',
+          model,variant,stock_variant:variant,...configurationSource(phase),
           v391_brand_id:String(selling.id),v41413_price_group_code:family,customer_id:customer.id}};
       const reason=pricing.quoteBlockReason(found?.calc);
       if(type==='cost'&&found)await window.KeySuiteCostingAudit?.open(item,model+' Costing Audit');
@@ -141,13 +143,13 @@
       else if(reason)$('ProductStatus').textContent=reason;
       else if(type==='quote')await window.KeySuiteManualPrice?.quote(item,reason);
       else if(type==='assembly')await window.KeySuiteAssembly?.addItem(item,
-        {type:'pumpset',section:'pump',completePump:true},assemblyAction);
+        spec.tank?{type:'system',section:'tank'}:{type:'pumpset',section:'pump',completePump:true},assemblyAction);
     }
 
     function renderProduct(){
       const master=brand();
       if(!cache||cache.current!==context()||!master)return;
-      const supply=Number($('Supply').value),auto=$('Automatic');
+      const supply=spec.tank?0:Number($('Supply').value),auto=$('Automatic');
       if(auto){
         if(supply===3)auto.value='no';
         auto.disabled=supply===3;
@@ -170,7 +172,11 @@
       $('ProductGrid').innerHTML=visible.map(({p,model,display})=>{
         const layout=family==='SLK'?' slk-model-row complete-pump-model-row':spec.singleRow?' complete-pump-model-row':'';
         const connection=esc(catalogue.connection(family,p,' × '));
-        const specifications=family==='BWD'
+        const specifications=spec.tank
+          ? `<span>${p.capacity_l} Litres · ${esc(p.product_group)} · ${connection} · ${p.max_pressure} Bar</span>`
+          : family==='BMB'
+          ? `<span>${p.kw} kW / ${p.hp} HP · 2 Pole · ${catalogue.phase(phase)}Ph · ${connection}</span>`
+          : family==='BWD'
           ? `<span>${Number(p.kw).toFixed(2)} kW / ${Number(p.hp).toFixed(2)} HP · 2 Pole · 1Ph · ${connection}</span>`
           : `<span>${Number(p.kw)} kW / ${family==='SLK'?Number(p.hp).toFixed(2):Number(p.hp)} HP</span><span>${connection}</span>`;
         return `<div class="product-model-row${layout}" data-stock-product-id="${esc(p.id)}" data-stock-model="${esc(model)}" data-stock-variant="${phaseCode(phase)}">
@@ -258,7 +264,7 @@
       for(const id of ['ProductGrid','PriceRows','Count'])$(id).replaceChildren();
       for(const id of ['UsdMultiplier','RmbMultiplier'])$(id).value='';
     }
-    $('Supply').onchange=renderProduct;
+    if($('Supply'))$('Supply').onchange=renderProduct;
     if($('Automatic'))$('Automatic').onchange=renderProduct;
     $('ModelSearch').oninput=renderProduct;
     $('PriceSearch').oninput=renderPrices;

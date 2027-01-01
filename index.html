@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#17365d">
-  <title>KeySuite V5.02.29</title>
-  <script src="release-version.js?v=50229"></script>
+  <title>KeySuite V5.02.30</title>
+  <script src="release-version.js?v=50230"></script>
   <script src="velocity-envelope.js?v=50203"></script>
   <link rel="manifest" href="manifest.json">
   <style>
@@ -725,7 +725,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <body>
 <div id="loginView" class="auth-shell">
   <form id="loginForm" class="auth-card" novalidate>
-    <div class="auth-brand">KeySuite<small>V5.02.29</small></div>
+    <div class="auth-brand">KeySuite<small>V5.02.30</small></div>
     <h1>Sign in</h1>
     <p>Only approved Keylargo users can enter KeySuite.</p>
     <div id="loginMessage" class="auth-message"></div>
@@ -741,7 +741,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
 <div id="loadingView" class="loading-screen hidden"><div class="loading-card"><div class="spinner"></div><div id="loadingText">Checking secure access…</div></div></div>
 <div id="appView" class="app hidden">
   <aside>
-    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.29</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
+    <div class="brand-row"><div class="brand">KeySuite<small>Full Suite V5.02.30</small></div><button id="keyButton" type="button" class="key-button" title="Open Key Dashboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l8-8m-2 2l2 2m-5 1l2 2"></path></svg><span>Key</span></button></div>
     <nav>
       <button data-page="dashboard" class="active">Dashboard</button>
       <button data-page="customers">Customers</button>
@@ -767,7 +767,7 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <button id="settingsButton" type="button" class="settings-button">⚙ Settings</button>
       <button id="logoutButton" type="button">Sign out</button>
     </div>
-    <div class="suite-version">KeySuite V5.02.29</div>
+    <div class="suite-version">KeySuite V5.02.30</div>
   </aside>
 
   <main>
@@ -1290,6 +1290,32 @@ aside::-webkit-scrollbar{width:0;height:0;display:none}
       <div class="product-layout">
         <div class="card"><h2>Product Group</h2><div id="bwdSeries" class="product-series-list"></div></div>
         <div class="card"><h2>BWD Models</h2><div id="bwdCount" class="muted"></div><div id="bwdProductGrid" class="product-model-grid"></div></div>
+      </div>
+    </section>
+
+    <section id="productBmb" class="page">
+      <div class="page-title-row"><h1>Product · BMB</h1></div>
+      <div class="card product-toolbar" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">
+        <label>Model Search<input id="bmbModelSearch" type="search"></label>
+        <label>Speed<select id="bmbSpeed"><option value="2">2 Pole · 2900 rpm</option></select></label>
+        <label>Supply<select id="bmbSupply"><option value="1">1 Phase</option><option value="3">3 Phase</option></select></label>
+        <label>Pump Material<input value="CI / CI / CS / Mechanical Seal" readonly></label>nput value="Technopolymer (CS) / Mechanical Seal" readonly></label>
+      </div>
+      <p id="bmbProductStatus" role="status"></p>
+      <div class="product-layout">
+        <div class="card"><h2>Product Group</h2><div id="bmbSeries" class="product-series-list"></div></div>
+        <div class="card"><h2>BMB Models</h2><div id="bmbCount" class="muted"></div><div id="bmbProductGrid" class="product-model-grid"></div></div>
+      </div>
+    </section>
+    <section id="productBpt" class="page">
+      <div class="page-title-row"><h1>Product · BPT</h1></div>
+      <div class="card product-toolbar" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">
+        <label>Model Search<input id="bptModelSearch" type="search"></label>
+      </div>
+      <p id="bptProductStatus" role="status"></p>
+      <div class="product-layout">
+        <div class="card"><h2>Product Group</h2><div id="bptSeries" class="product-series-list"></div></div>
+        <div class="card"><h2>BPT Models</h2><div id="bptCount" class="muted"></div><div id="bptProductGrid" class="product-model-grid"></div></div>
       </div>
     </section>
 
@@ -2109,6 +2135,13 @@ Where specified, delivery shall be as stated in the respective item descriptions
           <span class="module-icon">BWD</span><h2>BWD</h2><p>Maintain independent BWD source prices, rarity and currency multipliers.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
 
+        <button type="button" class="key-module-card" data-go="bmbPriceList">
+          <span class="module-icon">BMB</span><h2>BMB</h2><p>Maintain independent BMB source prices, rarity and currency multipliers.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
+        <button type="button" class="key-module-card" data-go="bptPriceList">
+          <span class="module-icon">BPT</span><h2>BPT</h2><p>Maintain independent BPT source prices, rarity and currency multipliers.</p><span class="module-order">OPEN PRICE LIST</span>
+        </button>
+
         <button type="button" class="key-module-card" data-go="bpfPriceList">
           <span class="module-icon">BPF</span><h2>BPF</h2><p>Maintain independent BPF source prices, rarity and currency multipliers.</p><span class="module-order">OPEN PRICE LIST</span>
         </button>
@@ -2690,6 +2723,41 @@ Where specified, delivery shall be as stated in the respective item descriptions
       <div class="card" style="margin-top:16px">
         <div class="page-title-row"><h2>BWD Models</h2><label>Search Model<input id="bwdPriceSearch" type="search"></label></div>
         <div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>1 Phase Rarity</th><th>1 Phase Price</th><th>Save</th></tr></thead><tbody id="bwdPriceRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="bmbPriceList" class="page">
+      <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
+      <h1>BMB Price List</h1>
+      <div id="bmbPriceListMessage" class="auth-message" role="status"></div>
+      <details open class="card pricelist-currency-panel">
+        <summary>Currency &amp; Multipliers</summary>
+        <div class="pricelist-currency-panel-body"><div class="pricelist-settings bfi-pricelist-settings">
+          <div class="pricelist-currency-setting"><label for="bmbPriceCurrency">Currency Selection</label><select id="bmbPriceCurrency"><option>MYR</option><option>USD</option><option>RMB</option></select><div class="multiplier-hold-feedback">MYR factor: 1 · Stock Cost factor: 1</div></div>
+          <div class="pricelist-multiplier-lock locked" id="bmbMultiplierLock_USD" data-multiplier-prefix="bmb" data-multiplier-currency="USD"><label for="bmbUsdMultiplier">USD → MYR</label><input id="bmbUsdMultiplier" class="multiplier-hold-input" type="number" min="0.000001" step="0.000001" readonly><div class="multiplier-hold-feedback">Hold 3s to edit</div><div class="multiplier-actions"><button class="btn" type="button" data-multiplier-save>Save</button><button class="btn secondary" type="button" data-multiplier-cancel>Cancel</button></div></div>
+          <div class="pricelist-multiplier-lock locked" id="bmbMultiplierLock_RMB" data-multiplier-prefix="bmb" data-multiplier-currency="RMB"><label for="bmbRmbMultiplier">RMB → MYR</label><input id="bmbRmbMultiplier" class="multiplier-hold-input" type="number" min="0.000001" step="0.000001" readonly><div class="multiplier-hold-feedback">Hold 3s to edit</div><div class="multiplier-actions"><button class="btn" type="button" data-multiplier-save>Save</button><button class="btn secondary" type="button" data-multiplier-cancel>Cancel</button></div></div>
+        </div></div>
+      </details>
+      <div class="card" style="margin-top:16px">
+        <div class="page-title-row"><h2>BMB Models</h2><label>Search Model<input id="bmbPriceSearch" type="search"></label></div>
+        <div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>1 Phase Rarity</th><th>1 Phase Price</th><th>3 Phase Rarity</th><th>3 Phase Price</th><th>Save</th></tr></thead><tbody id="bmbPriceRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="bptPriceList" class="page">
+      <div class="key-back-row"><button class="btn secondary" type="button" data-go="priceListDashboard">← Price List</button></div>
+      <h1>BPT Price List</h1>
+      <div id="bptPriceListMessage" class="auth-message" role="status"></div>
+      <details open class="card pricelist-currency-panel">
+        <summary>Currency &amp; Multipliers</summary>
+        <div class="pricelist-currency-panel-body"><div class="pricelist-settings bfi-pricelist-settings">
+          <div class="pricelist-currency-setting"><label for="bptPriceCurrency">Currency Selection</label><select id="bptPriceCurrency"><option>MYR</option><option>USD</option><option>RMB</option></select><div class="multiplier-hold-feedback">MYR factor: 1 · Stock Cost factor: 1</div></div>
+          <div class="pricelist-multiplier-lock locked" id="bptMultiplierLock_USD" data-multiplier-prefix="bpt" data-multiplier-currency="USD"><label for="bptUsdMultiplier">USD → MYR</label><input id="bptUsdMultiplier" class="multiplier-hold-input" type="number" min="0.000001" step="0.000001" readonly><div class="multiplier-hold-feedback">Hold 3s to edit</div><div class="multiplier-actions"><button class="btn" type="button" data-multiplier-save>Save</button><button class="btn secondary" type="button" data-multiplier-cancel>Cancel</button></div></div>
+          <div class="pricelist-multiplier-lock locked" id="bptMultiplierLock_RMB" data-multiplier-prefix="bpt" data-multiplier-currency="RMB"><label for="bptRmbMultiplier">RMB → MYR</label><input id="bptRmbMultiplier" class="multiplier-hold-input" type="number" min="0.000001" step="0.000001" readonly><div class="multiplier-hold-feedback">Hold 3s to edit</div><div class="multiplier-actions"><button class="btn" type="button" data-multiplier-save>Save</button><button class="btn secondary" type="button" data-multiplier-cancel>Cancel</button></div></div>
+        </div></div>
+      </details>
+      <div class="card" style="margin-top:16px">
+        <div class="page-title-row"><h2>BPT Models</h2><label>Search Model<input id="bptPriceSearch" type="search"></label></div>
+        <div class="table-wrap"><table class="pricelist-table"><thead><tr><th>Model</th><th>Rarity</th><th>Price</th><th>Save</th></tr></thead><tbody id="bptPriceRows"></tbody></table></div>
       </div>
     </section>
 
@@ -3344,16 +3412,16 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="permissions.js?v=50215-p01"></script>
-<script src="pump-catalogue-v50226.js?v=50229"></script>
+<script src="pump-catalogue-v50226.js?v=50230"></script>
 <style>
   .auth-message.history-cache-warning { background:#fffbeb; border-color:#fcd34d; color:#78350f }
   #keyStock .stock-message.saving { background:#eaf4ff; color:#184a78 }
   #keyStock .stock-message.success { background:#eaf7ed; color:#14532d }
 </style>
-<script src="v40407-role-authority.js?v=50229"></script>
+<script src="v40407-role-authority.js?v=50230"></script>
 <script src="applications.js?v=409"></script>
 <script src="commercial-duty-v50116.js?v=50119"></script>
-<script src="assembly.js?v=50229"></script>
+<script src="assembly.js?v=50230"></script>
 <script src="bfi-data-v42302.js?v=42821"></script>
 <script src="cr-price-data-v42854.js?v=42854"></script>
 <script src="supabase/functions/shared-cr/cr-data.js?v=42872"></script>
@@ -3368,17 +3436,17 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="customer-selection.js?v=50119"></script>
 <script src="quotation-description.js?v=50209"></script>
 <script src="phase01-delivery.js?v=50215-p01"></script>
-<script src="stock-phase-display.js?v=50227"></script>
+<script src="stock-phase-display.js?v=50230"></script>
 <script src="stock-model-search-v50227.js?v=50227"></script>
-<script src="phase01-stock.js?v=50229"></script>
-<script src="app.js?v=50229"></script>
+<script src="phase01-stock.js?v=50230"></script>
+<script src="app.js?v=50230"></script>
 <script src="catalogue-order-v50120.js?v=50227"></script>
 <script defer src="catalogue-order-views-v50120.js"></script>
 <script src="iso-products-v50011.js"></script><script src="selector-iso/iso-data.js"></script><script src="iso-v50011.js?v=50229"></script>
 <script src="selector-es/es-data.js?v=50201-v22"></script>
 <script src="component-prices-v50011.js?v=50201-v22"></script>
 <script src="manual-price-v50011.js?v=50206"></script>
-<script src="product-family-registry-v50047.js?v=50229"></script>
+<script src="product-family-registry-v50047.js?v=50230"></script>
 <script src="pump-seal-description-v50229.js?v=50229"></script>
 <script src="pricing.js?v=50229"></script>
 <link rel="stylesheet" href="bsi-v50214.css?v=50215-p01">
@@ -3387,14 +3455,14 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="brh-v50219.js?v=50227"></script>
 <script src="bfia-v50221.js?v=50227"></script>
 <script src="bdx-v50224.js?v=50227"></script>
-<script src="horizontal-pumps-v50225.js?v=50229"></script>
+<script src="horizontal-pumps-v50225.js?v=50230"></script>
 <script src="dp-v50222.js?v=50227"></script>
 <script src="technical-pdf.js?v=50074-gpdf"></script>
 <script src="quotation-references.js?v=409"></script>
-<script src="categories.js?v=50229"></script>
+<script src="categories.js?v=50230"></script>
 <script src="chc-g1-price-map-v41409.js?v=42821"></script>
 <script src="configuration-price-grid.js?v=50201-v22"></script>
-<script src="pricelist.js?v=50229"></script>
+<script src="pricelist.js?v=50230"></script>
 <script src="cr-pricelist-v42854.js?v=42854"></script>
 <script src="kv-pricelist-v50017.js?v=50119"></script>
 <script src="chc-g1-product-data-v41411.js?v=42872"></script>
@@ -3453,9 +3521,9 @@ Where specified, delivery shall be as stated in the respective item descriptions
 </style>
 <script src="coupling.js?v=50206"></script>
 <script src="hsc-data.js?v=50119"></script>
-<script src="hsc-geometry.js?v=50119"></script>
+<script src="hsc-geometry.js?v=50230"></script>
 <script src="baseplate.js?v=50119"></script>
-<script src="hsc.js?v=50229"></script>
+<script src="hsc.js?v=50230"></script>
 <script src="quotation-templates.js?v=50210"></script>
 
 <dialog id="quotationTemplateDialog" class="ks-dialog template-dialog">
@@ -3514,8 +3582,8 @@ Where specified, delivery shall be as stated in the respective item descriptions
 <script src="company-settings.js?v=50119"></script>
 <script src="keyai.js?v=50119"></script>
 <script src="keylab.js?v=50119"></script>
-<script src="stock-source-v50088.js?v=50229"></script>
-<script src="auth.js?v=50229"></script>
+<script src="stock-source-v50088.js?v=50230"></script>
+<script src="auth.js?v=50230"></script>
 <script src="keyhq/avatar-sync.js?v=42925"></script>
 <script src="keyhq-social.js?v=50099"></script>
 <script src="keyhq-launcher.js?v=50099"></script>
@@ -3558,14 +3626,14 @@ Where specified, delivery shall be as stated in the respective item descriptions
 </script>
 <script src="v42872-selector-first-open.js?v=50209"></script>
 <script src="kv-product-families-v50027.js?v=50069"></script>
-<script src="v41200-bootstrap.js?v=50213"></script>
+<script src="v41200-bootstrap.js?v=50230"></script>
 <link rel="stylesheet" href="v50032-bugfixes.css?v=50227">
 <link rel="stylesheet" href="v50033-actions.css?v=50211">
 <link rel="stylesheet" href="v50063-focused-fixes.css?v=50211">
 <script src="v50051-version-lock.js?v=50071"></script>
 <link rel="stylesheet" href="keystock-v100.css?v=50229">
 <script src="stock-valuation-v50228.js?v=50228-model-label"></script>
-<script src="keystock-v100.js?v=50229"></script>
+<script src="keystock-v100.js?v=50230"></script>
 
 <script id="v41412-static-product-generation">
 document.addEventListener('click',event=>{

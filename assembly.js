@@ -163,6 +163,7 @@ function applyAssemblyCapacity(value,d=current){return [assemblyCapacityLine(d),
 function copyCapacity(target,source={}){if(!target)return;target.display_capacity=!!(source.display_capacity??source.displayCapacity);target.capacity_value=String(source.capacity_value??source.capacityValue??'');target.capacity_unit=normalizeCapacityUnit(source.capacity_unit??source.capacityUnit);target.head_value=String(source.head_value??source.headValue??'');target.head_unit=normalizeHeadUnit(source.head_unit??source.headUnit)}
 
 function tankDescription(item,qty=item?.qty){
+ if(sourceObject(item).product_family==='BPT')return item.description||'';
  const product=(window.KEYSUITE_SECURE_DATA?.gwsProducts||[]).find(row=>String(row.id)===String(sourceObject(item).product_id||''));
  const litres=Number(item?.tankData?.sizeLitres??product?.sizeLitres??0),pressure=Number(item?.tankData?.pressureBar??product?.pressureBar??0),quantity=Math.max(0,Number(qty)||0);
  if(!(litres>0)||!(pressure>0))return item?.description||'';
@@ -286,7 +287,7 @@ function completedPumpsetDescription(d=current){
    components.push(indent+(baseplate&&!coupling?'Motor & Flexible Coupling supply by customer':'Motor supply by customer'));
  }
  return pumps.map((pump,index)=>{
-  if(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()==='BWD')
+  if(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase().match(/^(BWD|BMB)$/))
     return stripCapacityDescription(pump.description||pump.model||'');
   const pumpText={...pump,pricingSource:{...sourceObject(pump)}};
   if(!pump.descriptionManuallyEdited&&['ES','ISO','SO','HSC'].includes(String(sourceObject(pump).product_family||pump.productFamily).toUpperCase()))sanitizeEsPumpDescription(pumpText);
@@ -674,12 +675,12 @@ function engineAssemblyProblem(d){
  return check(items)||items.map(item=>check(item.pumpsetData?.bom||[])).find(Boolean)||'';
 }
 function isCompleteCloseCoupled(item){
- return ['BHI','BSI','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(item).product_family);
+ return ['BHI','BSI','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB'].includes(sourceObject(item).product_family);
 }
 function systemPumpsetDefault(item){
  const source=sourceObject(item);
- return ['HU2','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(source.product_family)||
-   source.assembly_items?.some?.(part=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(part).product_family))?1:2;
+ return ['HU2','BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB'].includes(source.product_family)||
+   source.assembly_items?.some?.(part=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB'].includes(sourceObject(part).product_family))?1:2;
 }
 function syncAutomaticComponents(d=current){
  const manual=d?.description_manual?d.description:null,before=bomDescriptionState(d);
@@ -1132,7 +1133,7 @@ async function toSystem(){
  read();if(type!=='pumpset')return;if(!current?.items?.length){alert('Add at least one component first.');return}if(!current.customer_id){alert('Select a customer for this Pumpset.');return}
  const engineProblem=engineAssemblyProblem(current);if(engineProblem){alert(engineProblem);return}
  const sourceDraft=current,description=normalizeDescriptionIndentation(String(sourceDraft.description||'')).trim(),unitPrice=quoteUnitPrice(sourceDraft),
-   qty=sourceDraft.items.some(item=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD'].includes(sourceObject(item).product_family))?1:2;
+   qty=sourceDraft.items.some(item=>['BDX','BGH','BGSH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB'].includes(sourceObject(item).product_family))?1:2;
  const resolvedCouplings=(sourceDraft.items||[]).filter(item=>item.section==='coupling').map(item=>JSON.parse(JSON.stringify(item))),resolvedCoupling=resolvedCouplings.find(isAutoCouplingItem)||resolvedCouplings[0]||null,couplingSnapshot=resolvedCoupling?JSON.parse(JSON.stringify(resolvedCoupling)):null;
  const grouped={model:sourceDraft.model_item||sourceDraft.name||'Pumpset',bomDescription:sourceDraft.model_item||sourceDraft.name||'Pumpset',description,descriptionManuallyEdited:!!sourceDraft.description_manual,qty,unitPrice,assemblyLevel:'COMPLETE_PUMPSET',assemblySection:'pumpset',section:'pumpset',productFamily:'ASSEMBLY',pricingSource:{product_family:'MANUAL',source_kind:'PUMPSET_TO_SYSTEM',pricing_mode:'assembly',calculated_price:unitPrice,assembly_items:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolved_coupling:couplingSnapshot,resolved_couplings:resolvedCouplings},pumpsetData:{sourceAssemblyId:sourceDraft.id,modelItem:sourceDraft.model_item||'',qty,unitPrice,bom:JSON.parse(JSON.stringify(sourceDraft.items||[])),resolvedCoupling:couplingSnapshot,resolvedCouplings,capacity:{displayCapacity:!!sourceDraft.display_capacity,capacityValue:sourceDraft.capacity_value||'',capacityUnit:sourceDraft.capacity_unit||'m³/hr',headValue:sourceDraft.head_value||'',headUnit:sourceDraft.head_unit||'Mtr'}}};
  if(blockAssemblyMargin(sourceDraft.items||[]))return;const added=await addItem(grouped,{type:'system',section:'pumpset'});if(!added)return;sourceDraft.status='system';try{await persist(sourceDraft)}catch(error){console.warn('Pumpset source status could not be saved.',error)}

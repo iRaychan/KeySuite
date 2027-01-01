@@ -2,13 +2,15 @@
   'use strict';
   const data=window.KeySuiteHscData;
   const modelKey=value=>String(value||'').replace(/^HSC\s+/i,'').replace(/\s*-\s*/g,'-');
-  const dischargeSize=value=>Number(modelKey(value).match(/^\d+-(\d+)-\d+$/)?.[1]);
+  const dischargeSize=value=>Number(modelKey(value).match(/^\d+-(\d+)-\d+$/)?.[1]||
+    modelKey(value).match(/^(\d+)-\d+$/)?.[1]);
   const pumpFor=value=>data.products.find(p=>p.id===value||modelKey(p.model)===modelKey(value));
   function frameForHp(hp){
     return data.frames[data.hpFrames[Number(hp)]]||null;
   }
   function dimensions(model,motor,engine,manualFrame){
-    const pump=pumpFor(model)?.dimensions;
+    const product=pumpFor(model);
+    const pump=product?.manualOnly?null:product?.dimensions;
     const frame=data.frames[manualFrame]||frameForHp(engine?.hp??motor?.hp);
     if(!pump||!frame)return {available:false,message:'HSC dimensions or HP-to-frame mapping are unavailable.'};
     const {gap,bore}=frame;

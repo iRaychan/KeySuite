@@ -11,7 +11,7 @@
   const bfiBase = model => String(model).replace(/^BFIN?\b/i, 'BFI').replace(/[TE]+$/i, '');
   const bfiName = (model, phase, series = 'BFI', slot) =>
     window.KeySuitePumpCatalogue.isFamily(series) ?
-      window.KeySuitePumpCatalogue.productName(series,model,slot||(phase==='3Ph'?3:1)) :
+      window.KeySuitePumpCatalogue.productName(series,model,slot??(phase==='3Ph'?3:1)) :
     series==='BDX' ? String(model).replace(/[MT]$/i,'')+(phase==='3Ph'?'T':'M') :
     bfiBase(model).replace(/^BFI\b/i, series) + (phase === '3Ph' ? 'T' : '');
   const searchKey = model => String(model).toUpperCase().replace(/\s+/g, '');

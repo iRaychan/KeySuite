@@ -117,11 +117,12 @@
   const catalogueOrder=window.KeySuiteCatalogueOrder;
   const orderConfigurations=(rows,series,key=x=>x.variant||x.id||x.code)=>catalogueOrder?.sort(series,rows,key)||
     (series==='ES'&&window.KeySuiteESConfigurationOrder?[...rows].sort((a,b)=>window.KeySuiteESConfigurationOrder.rank(key(a))-window.KeySuiteESConfigurationOrder.rank(key(b))):rows);
-  const orderSeries=(rows,key)=>catalogueOrder?.sort('@series',rows,key)||rows;
   const legacyStockLabels={CHC_G1:'CHC C4',CHC_G2:'CHC C6'};
   const seriesLabel=code=>legacyStockLabels[code]||window.KeySuiteProductFamilies?.label(code)||code;
+  const orderSeries=(rows,key=value=>value)=>[...rows].sort((a,b)=>
+    natural.compare(seriesLabel(key(a)),seriesLabel(key(b)))||natural.compare(key(a),key(b)));
   const eligibleCatalogue=()=> (state?.catalog||[]).filter(i=>!i.unavailable&&!i.independent);
-  const eligibleSeries=()=>orderSeries([...new Set(eligibleCatalogue().map(i=>i.family))].sort(natural.compare));
+  const eligibleSeries=()=>orderSeries([...new Set(eligibleCatalogue().map(i=>i.family))]);
   const displayModel=(code,name)=>catalogueOrder?.modelName(code,name)??name;
   const rating = i => {
     if (i.family.toUpperCase() !== 'MOTOR') return null;
@@ -1922,7 +1923,7 @@
     if(family==='BDX'||spec)return new Map((spec?.slots||[1,3]).map(slot=>{
       const id=spec?window.KeySuitePumpCatalogue.slotCode(family,slot):family+':'+slot+'Ph';
       const phase=window.KeySuitePumpCatalogue.phase(slot);
-      return [id,{id,label:id,material:spec?.material||'Stainless Steel 304',phase:phase+' Phase',
+      return [id,{id,label:id,...(spec?.tank?{tank:true}:{material:spec?.material||'Stainless Steel 304',phase:phase+' Phase'}),
         models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}];
     }));
     if(family==='GWS'){
@@ -1950,13 +1951,14 @@
   }
   function skuPricelistDetails(option,members){
     if(!option)return '<p>No Pricelist configurations for this series.</p>';
-    const specification=option.exactDp?'The model has a predefined material and electrical configuration.':option.id==='SKU'?'The catalogue SKU determines the tank series, pressure rating and Pricelist Link.':
+    const tank=option.tank||option.id==='SKU';
+    const specification=option.exactDp?'The model has a predefined material and electrical configuration.':tank?'The catalogue SKU determines the tank series, pressure rating and Pricelist Link.':
       `Material: ${esc(option.material)}<br>Phase: ${esc(option.phase)}`;
     return `<h3>${esc(option.label)}</h3><p><strong>Mapped</strong> · Valid for ${option.models.length} of ${members.length} catalogue SKUs.</p>
       <details><summary>Applicable models</summary><ul>${option.models.map(m=>`<li>${esc(m.model)}</li>`).join('')}</ul></details>
       <h4>Automatic mapping</h4><div class="stock-link-record"><strong>Mapped</strong>
       <p>${specification}</p></div>
-      ${option.exactDp||option.id==='SKU'||option.id==='BFI-A:1Ph'?'':'<p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>'}`;
+      ${option.exactDp||tank||option.id==='BFI-A:1Ph'?'':'<p class="stock-browser-note">The selected SKU sets material and phase. Seal and elastomer are commercial options in Product.</p>'}`;
   }
   let linkDraft=null;
   const arrangements=()=>state.groups.filter(g=>g.series_key===dropdownSeries&&g.kind==='linked'&&!g.retired).sort(sort);
@@ -2071,7 +2073,7 @@
     }
   }
   let catalogueSortingOpen=false;
-  function catalogueSorting(series, configurations, editable){
+  function catalogueSorting(configurations, editable){
     if(!catalogueOrder) return '';
     const enabled=editable&&catalogueOrder.ready();
     const panel=(heading,scope,entries)=>`<form data-catalogue-scope="${esc(scope)}" data-order-revision="${catalogueOrder.revision(scope)}">
@@ -2083,11 +2085,10 @@
       <button class="btn secondary" type="submit" disabled>Save order</button> <output role="status"></output>
     </form>`;
     return `<details id="stockCatalogueSorting" class="stock-catalogue-sorting" ${catalogueSortingOpen?'open':''}>
-      <summary>Series and Configuration Sorting</summary>
+      <summary>Configuration Sorting</summary>
       ${!catalogueOrder.ready()?'<p>Shared sorting is unavailable. Refresh to try again.</p>':''}
       ${!editable?'<p>Use Hold 3s to Edit to change the shared order.</p>':''}
       <div class="stock-catalogue-sort-panels">
-        ${panel('Series','@series',series.map(id=>({id,label:seriesLabel(id)})))}
         ${panel('Configurations · '+seriesLabel(dropdownSeries),dropdownSeries,configurations)}
       </div>
     </details>`;
@@ -2239,7 +2240,7 @@
         ${editable?'':'<p class="stock-browser-note">Hold the “Hold 3s to Edit” button to make changes.</p>'}`;
     }
     return `<div class="stock-browser-heading"><div><h2>Dropdown Management</h2><p>Configure once for every model in a series</p></div><span>${editable?'Editing enabled':'View mode'}</span></div>
-      ${catalogueSorting(series,skuLinked?orderConfigurations([...physicalConfigurations.values()],dropdownSeries,x=>x.id):configurationOrder,editable)}
+      ${catalogueSorting(skuLinked?orderConfigurations([...physicalConfigurations.values()],dropdownSeries,x=>x.id):configurationOrder,editable)}
       <div class="stock-browser-scroll" tabindex="0" aria-label="Four-column dropdown configuration"><div class="stock-browser">
         <section aria-labelledby="stockSeriesTitle"><h3 id="stockSeriesTitle">1. Series</h3>${series.map(s=>row('data-series',s,seriesLabel(s),s===dropdownSeries)).join('')}</section>
         <section aria-labelledby="stockGroupingTitle"><h3 id="stockGroupingTitle">2. Grouping</h3>${Object.entries(groupingLabels).filter(([k])=>k!=='parts'||stockV105()).map(([k,v])=>row('data-grouping',k,v,k===dropdownKind)).join('')}</section>

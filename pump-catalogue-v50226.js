@@ -13,24 +13,34 @@
     BPF:{prefix:'bpf',label:'BPF',material:'CI / Copper / SS',type:'Peripheral Pump',pressure:8,slots:[1,3],singleRow:true},
     BSS:{prefix:'bss',label:'BSS',material:'Stainless Steel 304',type:'SS Submersible Pump',slots:[11,3],groups:['BSS G','BSS F'],singleRow:true},
     JET:{prefix:'jet',label:'JET',material:'CI / Alu / SS',type:'Self Priming Pump',pressure:8,slots:[1,3],singleRow:true},
-    BWD:{prefix:'bwd',label:'BWD',material:'Technopolymer (CS)',type:'Automatic Booster Pump',pressure:5,slots:[1],singleRow:true}
+    BWD:{prefix:'bwd',label:'BWD',material:'Technopolymer (CS)',type:'Automatic Booster Pump',pressure:5,slots:[1],singleRow:true},
+    BMB:{prefix:'bmb',label:'BMB',material:'CI / CI / CS',type:'Multistage Submersible Pump',rpm:2900,slots:[1,3],singleRow:true},
+    BPT:{prefix:'bpt',label:'BPT',type:'Pressure Tank',pressure:10,slots:[0],tank:true,singleRow:true}
   });
   const codes=Object.keys(families);
   const isFamily=family=>Object.hasOwn(families,family);
-  const namedSuffixFamily=family=>['BSW-G','BSS','JET'].includes(family);
+  const namedSuffixFamily=family=>['BSW-G','BSS','JET','BMB'].includes(family);
   const suffix=slot=>({11:'MA',1:'M',3:'T'})[slot];
-  const slotCode=(family,slot)=>family+':'+(namedSuffixFamily(family)?suffix(slot):slot+'Ph');
+  const slotCode=(family,slot)=>family+':'+(families[family]?.tank?'SKU':namedSuffixFamily(family)?suffix(slot):slot+'Ph');
   const phase=slot=>slot===3?3:1;
   const productName=(family,base,slot)=>base+(namedSuffixFamily(family)?suffix(slot):slot===3?'T':'');
   const configuration=code=>{
     const [series]=String(code||'').split(':');
     const slot=families[series]?.slots.find(n=>slotCode(series,n).toUpperCase()===String(code).toUpperCase());
-    return slot?{series,slot,phase:phase(slot)+'Ph'}:null;
+    return slot===undefined?null:{series,slot,phase:slot===0?null:phase(slot)+'Ph'};
   };
   const inlet=(family,product)=>family==='SLJ'&&product.model==='SLJ 400'?'':product.inlet;
   const connection=(family,product,separator)=>[inlet(family,product),product.outlet].filter(Boolean).join(separator);
   const description=(family,product,slot)=>{
     const spec=families[family], supply=phase(slot);
+    if(spec.tank)return [
+      'B.G.Reich '+product.capacity_l+' Litres Pressure Tank Model: '+product.model,
+      'Type: '+product.product_group,
+      'Connection: '+product.outlet,
+      'Tank precharge: 1.9 Bar / 28 psi',
+      'Maximum Working Pressure: 10 Bar / 150 psi',
+      'Maximum Working Temperature: 90°C / 194°F'
+    ].join('\n');
     if(family==='SLK')return [
       'B.G.Reich Submersible Pump Model: '+product.model,
       'c/w\t'+Number(product.hp).toFixed(2)+'HP Motor (240V / 1Ph / 50Hz)',
@@ -41,7 +51,7 @@
       'B.G.Reich '+spec.type+' Model: '+productName(family,product.model,slot),
       'c/w\t'+Number(product.hp)+'HP 2Pole Motor ('+(supply===1?240:415)+'V / '+supply+'Ph / 50Hz)',
       (inlet(family,product)?'Suction & Discharge: ':'Discharge: ')+connection(family,product,' x '),
-      (family==='BSS'?'Pump Material: ':'Material: ')+spec.material+' / Mechanical Seal'
+      (['BSS','BMB'].includes(family)?'Pump Material: ':'Material: ')+spec.material+' / Mechanical Seal'
     ];
     if(slot===11||['DIVERTRON','DRAINAGE'].includes(family))lines.push('* with Float switch *');
     if(family==='BWD')lines.push('* Built-in pressure switch *');
