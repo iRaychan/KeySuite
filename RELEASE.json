@@ -1,10 +1,10 @@
 {
-  "version": "5.02.30",
-  "package_version": "5.02.30",
-  "baseline": "5.02.29 FULL with installed Supabase migration 20261231132719",
-  "upgrade_supported_from": "Verified 5.02.29 FULL package",
+  "version": "5.02.31",
+  "package_version": "5.02.31",
+  "baseline": "5.02.30 FULL with installed Supabase migration 20270101133137",
+  "upgrade_supported_from": "Verified 5.02.30 FULL package",
   "release_status": "local_candidate_pending_acceptance",
-  "package_revision": "v50230",
+  "package_revision": "v50231",
   "technical_pdf_service_required": false,
   "new_database_migration_required": true,
   "production_migration_applied": false,
@@ -39,7 +39,11 @@
     "BWD": "261231-V1.0 catalogue",
     "BPT": "270101-V1.0 catalogue",
     "BMB": "270101-V1.0 catalogue",
-    "HSC": "270101-V1.1 manual catalogue additions"
+    "HSC": "270101-V1.1 manual catalogue additions",
+    "Pool": "270102-V1.0 catalogue",
+    "PM": "270102-V1.0 catalogue",
+    "CHCA": "270102-V1.0 catalogue and hydraulic data",
+    "Movitek": "270102-V1.0 catalogue and hydraulic data"
   },
   "changes": [
     "Bug 001: Update BSV MA float-switch wording in new descriptions.",
@@ -52,10 +56,14 @@
     "V5.02.30 Bug 001: Add five standalone BPT pressure tanks.",
     "V5.02.30 Bug 002: Add fourteen BMB models with 27 configurations.",
     "V5.02.30 Bug 003: Add four manual HSC catalogue models under the existing price group.",
-    "V5.02.30 Bug 004: Alphabetize KeyStock series selectors by display name."
+    "V5.02.30 Bug 004: Alphabetize KeyStock series selectors by display name.",
+    "V5.02.31 Bug 001: Add 13 Pool and XL Pool models with 18 complete-pump configurations.",
+    "V5.02.31 Bug 002: Add 12 variable-speed PM models across four subgroups.",
+    "V5.02.31 Bug 003: Add 398 CHCA models and 1,194 material configurations.",
+    "V5.02.31 Bug 004: Add 38 Movitek models and 114 material configurations."
   ],
   "known_issues": [
-    "V5.02.30 authenticated end-to-end acceptance is outstanding. See ACCEPTANCE_V50230.md.",
+    "See ACCEPTANCE_V50231.md for authenticated acceptance and engineering source limitations.",
     "V5.02.29 integrated authenticated staging acceptance remains pending. BWD has no engineering curves or dimensions.",
     "BGCH and the five new series have no verified engineering curves or dimensions. The KeyStock timeout action and inner statement are unresolved.",
     "BDX has no verified engineering curve or dimension data. See ACCEPTANCE_V50224.md for remaining release checks.",
@@ -73,11 +81,12 @@
   ],
   "optional_database_configuration_script": "OPTIONAL_V50079_ES_DUPLEX.sql",
   "production_ready": false,
-  "asset_revision": "50230",
+  "asset_revision": "50231",
   "new_database_migrations": [
-    "20270101210000_v50230_bpt_bmb_hsc.sql"
+    "20270102213000_v50231_pump_catalogues.sql"
   ],
   "carried_forward_database_migrations": [
+    "20270101210000_v50230_bpt_bmb_hsc.sql",
     "20261231210000_v50229_brand_mapping_bwd.sql",
     "20261230233000_stock_valuation_export_model.sql",
     "20261230210000_v50228_complete_pumps_and_valuation.sql",
@@ -112,10 +121,11 @@
     "20261229170541",
     "20261230153059",
     "20261230163416",
-    "20261231132719"
+    "20261231132719",
+    "20270101133137"
   ],
   "local_acceptance": {
-    "report": "ACCEPTANCE_V50230.md"
+    "report": "ACCEPTANCE_V50231.md"
   },
   "engineering_source": "005 - ES Imp (Selection) 261213 - V2.2.xlsx"
 }

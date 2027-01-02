@@ -1,0 +1,18 @@
+{
+  "pump_slot_v50228": "CHECK ((((family = ANY (ARRAY['BGH'::text, 'BWO'::text, 'BPF'::text, 'JET'::text])) AND (phase = ANY (ARRAY[1, 3]))) OR ((family = 'BSW-G'::text) AND (phase = ANY (ARRAY[11, 1, 3]))) OR ((family = 'BSS'::text) AND (phase = ANY (ARRAY[11, 3]))) OR ((family = ANY (ARRAY['BGSH'::text, 'BGCH'::text, 'SLJ'::text, 'SLK'::text, 'DIVERTRON'::text, 'DRAINAGE'::text, 'BKP-A'::text, 'BWD'::text])) AND (phase = 1)) OR ((family = 'BMB'::text) AND ((phase = 3) OR ((phase = 1) AND (model_id <> 'bmb-25g7-3'::text)))) OR ((family = 'BPT'::text) AND (phase = 0))))",
+  "pump_family_v50228": "CHECK ((family = ANY (ARRAY['BGH'::text, 'BGCH'::text, 'BSW-G'::text, 'BWO'::text, 'SLJ'::text, 'DIVERTRON'::text, 'DRAINAGE'::text, 'SLK'::text, 'BGSH'::text, 'BKP-A'::text, 'BPF'::text, 'BSS'::text, 'JET'::text, 'BWD'::text, 'BMB'::text, 'BPT'::text])))",
+  "pump_ratings_v50230": "CHECK ((((family = 'BPT'::text) AND (capacity_l IS NOT NULL) AND (capacity_l > 0) AND (kw IS NULL) AND (hp IS NULL) AND (product_group = ANY (ARRAY['Inline'::text, 'Vertical'::text])) AND (max_pressure = (10)::numeric)) OR ((family <> 'BPT'::text) AND (capacity_l IS NULL) AND (kw IS NOT NULL) AND (hp IS NOT NULL))))",
+  "pump_model_id_v50226": "CHECK ((((family = 'BGCH'::text) AND (id = 'bgsh-2-5'::text) AND (model = 'BGCH 2-5'::text)) OR ((family <> 'BGCH'::text) AND (id = lower(replace(model, ' '::text, '-'::text))) AND (starts_with(upper(model), (family || ' '::text)) OR ((family = 'BSW-G'::text) AND starts_with(model, 'BSW '::text))))))",
+  "pump_pressure_v50228": "CHECK (((max_pressure IS NOT NULL) OR (family = ANY (ARRAY['BSS'::text, 'BMB'::text]))))",
+  "pump_rate_family_v50228": "CHECK ((family = ANY (ARRAY['BGH'::text, 'BGCH'::text, 'BSW-G'::text, 'BWO'::text, 'SLJ'::text, 'DIVERTRON'::text, 'DRAINAGE'::text, 'SLK'::text, 'BGSH'::text, 'BKP-A'::text, 'BPF'::text, 'BSS'::text, 'JET'::text, 'BWD'::text, 'BMB'::text, 'BPT'::text])))",
+  "pump_no_legacy_rate_v50226": "CHECK ((family <> 'BGSH'::text))",
+  "pump_no_legacy_family_v50226": "CHECK ((family <> 'BGSH'::text))",
+  "ks_horizontal_pump_models_check": "CHECK (((inlet_pressure > (0)::numeric) AND (inlet_pressure <= max_pressure)))",
+  "ks_horizontal_pump_models_hp_check": "CHECK ((hp > (0)::numeric))",
+  "ks_horizontal_pump_models_kw_check": "CHECK ((kw > (0)::numeric))",
+  "ks_horizontal_pump_models_stages_check": "CHECK ((stages > 0))",
+  "ks_horizontal_pump_rates_currency_check": "CHECK ((currency = ANY (ARRAY['USD'::text, 'RMB'::text])))",
+  "ks_horizontal_pump_models_weight_kg_check": "CHECK ((weight_kg > (0)::numeric))",
+  "ks_horizontal_pump_rates_multiplier_check": "CHECK (((multiplier > (0)::numeric) AND (multiplier < 'Infinity'::numeric)))",
+  "ks_horizontal_pump_models_max_pressure_check": "CHECK ((max_pressure > (0)::numeric))"
+}

@@ -48,7 +48,8 @@ async function main() {
   try {
     const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
     const html=read('index.html');
-    const prefixes=['bgh','bgch','bswg','bwo','divertron','slj','slk','drainage',...Object.values(families).map(x=>x[0])];
+    const prefixes=['bgh','bgch','bswg','bwo','divertron','slj','slk','drainage',...Object.values(families).map(x=>x[0]),
+      'pool','pm','chca','movitek'];
     const sections=[...prefixes.flatMap(prefix=>['product'+prefix[0].toUpperCase()+prefix.slice(1),prefix+'PriceList']),
       'productBsv','bsvPriceList','productHSC','hscPriceList','selectorHsc']
       .map(id=>html.match(new RegExp('<section id="'+id+'"[\\s\\S]*?</section>'))[0]);
@@ -81,6 +82,8 @@ async function main() {
         (controller,i)=>{if(Object.values(window.KeySuitePumpCatalogue.families)[i].prefix===prefix)controller.renderPrices();})};
     },{catalogue,families,inventory});
     for(const file of ['pump-catalogue-v50226.js','stock-phase-display.js','stock-model-search-v50227.js',
+      'supabase/functions/shared-cr/cr-selector-core.js','quick-curve-window.js','vertical-pump-data-v50231.js',
+      'vertical-pump-performance-v50231.js','vertical-pumps-v50231.js',
       'horizontal-pumps-v50225.js','bsv-catalogue.js','stock-valuation-v50228.js','pump-seal-description-v50229.js',
       'configuration-price-grid.js','hsc-data.js','hsc-geometry.js','hsc.js','product-family-registry-v50047.js','pricing.js'])
       await page.addScriptTag({path:path.join(root,file)});

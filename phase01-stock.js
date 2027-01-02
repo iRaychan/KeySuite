@@ -4,7 +4,7 @@
   const FAMILY = {
     productChc:'CHC_G2',productEs:'ES',productBfi:'BFI',productBsi:'BSI',productBhi:'BHI',productBgf:'BGF',productBsv:'BSV',
     productBsw:'BSW',productCr:'CR',productKv:'KV',productIso:'ISO',productSo:'SO',
-    productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',productBdx:'BDX',productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productSlk:'SLK',productDrainage:'DRAINAGE',productBkpa:'BKP-A',productBpf:'BPF',productBss:'BSS',productJet:'JET',productBwd:'BWD',productBmb:'BMB',productBpt:'BPT',
+    productHSC:'HSC',productG:'G',productB:'B',productBCP:'BCP',productBGJ:'BGJ',productBrh:'BRH',productBfia:'BFI-A',productBdx:'BDX',productBgh:'BGH',productBgch:'BGCH',productBswg:'BSW-G',productBwo:'BWO',productDivertron:'DIVERTRON',productSlj:'SLJ',productSlk:'SLK',productDrainage:'DRAINAGE',productBkpa:'BKP-A',productBpf:'BPF',productBss:'BSS',productJet:'JET',productBwd:'BWD',productBmb:'BMB',productBpt:'BPT',productPool:'POOL',productPm:'PM',productChca:'CHCA',productMovitek:'MOVITEK',
     productDpva:'DPV_A',productDpvb:'DPV_B',productDphm:'DPHM',productDrv:'DRV',productHu2:'HU2',
     productGws:'GWS',productMotor:'MOTOR',productEngine:'ENGINE',productCoupling:'COUPLING',
     productBaseplate:'BASEPLATE',productManifold:'MANIFOLD',productKeyplc:'KEYPLC'
@@ -105,7 +105,7 @@
     const direct=row.querySelector('[data-product-g1-view],[data-product-view]');
     const heading=row.querySelector('h3,th[scope=row],td b,td strong')||row.querySelector('td:first-child');
     let model=row.dataset.stockModel||direct?.dataset.productG1View||direct?.dataset.productView||heading?.dataset.model||heading?.textContent?.trim();
-    if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(family)||window.KeySuiteDP?.isFamily(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
+    if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(family)||window.KeySuiteDP?.isFamily(family))return {family,model,productId:row.dataset.stockProductId,variant:row.dataset.stockVariant};
     const config=configurationOptions(family);
     let productId=row.dataset.stockProductId||row.dataset.esProductRow;
     if(family==='BFI'){
@@ -214,11 +214,11 @@
     const candidates=rows.filter(row=>row.family===family);
     const exactKey=productId&&(String(productId).startsWith(family+':')?productId:family+':'+productId);
     const byId=candidates.filter(row=>row.key===exactKey);
-    const models=byId.length||['BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(family)||window.KeySuiteDP?.isFamily(family)?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
+    const models=byId.length||['BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(family)||window.KeySuiteDP?.isFamily(family)?byId:candidates.filter(row=>modelKey(family,row.model)===modelKey(family,model));
     if(models.length!==1)return null;
     let configurations=models[0].configurations||[];
     if(family==='BRH'&&byId.length===1&&variant==='BRH:1Ph'&&!configurationId&&!configurations.length)return 0;
-    if(['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(family)&&!configurationId&&(models[0].catalogue_variants||models[0].bdx_variants)?.includes(variant)&&
+    if(['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(family)&&!configurationId&&(models[0].catalogue_variants||models[0].bdx_variants)?.includes(variant)&&
       !configurations.some(c=>c.variant===variant))return 0;
     if(configurationId)configurations=configurations.filter(c=>c.id===configurationId);
     else {
@@ -226,7 +226,7 @@
         const exact=configurations.filter(c=>normalize(c.variant)===normalize(variant));
         // Some catalogues track an unqualified configuration with no price-list link.
         // Never substitute an unlinked configuration when the model has variant links.
-        if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(family)||window.KeySuiteDP?.isFamily(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
+        if(['BSI','BHI','BRH','BFI-A','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(family)||window.KeySuiteDP?.isFamily(family)||exact.length||configurations.some(c=>c.variant))configurations=exact;
       }else if(configurations.some(c=>c.variant)&&configurations.length!==1)return null;
       const tracked=new Set(configurations.flatMap(c=>Object.values(c.dimensions||{}).map(d=>dimensionField(d.label))).filter(Boolean));
       // A caller with no selection for a tracked dimension cannot choose between
@@ -356,7 +356,7 @@
       const recorded=row.configurations||[];
       const phases=bfi?bfiCatalogue.get(phaseDisplay.searchKey(phaseDisplay.bfiBase(row.model))):null;
       const configs=bfi?recorded.filter(config=>phaseDisplay.configuration(config.variant)||Number(config.total)>0):
-        ['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(row.family)?[...recorded,...(row.catalogue_variants||row.bdx_variants||[])
+        ['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(row.family)?[...recorded,...(row.catalogue_variants||row.bdx_variants||[])
           .filter(variant=>!recorded.some(config=>config.variant===variant))
           .map(variant=>({variant,total:0,reserve:0,incomplete:0,on_hand:0}))]:
           recorded.length?recorded:[null];
@@ -369,7 +369,7 @@
       }
       for(const [index,config] of configs.entries()){
         const variant=String(config?.variant??'').trim();
-        const phase=bfi||['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(row.family)?phaseDisplay.configuration(variant):null;
+        const phase=bfi||['BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(row.family)?phaseDisplay.configuration(variant):null;
         const model=phase?phaseDisplay.bfiName(row.model,phase.phase,phase.series,phase.slot):
           bfi?row.model+' (historical phase review)':row.model;
         const preferred=phase?(phase.slot!==undefined?variant:phase.series+':'+phase.phase):['BSI','BHI'].includes(row.family)?config?.id:variant;

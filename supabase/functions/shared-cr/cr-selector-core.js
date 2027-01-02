@@ -29,6 +29,21 @@ function polyfit(xs,ys,order){
 }
 function fitValue(fit,x){
   if(!fit)return NaN;
+  if(fit.hydraulicPower){
+    const [head,efficiency]=fit.hydraulicPower;
+    const h=fitValue(head,x),e=fitValue(efficiency,x);
+    return e>0?9.81*x*h/3600/(e/100):NaN;
+  }
+  if(fit.interpolated){
+    const pts=fit.pts,epsilon=1e-8;
+    if(!Number.isFinite(x)||x<fit.min-epsilon||x>fit.max+epsilon)return NaN;
+    for(let i=0;i<pts.length;i++){
+      const p=pts[i],next=pts[i+1];
+      if(Math.abs(x-p.x)<=epsilon)return p.y;
+      if(next&&x>p.x&&x<next.x)return p.y+(next.y-p.y)*(x-p.x)/(next.x-p.x);
+    }
+    return NaN;
+  }
   return (fit.c||[]).reduce((s,a,i)=>s+a*x**i,0);
 }
 function cleanPoints(xs,ys){
@@ -111,7 +126,7 @@ function evaluateModel(db,m,q,h,hz=50){
   return {...m,impellerCurve:mix.type,impellerMix:mix,predHead,margin:predHead-h,eff,npsh,shaft,headFit,effFit,npshFit,powerFit,rpm:(Number(curve.speed_rpm)||2900)*r};
 }
 function modelSortParts(model){
-  const raw=String(model||'').replace(/^CR\s*/i,'').trim(),nums=raw.split('-').map(Number);
+  const raw=String(model||'').replace(/^(?:CR|CHCA|Movitek)\s*/i,'').trim(),nums=raw.split('-').map(Number);
   return {family:Number.isFinite(nums[0])?nums[0]:999999,stage:Number.isFinite(nums[1])?nums[1]:999999,variant:Number.isFinite(nums[2])?nums[2]:null,raw};
 }
 function modelComparator(a,b){

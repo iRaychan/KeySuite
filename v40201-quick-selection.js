@@ -524,7 +524,12 @@ async function processNext(request) {
     const status = $('ksDutyStatus');
     if (status) status.textContent = `Checking ${visibleSeriesLabel(entry,customerPriceScope().entries)}…`;
     let response;
-    if (entry.family === 'G' || entry.family === 'BSV') {
+    if(window.KeySuiteVerticalPerformance?.data?.[entry.family]){
+      const data=window.KeySuiteVerticalPerformance.dashboard(entry.family,request.flowM3h,request.headM);
+      response={suitable:!!data,data};
+    } else if (entry.family === 'POOL' || entry.family === 'PM') {
+      response={suitable:false};
+    } else if (entry.family === 'G' || entry.family === 'BSV') {
       // BSV has catalogue specifications but no verified hydraulic dataset.
       const matches = entry.family === 'G' ?
         window.KeySuiteGPerformance?.dutyMatches(window.KeySuiteG?.models() || [],request.flowM3h,request.headM) || [] : [];
@@ -671,6 +676,16 @@ function pinFrameContext(fr,ctx){
   return false;
 }
 async function openCurve(e,data){
+  if(window.KeySuiteVerticalPerformance?.data?.[e.family]){
+    const request=state.pending;
+    if(request&&data&&canQuick()&&accountAllows(e.brand.id,e.family,e.productGroup)){
+      const {flowM3h,headM,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit}=request;
+      window.KeySuiteVerticalPumps.open(e.family,data.model,{brandId:e.brand.id},{
+        flowM3h,headM,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit
+      });
+    }
+    return;
+  }
   if(e.family==='G'){
     const req=state.pending;
     if(req&&data&&canQuick()&&accountAllows(e.brand.id,e.family,e.productGroup)){

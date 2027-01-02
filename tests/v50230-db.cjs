@@ -237,6 +237,9 @@ async function test(){
   const changed=await query(`select p.oid::regprocedure::text signature,md5(pg_get_functiondef(p.oid)) digest
     from pg_proc p where p.prokind='f' and p.pronamespace in ('keystock'::regnamespace,'keysuite_staff'::regnamespace,'public'::regnamespace) order by 1`);
   console.log('FUNCTION_DIGESTS '+JSON.stringify(changed));
+  if(process.env.KEYSUITE_TEST_V50231){
+    await require('./v50231-db.cjs')({exec,query,one,brand,customer,owner,key,aclSnapshot,quote});
+  }
   await db.close();
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

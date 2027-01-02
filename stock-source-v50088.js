@@ -54,7 +54,7 @@
      'customer_id','category_id','pricing_mode','fixed_price','manual_override','calculated_price',
      'quotation_manual_unit_price','bsi_audit_ref','bhi_audit_ref','assembly_quote','assembly_items',
      'seal_faces','seal_elastomer','source_kind','carried_final_price']);
-   const isProtectedPump=v=>['BHI','BSI','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT'].includes(v.product_family);
+   const isProtectedPump=v=>['BHI','BSI','BDX','BGH','BGCH','BSW-G','BWO','DIVERTRON','SLJ','SLK','DRAINAGE','BKP-A','BPF','BSS','JET','BWD','BMB','BPT','POOL','PM','CHCA','MOVITEK'].includes(v.product_family);
    const pathHoldsEvidence=v=>v&&typeof v==='object'&&(v.source_currency==='STOCK'||v.sourceCurrency==='STOCK'||
      v.currency==='STOCK'||v.stock_check?.observed>0||isProtectedPump(v)||
      Object.values(v).some(pathHoldsEvidence));

@@ -341,14 +341,27 @@ html body:not(.product-frame) .keysuite-header-actions{flex-wrap:wrap;max-width:
 </div>
 </main>
 <script src="../supabase/functions/shared-cr/cr-data.js?v=42872"></script>
-<script src="../supabase/functions/shared-cr/cr-selector-core.js?v=42105"></script>
+<script src="../supabase/functions/shared-cr/cr-selector-core.js?v=50231"></script>
 <script src="../quick-curve-window.js?v=50213"></script>
+<script src="../vertical-pump-data-v50231.js?v=50231"></script>
+<script src="../vertical-pump-performance-v50231.js?v=50231"></script>
 <script src="../v40205-motor-baseplate-data.js?v=42605"></script>
 <script src="../selector-es/es-core.js?v=50096"></script>
 <script src="../pump-motor-stool.js?v=50106"></script>
 <script src="motor-stool-v11.js?v=50097"></script>
 <script>
-const DB=globalThis.KeySuiteCRData;if(!DB)throw new Error('KeySuite canonical CR data failed to load.');
+const verticalFamily=new URLSearchParams(location.search).get('series')?.toUpperCase();
+const verticalEngine=globalThis.KeySuiteVerticalPerformance;
+const verticalCatalogue=verticalEngine?.data?.[verticalFamily];
+const activeFamily=verticalCatalogue?verticalFamily:'CR';
+const DB=verticalCatalogue||globalThis.KeySuiteCRData;if(!DB)throw new Error('KeySuite canonical selector data failed to load.');
+if(verticalCatalogue){
+ document.title=verticalEngine.familyName[activeFamily]+' Curve';
+ const welcome=document.querySelector('#out .small');
+ if(welcome)welcome.textContent='Enter a duty point and select a '+verticalEngine.familyName[activeFamily]+' pump.';
+ const enhancedToggle=document.getElementById('enhancedToggleLabel');
+ if(enhancedToggle)enhancedToggle.style.display='none';
+}
 const KEYSUITE_CR_CORE=globalThis.KeySuiteCRCore;if(!KEYSUITE_CR_CORE)throw new Error('KeySuite canonical CR selector core failed to load.');
 const MOTOR_DB=(()=>{
  const tables=(window.KeySuiteMotorBaseplateDataV40205&&window.KeySuiteMotorBaseplateDataV40205.motor&&window.KeySuiteMotorBaseplateDataV40205.motor.tables)||{};
@@ -398,6 +411,7 @@ function polyfit(xs,ys,order){
 }
 function peval(c,x){return c.reduce((s,a,i)=>s+a*x**i,0)}
 function fitValue(fit,x){
+ if(verticalCatalogue)return KEYSUITE_CR_CORE.fitValue(fit,Number(x));
  if(!fit||!Number.isFinite(Number(x)))return NaN;
  const q=Number(x);
  if(fit.pchip){
@@ -566,7 +580,7 @@ function keycrParallelMetricGraph(fit,kind,dutyQ,dutyValue,chartHeight=216,power
  const counts=keycrParallelCounts(),drawCounts=[1,...counts];
  const W=700,H=chartHeight,p={l:72,r:28,t:18,b:46};
  const powerScale=kind==='power'&&String(powerUnit||'kW').toUpperCase()==='HP'?(1/0.746):1;
- const powerSmooth=kind==='power'?keysuitePowerSmoothFit(fit):null;
+ const powerSmooth=kind==='power'&&!verticalCatalogue?keysuitePowerSmoothFit(fit):null;
  const maxCount=Math.max(1,...counts);
  const xMax=Math.max(0.1,(Number(fit.max)||0)*maxCount);
  const xa=sharedXAxis||nice(xMax,5);
@@ -612,6 +626,7 @@ function keycrParallelMetricGraph(fit,kind,dutyQ,dutyValue,chartHeight=216,power
 
 function keycrDisplayModelAtSpeed(base,hz,q=selectionState.q,h=selectionState.h){
  if(!base||!KeySuiteOperatingSpeed.valid(hz))return null;
+ if(verticalCatalogue)return verticalEngine.evaluateModel(DB,base,q,h,hz);
  const curve=DB.curves[base.series];if(!curve)return null;
  const mix=parseImpellerMix(base),r=hz/DB.base_hz;
  const headFit=fitMixedHeadCurve(curve,mix,r),effFit=fitMixedEfficiencyCurve(curve,mix,r);
@@ -692,7 +707,7 @@ function keysuiteCrPresentationContext(){
   if(window.parent&&window.parent!==window){
    const p=window.parent,a=p.KeySuiteV40001||p.KeySuiteV394410||p.KeySuiteV39449||p.KeySuiteV39446||p.KeySuiteV39445||p.KeySuiteV39444||p.KeySuiteV3944||p.KeySuiteV3943||p.KeySuiteV3942||p.KeySuiteV3941||p.KeySuiteV391;
    const material=String(window.keysuiteExportPayload?.keysuite_material||pinned?.material||locked?.material||'').trim();
-   fresh=a?.brandContext?.(a?.state?.selectedBrandId,'CR',material)||{};
+   if(!verticalCatalogue)fresh=a?.brandContext?.(a?.state?.selectedBrandId,'CR',material)||{};
   }
  }catch(_){}
  // Fresh Brand/Series is the normal screen source. Pinned/PDF identity overrides it only
@@ -702,6 +717,10 @@ function keysuiteCrPresentationContext(){
 function keysuiteCrPresentationAlias(value){
  let out=String(value??''),ctx=keysuiteCrPresentationContext(),target=String(ctx?.sellingSeries||ctx?.masterSeries||'').trim();
  let material=String(window.keysuiteExportPayload?.keysuite_material||ctx?.material||'').toUpperCase();
+ if(verticalCatalogue){
+  const variant=material.includes('316')?'N':material.includes('304')?'S':'';
+  return out.replace(/^\S+/,prefix=>prefix+variant);
+ }
  try{if(!window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__){const product=!!window.keysuiteExportPayload?.product_mode||new URLSearchParams(location.search).get('product')==='1';material=String(window.parent?.document?.getElementById(product?'crProductMaterial':'crPumpMaterial')?.value||material).toUpperCase()}}catch(_){}
  const variant=/SS\s*316|^CRN$/.test(material)?'CRN':/SS\s*304|^CRS$/.test(material)&&!/CAST\s*IRON/.test(material)?'CRS':'CR';
  if(!target||/^(?:CR|CRS|CRN)$/i.test(target))target=variant;
@@ -763,6 +782,7 @@ function evaluateEnhancedModel(m,q,h){
 
 function evaluateModel(m,q,h,hz){
  if(!KeySuiteOperatingSpeed.valid(hz))return null;
+ if(verticalCatalogue)return verticalEngine.evaluateModel(DB,m,q,h,hz);
  return KEYSUITE_CR_CORE.evaluateModel(DB,m,q,h,hz);
 }
 
@@ -1007,7 +1027,7 @@ function keysuiteCrSealDisplay(){
  // exported from a saved Quotation/System item MUST use that item's attached pumpData.
  // Otherwise the current toolbar defaults can overwrite the item's non-default seal.
  const externalPayloadExport=window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__===true;
- if(!externalPayloadExport){
+ if(!verticalCatalogue&&!externalPayloadExport){
   try{
    if(window.parent&&window.parent!==window&&window.parent.document){
     const productMode=!!o.product_mode||new URLSearchParams(location.search).get('product')==='1';
@@ -1051,6 +1071,7 @@ function keycrG1DimensionVariant(material){
  return 'CR';
 }
 function keycrG1DimensionImage(series,material){
+ if(verticalCatalogue)return '';
  const match=String(series||'').match(/CR\s*(\d+)/i),family=match?Number(match[1]):0,variant=keycrG1DimensionVariant(material);
  const stainless=variant!=='CR';
  let asset='';
@@ -1070,6 +1091,7 @@ function keycrG1DimensionImage(series,material){
  try{return new URL(`../assets/cr-dimensions/${asset}`,location.href).href}catch(_){return ''}
 }
 function keycrDimensionData(best){
+ if(verticalCatalogue)return verticalEngine.dimensions(activeFamily,best,window.keysuiteExportPayload?.keysuite_material);
  const payload=window.keysuiteExportPayload||{},normalize=value=>String(value||'').trim().replace(/^CR[SN]\s*/i,'CR ');
  const candidates=[best?.model,best?.base_model,best?._keysuiteBaseModel,best?._keysuiteHydraulicEquivalent,payload.base_model,payload.model,payload.quotation_model].map(normalize).filter(Boolean);
  const reference={'CR 8-11':{b1:686,b2:305,height:991,d1:197,d2:148,weight:68,series:'CR 8',pumpL:280,pumpW:256}},shared=window.KeySuiteCRDimensionData||DIMENSION_DATA;
@@ -1100,7 +1122,7 @@ function exportPDF(requestedFilename){
  if(!hydraulic)return;
  const external=window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__;
  const saved=external&&window.keysuiteExportPayload?.cr_motor;
- const equipment=saved||(keycrProductFrame?keycrEnhancedMotorEquipment(hydraulic):null);
+ const equipment=verticalCatalogue?null:saved||(keycrProductFrame?keycrEnhancedMotorEquipment(hydraulic):null);
  const best=equipment?{...hydraulic,motor_hp:equipment.motor.hp,motor_kw:equipment.motor.kw}:hydraulic;
  const enhanced=!!selectionState.enhanced;
  let pdfPayload={};try{pdfPayload=window.__KEYSUITE_CURRENT_SELECTION?.()||{}}catch(_){}
@@ -1124,7 +1146,7 @@ function exportPDF(requestedFilename){
 
  const requiredHead=h;
  const requiredEff=Math.max(1,Math.min(100,fitValue(best.effFit,pumpQ)));
- const requiredPower=enhanced?Math.max(0,fitValue(best.powerFit,pumpQ)):9.81*pumpQ*requiredHead/3600/(requiredEff/100);
+ const requiredPower=verticalCatalogue?best.shaft:enhanced?Math.max(0,fitValue(best.powerFit,pumpQ)):9.81*pumpQ*requiredHead/3600/(requiredEff/100);
  const requiredNpsh=Math.max(0,fitValue(best.npshFit,pumpQ));
  const motorEffClass=equipment?(motorEff.value||'IE3'):keysuiteAutoPumpMotorEff(best.motor_hp,'IE3');
  const motorPhaseCode=motorPhase.value;
@@ -1132,11 +1154,13 @@ function exportPDF(requestedFilename){
  const motorData=equipment?.spec||findMotorData(best.motor_hp,motorEffClass,motorPhaseCode,motorVoltageValue,enhanced?50:hz);
  const motorPhaseText=motorPhaseCode==="1Ph"?"1 Phase":"3 Phase";
  const material=external?window.keysuiteExportPayload?.keysuite_material:pdfPayload.keysuite_material;
- const dimensionData=equipment?.dimensions||(external?(window.keysuiteExportPayload?.cr_catalogue_dimensions||keycrDimensionData(best)):
+ const dimensionData=verticalCatalogue?keycrDimensionData(best):equipment?.dimensions||(external?(window.keysuiteExportPayload?.cr_catalogue_dimensions||keycrDimensionData(best)):
   pdfPayload.cr_catalogue_dimensions||KeySuiteCRMotorStool.catalogueDimensions(best,keycrG1DimensionVariant(material)));
  const pumpEnvelope=(Number(dimensionData.d1)||0)/2+(Number(dimensionData.d2)||0);
- const pumpsetLength=Math.max(pumpEnvelope,Number(dimensionData.pumpL)||0);
- const pumpsetWidth=Math.max(pumpEnvelope,Number(dimensionData.pumpW)||0);
+ const pumpsetLength=verticalCatalogue?dimensionData.pumpL:Math.max(pumpEnvelope,Number(dimensionData.pumpL)||0);
+ const pumpsetWidth=verticalCatalogue?dimensionData.pumpW:Math.max(pumpEnvelope,Number(dimensionData.pumpW)||0);
+ const bareVertical=verticalCatalogue&&pdfPayload.keysuite_bare_shaft;
+ const construction=verticalCatalogue?String(material||'Standard construction'):'';
  const dimensionImage=keycrG1DimensionImage(best.series,material);
  const dimValue=v=>(v===null||v===undefined||v==="")?"-":`${formatPdfNumber(Number(v),0)} mm`;
 
@@ -1278,21 +1302,20 @@ function exportPDF(requestedFilename){
 
    <tr class="section-gap"><td colspan="4"></td></tr>
    <tr class="section table-block table-start"><td colspan="4">Pump</td></tr>
-   <tr class="table-block"><td>Brand</td><td>B.G.Reich</td><td>Country of Origin</td><td>Malaysia</td></tr>
-   <tr class="table-block"><td>Type</td><td>VMS Pump</td><td>Country of Manufacture</td><td>China</td></tr>
+   <tr class="table-block"><td>Brand</td><td>B.G.Reich</td><td>Country of Origin</td><td>${verticalCatalogue?'—':'Malaysia'}</td></tr>
+   <tr class="table-block"><td>Type</td><td>VMS Pump</td><td>Country of Manufacture</td><td>${verticalCatalogue?'—':'China'}</td></tr>
    <tr class="table-block"><td>Model</td><td class="model-value">${pdfDisplayModel}</td><td>Suction Size</td><td>${best.connection}</td></tr>
    <tr class="table-block"><td>Pump Speed</td><td>${enhanced?'Max 3500 rpm':`${Math.round((Number((DB.curves[best.series]||{}).speed_rpm)||2900)*(hz/50))} rpm`}</td><td>Discharge Size</td><td>${best.connection}</td></tr>
-   <tr class="table-block"><td class="material-heading no-bottom">Material: -</td><td class="no-bottom"></td><td>Efficiency</td><td>${formatPdfNumber(requiredEff,1)} %</td></tr>
-   <tr class="table-block"><td class="material-label indent">Casing</td><td class="material-value">${keysuiteCrMaterialDisplay().casing}</td><td>Brake HP</td><td>${formatPdfNumber(requiredPower/0.746,1)} HP</td></tr>
-   <tr class="table-block"><td class="material-label indent">Impeller</td><td class="material-value">${keysuiteCrMaterialDisplay().impeller}</td><td>No. of Stage</td><td>${best.stages} Stages</td></tr>
-   <tr class="table-block"><td class="material-last indent">Shaft</td><td class="material-last">${keysuiteCrMaterialDisplay().shaft}</td><td>NPSHr</td><td>${formatPdfNumber(requiredNpsh,1)} Mtr</td></tr>
+   <tr class="table-block"><td class="material-heading no-bottom">${verticalCatalogue?'Construction':'Material: -'}</td><td class="no-bottom">${construction}</td><td>Efficiency</td><td>${formatPdfNumber(requiredEff,1)} %</td></tr>
+   <tr class="table-block">${verticalCatalogue?'<td></td><td></td>':`<td class="material-label indent">Casing</td><td class="material-value">${keysuiteCrMaterialDisplay().casing}</td>`}<td>Brake HP</td><td>${formatPdfNumber(requiredPower/0.746,1)} HP</td></tr>
+   <tr class="table-block">${verticalCatalogue?'<td></td><td></td>':`<td class="material-label indent">Impeller</td><td class="material-value">${keysuiteCrMaterialDisplay().impeller}</td>`}<td>No. of Stage</td><td>${best.stages} Stages</td></tr>
+   <tr class="table-block">${verticalCatalogue?'<td></td><td></td>':`<td class="material-last indent">Shaft</td><td class="material-last">${keysuiteCrMaterialDisplay().shaft}</td>`}<td>NPSHr</td><td>${formatPdfNumber(requiredNpsh,1)} Mtr</td></tr>
    <tr class="table-block"><td>Shaft Seal</td><td>${keysuiteCrSealDisplay()}</td><td>Max Casing Pressure</td><td>${formatPdfNumber(best.max_pressure_bar,1)} Bar</td></tr>
-   <tr class="table-block table-end"><td>Bearing Type</td><td>Bush</td><td></td><td></td></tr>
+   ${verticalCatalogue?'':'<tr class="table-block table-end"><td>Bearing Type</td><td>Bush</td><td></td><td></td></tr>'}
 
    <tr class="section-gap"><td colspan="4"></td></tr>
-   <tr class="section table-block table-start"><td colspan="4">Motor</td></tr>
-   <tr class="table-block"><td>Brand</td><td>B.G.Reich</td><td>Country of Origin</td><td>Malaysia</td></tr>
-   <tr class="table-block"><td>Type</td><td>TEFC</td><td>Country of Manufacture</td><td>China</td></tr>
+   <tr class="section table-block table-start"><td colspan="4">${bareVertical?'Bare Shaft Pump · motor sizing reference':'Motor'}</td></tr>
+   ${verticalCatalogue?'':'<tr class="table-block"><td>Brand</td><td>B.G.Reich</td><td>Country of Origin</td><td>Malaysia</td></tr><tr class="table-block"><td>Type</td><td>TEFC</td><td>Country of Manufacture</td><td>China</td></tr>'}
    <tr class="table-block"><td>Model</td><td>${motorData.available?motorData.model:"Data Not Available"}</td><td class="no-bottom field-heading">Efficiency:</td><td class="no-bottom">${motorEffClass}</td></tr>
    <tr class="table-block"><td>Rated Power</td><td>${formatHP(best.motor_hp)} / ${formatPdfNumber(best.motor_kw,2)} kW</td><td class="no-top no-bottom indent">100%</td><td class="no-top no-bottom">${motorData.available?motorValue(motorData.eff100," %"):"-"}</td></tr>
    <tr class="table-block"><td>Motor Speed</td><td>${enhanced?'Max 3500 rpm':(motorData.available&&motorData.rpm!==null?`${motorData.rpm} rpm`:"-")}</td><td class="no-top indent">75%</td><td class="no-top">${motorData.available?motorValue(motorData.eff75," %"):"-"}</td></tr>
@@ -1305,8 +1328,8 @@ function exportPDF(requestedFilename){
    <tr class="section-gap"><td colspan="4"></td></tr>
    <tr class="section table-block table-start"><td colspan="4">Pumpset</td></tr>
    <tr class="table-block"><td class="pumpset-open field-heading">Dimension: -</td><td class="pumpset-open dimension-divider"></td><td>Weight</td><td>${dimensionData.weight==null?"-":`${formatPdfNumber(Number(dimensionData.weight),0)} kG`}</td></tr>
-   <tr class="table-block"><td class="sub-label pumpset-open-next">Length</td><td class="pumpset-open-next">${formatPdfNumber(pumpsetLength,0)} mm</td><td></td><td></td></tr>
-   <tr class="table-block"><td class="sub-label pumpset-open-next">Width</td><td class="pumpset-open-next">${formatPdfNumber(pumpsetWidth,0)} mm</td><td></td><td></td></tr>
+   <tr class="table-block"><td class="sub-label pumpset-open-next">Length</td><td class="pumpset-open-next">${dimValue(pumpsetLength)}</td><td></td><td></td></tr>
+   <tr class="table-block"><td class="sub-label pumpset-open-next">Width</td><td class="pumpset-open-next">${dimValue(pumpsetWidth)}</td><td></td><td></td></tr>
    <tr class="table-block table-end"><td class="sub-label pumpset-open-last">Height</td><td class="pumpset-open-last">${dimValue(dimensionData.height)}</td><td></td><td></td></tr>
   </table>
   <div class="tds-footer"><span class="approx">* Approximate dimension &amp; weight</span><span class="notice">B.G.Reich reserves the right to make modifications without notice.</span></div>
@@ -1603,11 +1626,11 @@ function renderSelected(){
  if(!best)return;
  selectionState.curveHz=hz;selectionState.hz=hz;
  const requiredEff=Math.max(1,Math.min(100,fitValue(best.effFit,q)));
- const requiredPower=enhanced?Math.max(0,fitValue(best.powerFit,q)):9.81*q*h/3600/(requiredEff/100);
+ const requiredPower=verticalCatalogue?best.shaft:enhanced?Math.max(0,fitValue(best.powerFit,q)):9.81*q*h/3600/(requiredEff/100);
  const requiredNpsh=Math.max(0,fitValue(best.npshFit,q));
  const sharedFlowAxis=keycrSharedFlowAxis(best),hc=keycrHeadGraph(best,q,h),op=hc.op,opText=op?`${op.q.toFixed(1)} m³/h @ ${op.head.toFixed(1)} m`:'—';
  const motorClass=(document.getElementById('motorEff')||{}).value||'IE3';
- const equipment=keycrProductFrame?keycrEnhancedMotorEquipment(best):null;
+ const equipment=keycrProductFrame&&!verticalCatalogue?keycrEnhancedMotorEquipment(best):null;
  const motor=equipment?.motor||{hp:best.motor_hp,kw:best.motor_kw};
  const selectionHz=Number(selectionState.selectionHz||hz),speedChanged=!enhanced&&Math.abs(selectionHz-hz)>0.01;
  const outside=hasPrimaryDuty&&(q<best.headFit.min||q>best.headFit.max);
@@ -1725,8 +1748,7 @@ function run(){
  let all;
  if(enhanced){all=DB.models.map(m=>evaluateEnhancedModel(m,q,h)).filter(x=>x&&x.margin>=-0.01)}
  else{
-   const canonical=KEYSUITE_CR_CORE.select(DB,q,h,hz);
-   all=canonical.candidates;
+   all=verticalCatalogue?verticalEngine.rankedCandidates(DB,q,h,hz):KEYSUITE_CR_CORE.select(DB,q,h,hz).candidates;
  }
  if(!all.length){
    out.innerHTML=enhanced?`<div class="warning">No CR model in the workbook range can meet ${q.toFixed(1)} m³/h @ ${h.toFixed(1)} m on the Enhanced Curve.</div>`:`<div class="warning">No CR model in the workbook range can meet ${q.toFixed(1)} m³/h @ ${h.toFixed(1)} m at ${hz.toFixed(1)} Hz.</div>`;
@@ -1734,7 +1756,7 @@ function run(){
    return;
  }
  all.forEach(x=>x._keysuiteDutyFlow=q);
- all.sort(keycrMostSuitableCompare);
+ if(!verticalCatalogue)all.sort(keycrMostSuitableCompare);
  selectionState={q,h,hz,selectionHz:hz,curveHz:hz,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit,motorEffClass:motorEff.value,motorPhase:motorPhase.value,motorVoltage:+motorVoltage.value,models:all,selectedIndex:0,enhanced,primaryDutyCleared:false};
  renderAlternatives();
  renderSelected();
@@ -1789,7 +1811,7 @@ alternatives.innerHTML='';
  if(productFrame){setTimeout(()=>window.parent?.postMessage({type:'KEYSUITE_PRODUCT_FRAME_READY'},'*'),0)}
  function liveOptions(){
   const o=window.keysuiteExportPayload||{};let p={};
-  try{if(!productFrame&&window.parent&&window.parent!==window){const d=window.parent.document;p={keysuite_material:d.getElementById('crPumpMaterial')?.value,keysuite_seal:d.getElementById('crSealFaces')?.value,keysuite_elastomer:d.getElementById('crSealElastomer')?.value,keysuite_connection_type:d.getElementById('crConnectionType')?.value,keysuite_bare_shaft:!!d.getElementById('crBareShaft')?.checked}}}catch(_){}
+  try{if(!verticalCatalogue&&!productFrame&&window.parent&&window.parent!==window){const d=window.parent.document;p={keysuite_material:d.getElementById('crPumpMaterial')?.value,keysuite_seal:d.getElementById('crSealFaces')?.value,keysuite_elastomer:d.getElementById('crSealElastomer')?.value,keysuite_connection_type:d.getElementById('crConnectionType')?.value,keysuite_bare_shaft:!!d.getElementById('crBareShaft')?.checked}}}catch(_){}
   return {keysuite_material:p.keysuite_material||o.keysuite_material||'CR',keysuite_seal:p.keysuite_seal||o.keysuite_seal||'Car / Sic',keysuite_elastomer:p.keysuite_elastomer||o.keysuite_elastomer||'Viton',keysuite_connection_type:p.keysuite_connection_type||o.keysuite_connection_type||'round',keysuite_bare_shaft:p.keysuite_bare_shaft===true||(!p.keysuite_material&&!!o.keysuite_bare_shaft)}
  }
  function syncControlsFromState(){
@@ -1805,14 +1827,14 @@ alternatives.innerHTML='';
   productModelName=model.model;
   const curve=DB.curves[model.series];if(!curve)return null;
   let idx=0,max=-Infinity;(curve.efficiency||[]).forEach((v,i)=>{if(Number(v)>max){max=Number(v);idx=i}});
-  const seriesFlow=Number((String(model.model).match(/^CR\s+(\d+)/i)||[])[1]||0);
+  const seriesFlow=Number((String(model.model).match(/^(?:CR|CHCA|Movitek)\s+(\d+)/i)||[])[1]||0);
   let q=seriesFlow>0?seriesFlow:Number(curve.flow?.[idx]??curve.flow?.[Math.floor((curve.flow?.length||1)/2)]??0);if(!(q>0))q=Math.max(.1,Number(curve.flow?.find(v=>Number(v)>0)||.1));
   const enhanced=opts.enhanced===true||new URLSearchParams(location.search).get('enhanced')==='1';
   let evaluated=enhanced?evaluateEnhancedModel(model,q,0):evaluateModel(model,q,0,50);if(!evaluated){q=(Number(curve.flow?.[0]||0)+Number(curve.flow?.[curve.flow.length-1]||1))/2;evaluated=enhanced?evaluateEnhancedModel(model,q,0):evaluateModel(model,q,0,50)}if(!evaluated)return null;
   const h=Math.max(1,Math.floor(Number(evaluated.predHead)||0)),selectedEval=(enhanced?evaluateEnhancedModel(model,q,h):evaluateModel(model,q,h,50))||evaluated,hz=enhanced?KEYSUITE_ENHANCED_MAX_HZ:50;
   selectionState={q,h,hz,selectionHz:hz,curveHz:hz,rawFlow:Math.round(q),rawHead:Math.round(h),rawFlowText:String(Math.round(q)),rawHeadText:String(Math.round(h)),flowUnit:'m3h',headUnit:'m',...savedMotor,models:[selectedEval],selectedIndex:0,productMode:true,enhanced};
   window.keysuiteExportPayload={quotation_model:model.model,keysuite_material:opts.material||'SS304 (Cast Iron Connection)',keysuite_seal:opts.seal||'Car/Cer',keysuite_elastomer:opts.elastomer||'Viton',keysuite_connection_type:opts.connection||'round',keysuite_bare_shaft:!!opts.bare,product_mode:true};
-  syncControlsFromState();renderAlternatives();renderSelected();const payload=currentSelection();window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'CR',model:model.model,display_model:keycrVisibleModelName(model.model,enhanced),flowM3h:q,headM:h,enhanced,valid:true,message:'Curve loaded. Enter Flow + Head to set a duty point.'},'*');return payload;
+  syncControlsFromState();renderAlternatives();renderSelected();const payload=currentSelection();window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:activeFamily,model:model.model,display_model:keycrVisibleModelName(model.model,enhanced),flowM3h:q,headM:h,enhanced,valid:true,message:'Curve loaded. Enter Flow + Head to set a duty point.'},'*');return payload;
  }
  function applyProductDuty(flowM3h,headM,meta={}){
   const modelName=String(productModelName||window.keysuiteExportPayload?.quotation_model||selectionState.models?.[selectionState.selectedIndex||0]?.model||'');
@@ -1822,8 +1844,8 @@ alternatives.innerHTML='';
   const evaluated=enhanced?evaluateEnhancedModel(model,q,h):evaluateModel(model,q,h,hz);
   const rawFlow=meta.rawFlow!=null?Number(meta.rawFlow):q,rawHead=meta.rawHead!=null?Number(meta.rawHead):h,rawFlowText=meta.rawFlowText!=null?String(meta.rawFlowText):String(rawFlow),rawHeadText=meta.rawHeadText!=null?String(meta.rawHeadText):String(rawHead);
   const flowUnit=meta.flowUnit||'m3h',headUnit=meta.headUnit||'m';
-  if(!evaluated){selectionState={...selectionState,q,h,hz,selectionHz:hz,curveHz:hz,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit,productMode:true,enhanced};syncControlsFromState();out.innerHTML=`<div class="warning">${model.model} cannot be evaluated at ${q.toFixed(1)} m³/h${enhanced?' on the Enhanced Curve':''}. The flow is outside this model's curve range.</div>`;alternatives.innerHTML='';window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'CR',model:model.model,flowM3h:q,headM:h,valid:false,message:'Flow is outside this CR model curve range.'},'*');return null}
-  productModelName=model.model;selectionState={q,h,hz,selectionHz:hz,curveHz:hz,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit,motorEffClass:motorEff.value||'IE3',motorPhase:motorPhase.value||'3Ph',motorVoltage:Number(motorVoltage.value||415),manualMotorHp:selectionState.manualMotorHp,models:[evaluated],selectedIndex:0,productMode:true,enhanced};syncControlsFromState();renderAlternatives();renderSelected();const payload=currentSelection();window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'CR',model:model.model,display_model:keycrVisibleModelName(model.model,enhanced),flowM3h:q,headM:h,enhanced,valid:true,message:evaluated.margin>=0?'Duty point updated.':'Duty point is above the pump curve; curve retained for reference.'},'*');return payload;
+  if(!evaluated){selectionState={...selectionState,q,h,hz,selectionHz:hz,curveHz:hz,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit,productMode:true,enhanced};syncControlsFromState();out.innerHTML=`<div class="warning">${model.model} cannot be evaluated at ${q.toFixed(1)} m³/h${enhanced?' on the Enhanced Curve':''}. The flow is outside this model's curve range.</div>`;alternatives.innerHTML='';window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:activeFamily,model:model.model,flowM3h:q,headM:h,valid:false,message:'Flow is outside this CR model curve range.'},'*');return null}
+  productModelName=model.model;selectionState={q,h,hz,selectionHz:hz,curveHz:hz,rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit,headUnit,motorEffClass:motorEff.value||'IE3',motorPhase:motorPhase.value||'3Ph',motorVoltage:Number(motorVoltage.value||415),manualMotorHp:selectionState.manualMotorHp,models:[evaluated],selectedIndex:0,productMode:true,enhanced};syncControlsFromState();renderAlternatives();renderSelected();const payload=currentSelection();window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:activeFamily,model:model.model,display_model:keycrVisibleModelName(model.model,enhanced),flowM3h:q,headM:h,enhanced,valid:true,message:evaluated.margin>=0?'Duty point updated.':'Duty point is above the pump curve; curve retained for reference.'},'*');return payload;
  }
  function applyProductDutyFromInputs(){
   const rawFlowText=String(flowInput.value??'').trim(),rawHeadText=String(headInput.value??'').trim(),rawFlow=Number(rawFlowText),rawHead=Number(rawHeadText),flowUnit=flowUnitInput.value,headUnit=headUnitInput.value;
@@ -1846,38 +1868,57 @@ alternatives.innerHTML='';
    if(!selectionState?.models?.length)return null;
    const base=selectionState.models[selectionState.selectedIndex||0];const b=keycrCurrentDisplayModel()||base;const ks=liveOptions(),enhanced=!!selectionState.enhanced;
    const displayRpm=enhanced?KEYSUITE_ENHANCED_MAX_RPM:b.rpm,displayHz=enhanced?KEYSUITE_ENHANCED_MAX_HZ:Number(selectionState.curveHz||selectionState.hz||50);
-   const equipment=productFrame?keycrEnhancedMotorEquipment(b):null;
-   const catalogueDimensions=equipment?null:KeySuiteCRMotorStool.catalogueDimensions(DB.models.find(row=>row.model===b.model)||b,keycrG1DimensionVariant(ks.keysuite_material));
-   return {source:'KeyCR-v3.4.7-KeySuite-V3.8.9',family:'CR',generation_code:'CR',keysuite_generation_code:'CR',keysuite_product_group_code:'CR',keysuite_price_group_code:'CR',model:b.model,base_model:b.model,display_model:keycrVisibleModelName(b.model,enhanced),series:b.series,stages:b.stages,connection:b.connection,motor_kw:equipment?.motor.kw??b.motor_kw,motor_hp:equipment?.motor.hp??b.motor_hp,...(equipment?{cr_motor:equipment,motor_rpm:equipment.spec.rpm??null}:{cr_catalogue_dimensions:catalogueDimensions}),shaft_kw:b.shaft,efficiency:b.eff,npshr:b.npsh,speed_rpm:displayRpm,pole:equipment?.pole??(enhanced?2:keycrPoleFromRpm(b.rpm)),frequency_hz:displayHz,operating_speed_rpm:enhanced?Number(b.operatingRpm||0):b.rpm,operating_frequency_hz:enhanced?Number(b.operatingHz||0):displayHz,max_speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:undefined,max_frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:undefined,enhanced,enhanced_curve:enhanced,flow_m3h:selectionState.q,head_m:selectionState.h,raw_flow:selectionState.rawFlow,raw_head:selectionState.rawHead,raw_flow_text:selectionState.rawFlowText,raw_head_text:selectionState.rawHeadText,flow_unit:selectionState.flowUnit,head_unit:selectionState.headUnit,motor_efficiency_class:motorEff.value,motor_phase:motorPhase.value,motor_voltage:Number(motorVoltage.value),product_mode:!!selectionState.productMode,keysuite_material:ks.keysuite_material,keysuite_seal:ks.keysuite_seal,keysuite_elastomer:ks.keysuite_elastomer,keysuite_connection_type:ks.keysuite_connection_type,keysuite_bare_shaft:ks.keysuite_bare_shaft,keysuite_supply_mode:ks.keysuite_bare_shaft?'BARE':'COMPLETE',export_state:{...selectionState,enhanced,motorEffClass:motorEff.value,motorPhase:motorPhase.value,motorVoltage:Number(motorVoltage.value),models:[base],selectedIndex:0}};
+   const equipment=productFrame&&!verticalCatalogue?keycrEnhancedMotorEquipment(b):null;
+   const catalogueDimensions=verticalCatalogue?keycrDimensionData(b):equipment?null:KeySuiteCRMotorStool.catalogueDimensions(DB.models.find(row=>row.model===b.model)||b,keycrG1DimensionVariant(ks.keysuite_material));
+   return {source:'KeyCR-v3.4.7-KeySuite-V3.8.9',family:activeFamily,generation_code:activeFamily,keysuite_generation_code:activeFamily,keysuite_product_group_code:activeFamily,keysuite_price_group_code:activeFamily,model:b.model,base_model:b.model,display_model:keycrVisibleModelName(b.model,enhanced),series:b.series,stages:b.stages,connection:b.connection,motor_kw:equipment?.motor.kw??b.motor_kw,motor_hp:equipment?.motor.hp??b.motor_hp,...(equipment?{cr_motor:equipment,motor_rpm:equipment.spec.rpm??null}:{cr_catalogue_dimensions:catalogueDimensions}),shaft_kw:b.shaft,efficiency:b.eff,npshr:b.npsh,speed_rpm:displayRpm,pole:equipment?.pole??(enhanced?2:keycrPoleFromRpm(b.rpm)),frequency_hz:displayHz,operating_speed_rpm:enhanced?Number(b.operatingRpm||0):b.rpm,operating_frequency_hz:enhanced?Number(b.operatingHz||0):displayHz,max_speed_rpm:enhanced?KEYSUITE_ENHANCED_MAX_RPM:undefined,max_frequency_hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:undefined,enhanced,enhanced_curve:enhanced,flow_m3h:selectionState.q,head_m:selectionState.h,raw_flow:selectionState.rawFlow,raw_head:selectionState.rawHead,raw_flow_text:selectionState.rawFlowText,raw_head_text:selectionState.rawHeadText,flow_unit:selectionState.flowUnit,head_unit:selectionState.headUnit,motor_efficiency_class:motorEff.value,motor_phase:motorPhase.value,motor_voltage:Number(motorVoltage.value),product_mode:!!selectionState.productMode,keysuite_material:ks.keysuite_material,keysuite_seal:ks.keysuite_seal,keysuite_elastomer:ks.keysuite_elastomer,keysuite_connection_type:ks.keysuite_connection_type,keysuite_bare_shaft:ks.keysuite_bare_shaft,keysuite_supply_mode:ks.keysuite_bare_shaft?'BARE':'COMPLETE',export_state:{...selectionState,enhanced,motorEffClass:motorEff.value,motorPhase:motorPhase.value,motorVoltage:Number(motorVoltage.value),models:[base],selectedIndex:0}};
   }catch(e){console.warn('KeySuite CR payload error',e);return null}
  }
  window.__KEYSUITE_CURRENT_SELECTION=currentSelection;
- function send(route){const data=currentSelection();if(!data){alert('Please run a CR selection first.');return}if(window.parent&&window.parent!==window){window.parent.postMessage({type:'KEYSUITE_ADD_SELECTION',route,payload:data},'*');return}alert('Open KeyCR inside KeySuite to continue.')}
+ function send(route){const data=currentSelection();if(!data){alert('Please select a pump first.');return}if(window.parent&&window.parent!==window){window.parent.postMessage({type:verticalCatalogue?'KEYSUITE_VERTICAL_ADD_SELECTION':'KEYSUITE_ADD_SELECTION',route,payload:data},verticalCatalogue?location.origin:'*');return}alert('Open KeyCR inside KeySuite to continue.')}
  document.getElementById('keysuiteAddToAssembly')?.addEventListener('click',()=>send('assembly'));
  document.getElementById('keysuiteAddToQuotation')?.addEventListener('click',()=>send('quotation'));
  document.getElementById('keysuitePdf')?.addEventListener('click',()=>exportPDF());
  window.addEventListener('message',function(event){
+  if(verticalCatalogue&&(event.source!==window.parent||event.origin!==location.origin))return;
   const msg=event.data||{};
   if(msg.type==='KEYSUITE_DASHBOARD_RESET'){selectionState={q:0,h:0,hz:50,selectionHz:50,curveHz:50,rawFlow:0,rawHead:0,rawFlowText:'',rawHeadText:'',flowUnit:'m3h',headUnit:'m',models:[],selectedIndex:0,enhanced:false};if(enhancedMode)enhancedMode.checked=false;updateEnhancedModeUI();alternatives.innerHTML='';return;}
   if(msg.type==='KEYSUITE_DASHBOARD_SELECT'||msg.type==='KEYSUITE_DASHBOARD_OPEN_MODEL'){
+   if(verticalCatalogue&&msg.verticalOptions){
+    const opts=msg.verticalOptions;
+    window.keysuiteExportPayload={keysuite_material:opts.material,keysuite_seal:opts.seal,
+      keysuite_elastomer:opts.elastomer,keysuite_bare_shaft:!!opts.bare};
+   }
    const enhanced=msg.enhanced===true;
    selectionState={q:0,h:0,hz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,selectionHz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,curveHz:enhanced?KEYSUITE_ENHANCED_MAX_HZ:50,rawFlow:0,rawHead:0,rawFlowText:'',rawHeadText:'',flowUnit:'m3h',headUnit:'m',models:[],selectedIndex:0,enhanced};alternatives.innerHTML='';
    const quick=msg.quickSelection===true,rawFlow=quick&&Number.isFinite(Number(msg.rawFlow))?Number(msg.rawFlow):Number(msg.flowM3h||0),rawHead=quick&&Number.isFinite(Number(msg.rawHead))?Number(msg.rawHead):Number(msg.headM||0),rawFlowText=quick&&msg.rawFlowText!=null?String(msg.rawFlowText):String(rawFlow),rawHeadText=quick&&msg.rawHeadText!=null?String(msg.rawHeadText):String(rawHead);
    flowInput.value=rawFlowText;headInput.value=rawHeadText;flowUnitInput.value=quick&&msg.flowUnit?msg.flowUnit:'m3h';headUnitInput.value=quick&&msg.headUnit?msg.headUnit:'m';
    if(enhancedMode)enhancedMode.checked=enhanced;updateEnhancedModeUI();speedUnit.value='hz';speedInput.value=enhanced?String(KEYSUITE_ENHANCED_MAX_HZ):'50';if(enhanced)hzHidden.value=String(KEYSUITE_ENHANCED_MAX_HZ);else updateSpeedConversion();run();if(selectionState?.models?.length){selectionState.quickSelection=quick;renderSelected();}
-   if(msg.type==='KEYSUITE_DASHBOARD_OPEN_MODEL'){let opened=false;if(msg.model){const wanted=String(msg.model).toLowerCase();let idx=selectionState.models.findIndex(x=>String(x.model).toLowerCase()===wanted);if(idx<0){const wm=DB.models.find(x=>String(x.model).toLowerCase()===wanted),alt=wm&&(req.verifiedCurveWindow?KEYSUITE_CR_CORE.evaluateModel(DB,wm,flowToM3h(rawFlow,flowUnitInput.value),headToM(rawHead,headUnitInput.value),50):keycrAlternativeMaxCandidate(wm));if(alt){if(!selectionState.q)Object.assign(selectionState,{q:flowToM3h(rawFlow,flowUnitInput.value),h:headToM(rawHead,headUnitInput.value),rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit:flowUnitInput.value,headUnit:headUnitInput.value,quickSelection:quick});selectionState.models.push(alt);idx=selectionState.models.length-1}}if(idx>=0){selectionState.selectedIndex=idx;renderAlternatives();renderSelected();opened=true;}}window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_MODEL_OPENED',requestId:msg.requestId,family:'CR',model:String(msg.model||''),opened},'*');}
+   if(msg.type==='KEYSUITE_DASHBOARD_OPEN_MODEL'){let opened=false;if(msg.model){const wanted=String(msg.model).toLowerCase();let idx=selectionState.models.findIndex(x=>String(x.model).toLowerCase()===wanted);if(idx<0){const wm=DB.models.find(x=>String(x.model).toLowerCase()===wanted),alt=wm&&(verticalCatalogue?verticalEngine.evaluateModel(DB,wm,flowToM3h(rawFlow,flowUnitInput.value),headToM(rawHead,headUnitInput.value),50):msg.verifiedCurveWindow?KEYSUITE_CR_CORE.evaluateModel(DB,wm,flowToM3h(rawFlow,flowUnitInput.value),headToM(rawHead,headUnitInput.value),50):keycrAlternativeMaxCandidate(wm));if(alt){if(!selectionState.q)Object.assign(selectionState,{q:flowToM3h(rawFlow,flowUnitInput.value),h:headToM(rawHead,headUnitInput.value),rawFlow,rawHead,rawFlowText,rawHeadText,flowUnit:flowUnitInput.value,headUnit:headUnitInput.value,quickSelection:quick});selectionState.models.push(alt);idx=selectionState.models.length-1}}if(idx>=0){selectionState.selectedIndex=idx;renderAlternatives();renderSelected();opened=true;}}window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_MODEL_OPENED',requestId:msg.requestId,family:activeFamily,model:String(msg.model||''),opened},'*');}
    if(msg.type==='KEYSUITE_DASHBOARD_SELECT'){const old=currentSelection();if(old)old.alternatives=keycrDashboardAlternatives();const data=quick&&!enhanced?window.KeySuiteQuickCurveWindow.stagedResults({core:KEYSUITE_CR_CORE,db:DB,q:flowToM3h(rawFlow,flowUnitInput.value),h:headToM(rawHead,headUnitInput.value),options:liveOptions()}):old;window.parent?.postMessage({type:'KEYSUITE_DASHBOARD_RESULT',requestId:msg.requestId,family:'CR',suitable:!!data,data},'*');}return;
   }
   if(msg.type==='KEYSUITE_PRODUCT_DUTY'){if(productFrame)applyProductDuty(msg.flowM3h,msg.headM,{flowUnit:'m3h',headUnit:'m'});return;}
   if(msg.type==='KEYSUITE_PRODUCT_ACTION'){if(!productFrame)return;if(msg.action==='export')setTimeout(()=>exportPDF(),60);else if(msg.action==='assembly')send('assembly');else if(msg.action==='quotation')send('quotation');return;}
   if(msg.type==='KEYSUITE_PRODUCT_MODEL'){
-   const payload=prepareProductModel(msg.model,msg.options||{});if(!payload){window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:'CR',model:String(msg.options?.display_model||msg.model||''),valid:false,message:'Product curve unavailable.'},'*');return}
+   const payload=prepareProductModel(msg.model,msg.options||{});if(!payload){window.parent?.postMessage({type:'KEYSUITE_PRODUCT_CURVE_STATE',family:activeFamily,model:String(msg.options?.display_model||msg.model||''),valid:false,message:'Product curve unavailable.'},'*');return}
    if(['add','assembly'].includes(msg.action))window.parent?.postMessage({type:'KEYSUITE_ADD_SELECTION',route:msg.action==='add'?'quotation':msg.action,payload},'*');
    else if(msg.action==='export')setTimeout(()=>exportPDF(),120);return;
   }
   if(msg.type==='KEYSUITE_REQUEST_SELECTION'){const data=currentSelection();window.parent?.postMessage(data?{type:'KEYSUITE_ADD_SELECTION',payload:data,route:msg.route||'quotation'}:{type:'KEYSUITE_SELECTION_EMPTY'},'*');return}
   if(msg.type!=='KEYSUITE_EXPORT_DATASHEET')return;
-  const payload=msg.payload||{};if(!payload.export_state?.models?.length){alert('Pump data is unavailable for export.');return}
+  const payload=msg.payload||{};
+  if(verticalCatalogue&&!payload.export_state?.models?.length){
+   if(payload.family!==activeFamily||!prepareProductModel(payload.base_model,{material:payload.keysuite_material,
+     seal:payload.keysuite_seal,elastomer:payload.keysuite_elastomer,bare:payload.keysuite_bare_shaft})){
+    alert('Pump data is unavailable for export.');return;
+   }
+   window.keysuiteExportPayload={...window.keysuiteExportPayload,...payload};
+   selectionState.primaryDutyCleared=true;
+   document.getElementById('pdfHideDuty').checked=true;
+   window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__=true;
+   try{exportPDF(msg.filename);}finally{window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__=false;}
+   return;
+  }
+  if(!payload.export_state?.models?.length){alert('Pump data is unavailable for export.');return}
   window.keysuiteExportPayload=payload;selectionState={q:0,h:0,hz:50,selectionHz:50,curveHz:50,rawFlow:0,rawHead:0,rawFlowText:'',rawHeadText:'',flowUnit:'m3h',headUnit:'m',models:[],selectedIndex:0,enhanced:false,...payload.export_state};syncControlsFromState();renderAlternatives();renderSelected();setTimeout(()=>{window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__=true;try{exportPDF(msg.filename);}finally{window.__KEYSUITE_EXTERNAL_DATASHEET_EXPORT_ACTIVE__=false;}},100);
  });
 })();

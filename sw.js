@@ -1,6 +1,6 @@
-/* KeySuite V5.02.30 Service Worker. */
-const CACHE='keysuite-v50230';
-const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50230"></script>';
+/* KeySuite V5.02.31 Service Worker. */
+const CACHE='keysuite-v50231';
+const BOOTSTRAP='<script src="./v41200-bootstrap.js?v=50231"></script>';
 const SHELL=[
  './stock-valuation-v50228.js?v=50228','./bsv-catalogue.js?v=50228',
  './pump-catalogue-v50226.js?v=50228','./bdx-v50224.js?v=50227','./horizontal-pumps-v50225.js?v=50228',
@@ -8,7 +8,7 @@ const SHELL=[
  './quick-curve-window.js?v=50213',
  './phase01-v50210.css?v=50228','./stock-phase-display.js?v=50227','./stock-model-search-v50227.js?v=50227','./phase01-stock.js?v=50228','./phase01-delivery.js?v=50215-p01',
  './bgf-v50006.js?v=50211','./v50033-actions.css?v=50211','./v50063-focused-fixes.css?v=50211',
- './v41200-bootstrap.js?v=50230','./v40201-quick-selection.js?v=50215-p01',
+ './v41200-bootstrap.js?v=50231','./v40201-quick-selection.js?v=50215-p01',
  './auth.js?v=50228','./quotation-templates.js?v=50210','./bfi-v42302.js?v=50210',
  './costing-audit-v50032.js?v=50227','./release-version.js?v=50228','./v50032-bugfixes.css?v=50227',
  './selector-iso/index.html?v=50227','./selector-es/index.html?v=50227','./selector-es/index.html?family=HSC&v=50227',
@@ -52,7 +52,12 @@ SHELL.push('./pump-seal-description-v50229.js?v=50229','./stock-valuation-v50228
 SHELL.push(...['release-version','pump-catalogue-v50226','horizontal-pumps-v50225','stock-phase-display',
  'phase01-stock','keystock-v100','hsc','hsc-geometry','assembly','stock-source-v50088','auth','app','pricelist',
  'categories','product-family-registry-v50047','v40407-role-authority','v40001-multibrand',
- 'v40001-customer-brand-settings'].map(name=>'./'+name+'.js?v=50230'));
+ 'v40001-customer-brand-settings','vertical-pump-data-v50231','vertical-pump-performance-v50231',
+ 'vertical-pumps-v50231','pricing','v40201-quick-selection','quick-curve-window',
+ 'supabase/functions/shared-cr/cr-selector-core'].map(name=>'./'+name+'.js?v=50231'));
+SHELL.push('./selector-cr/index.html?series=CHCA&product=1&v=50231',
+ './selector-cr/index.html?series=CHCA&v=50231','./selector-cr/index.html?series=MOVITEK&product=1&v=50231',
+ './selector-cr/index.html?series=MOVITEK&v=50231');
 SHELL.push('./bfi-curve-layout.css','./bfi-curve-view.js','./bfi-report-template.js');
 SHELL.push('./pump-pdf-report.html','./technical-pdf.js','./selector-iso/iso-pumpset-dimension.png');
 SHELL.push('./technical-pdf.js?v=50074-gpdf','./g-pdf-v50068.js?v=50074-gpdf');

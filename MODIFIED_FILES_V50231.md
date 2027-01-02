@@ -1,0 +1,53 @@
+# V5.02.31 modified file inventory
+
+Paths added or replaced over V5.02.30 FULL.
+
+- `ACCEPTANCE_V50231.md`
+- `CATALOGUE_RECONCILIATION_V50231.md`
+- `CHANGELOG_V50231.md`
+- `DATABASE_CHANGES_V50231.md`
+- `ENGINEERING_VALIDATION_V50231.md`
+- `KNOWN_LIMITATIONS_V50231.md`
+- `MODIFIED_FILES_V50231.md`
+- `PACKAGE_VERIFICATION_V50231.md`
+- `README_UPGRADE_V50231.md`
+- `RELEASE.json`
+- `VERSION.txt`
+- `app.js`
+- `assembly.js`
+- `auth.js`
+- `categories.js`
+- `horizontal-pumps-v50225.js`
+- `index.html`
+- `keystock-v100.js`
+- `manifest.json`
+- `phase01-stock.js`
+- `pricelist.js`
+- `pricing.js`
+- `product-family-registry-v50047.js`
+- `pump-catalogue-v50226.js`
+- `release-version.js`
+- `selector-cr/index.html`
+- `stock-source-v50088.js`
+- `supabase/functions/shared-cr/cr-selector-core.js`
+- `supabase/migrations/20270102213000_v50231_pump_catalogues.sql`
+- `supabase/preflight_v50231.sql`
+- `supabase/verify_v50231.sql`
+- `sw.js`
+- `tests/fixtures/v50231-baseline-constraints.json`
+- `tests/v50228-browser.cjs`
+- `tests/v50230-db.cjs`
+- `tests/v50231-browser.cjs`
+- `tests/v50231-db.cjs`
+- `tests/v50231-engineering.cjs`
+- `tests/v50231-package-pricing.cjs`
+- `tools/build_v50231_migration.py`
+- `tools/import_v50231.py`
+- `tools/package_v50231.py`
+- `v40001-customer-brand-settings.js`
+- `v40001-multibrand.js`
+- `v40201-quick-selection.js`
+- `v40407-role-authority.js`
+- `vertical-pump-data-v50231.js`
+- `vertical-pump-performance-v50231.js`
+- `vertical-pumps-v50231.js`

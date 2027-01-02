@@ -1923,7 +1923,8 @@
     if(family==='BDX'||spec)return new Map((spec?.slots||[1,3]).map(slot=>{
       const id=spec?window.KeySuitePumpCatalogue.slotCode(family,slot):family+':'+slot+'Ph';
       const phase=window.KeySuitePumpCatalogue.phase(slot);
-      return [id,{id,label:id,...(spec?.tank?{tank:true}:{material:spec?.material||'Stainless Steel 304',phase:phase+' Phase'}),
+      const material=spec?.vertical?window.KeySuitePumpCatalogue.material(family,null,slot):spec?.material;
+      return [id,{id,label:spec?.vertical?id.split(':')[1]:id,...(spec?.tank?{tank:true}:{material:material||(family==='PM'?'Model-specific construction':'Stainless Steel 304'),phase:phase+' Phase'}),
         models:members.filter(model=>model.choices?.some(choice=>choice.code===id))}];
     }));
     if(family==='GWS'){
